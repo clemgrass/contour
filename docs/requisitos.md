@@ -1,0 +1,37 @@
+# Requisitos
+
+## Qué es
+Contour es una app web que quita el fondo de las fotos. Corre entera en el navegador: las fotos nunca salen del equipo de quien la usa. Es gratis, sin cuentas y de código abierto (MIT).
+
+## Por qué
+remove.bg deja de funcionar el 2026-12-01 y pasa a Canva. Contour es una versión mínima, abierta y gratis de su núcleo. Lo gratis suele verse mal; esta app tiene que verse muy bonita y andar muy rápido.
+
+## Para quién
+- El autor, para uso propio.
+- Cualquiera que necesite quitar fondos sin pagar ni crear una cuenta.
+- Quien mire el portafolio del autor.
+
+## Qué hace
+1. Recibe una o varias fotos por arrastrar y soltar, o con un selector de archivos. Acepta JPEG, PNG y WebP.
+2. Quita el fondo de cada foto en el equipo.
+3. Muestra el antes y el después con un deslizador que se usa con mouse, toque y teclado.
+4. Deja elegir fondo transparente o de un color.
+5. Descarga el resultado como PNG, a la resolución original.
+6. Procesa un lote: una cola que avanza foto a foto y descarga todo.
+7. Explica en simple la privacidad: nada sale del equipo, qué guarda el navegador, sin analytics ni cookies.
+8. Deja borrar el modelo descargado.
+9. Está en español y en inglés, con detección del idioma del navegador y un selector.
+10. Tiene tema claro y oscuro, según el sistema y con selector.
+
+## Qué NO hace
+- No sube fotos a ningún servidor ni guarda datos de nadie.
+- No tiene cuentas, pagos ni límites de uso.
+- No edita la foto (recortar, retocar, borrar objetos, cambiar el fondo por otra imagen).
+- No tiene API, extensión ni app nativa.
+- No mide a quien la usa: sin analytics, cookies ni servicios de errores.
+
+## Metas medibles
+- Página: JS y CSS iniciales ≤ 100 KB comprimidos, fuentes ≤ 60 KB, LCP ≤ 2,5 s, CLS ≤ 0,1, INP ≤ 200 ms, también durante un lote (ADR 0011).
+- Accesibilidad: WCAG 2.2 AA (ADR 0012).
+- Motor y modelo: tamaño, segundos por foto y RAM máxima en el celular de referencia. Las fija la investigación del modelo.
+- Funciona en un celular clase Galaxy A06 (4 GB de RAM) y en un notebook de 8 GB.
