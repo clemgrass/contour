@@ -2,17 +2,18 @@
 
 Lo que falta decidir, con su motivo. Cuando se decide, sale de aquí y va a una ADR.
 
-## Dependen de la investigación del modelo (issue de investigación)
-- **Modelo.** BiRefNet_lite pesa 109,2 MiB en fp16 y 213,6 MiB en fp32. Cloudflare acepta archivos de hasta 25 MiB. Hay que comparar modelos, cuantización y mejoras propias.
-- **Motor de inferencia.** WebGPU con WebAssembly de respaldo. Falta medir el soporte y la memoria en un celular barato.
-- **Cómo se sirve el modelo.** Trozos como archivos estáticos propios, R2 o Hugging Face. Servirlo desde otro origen obliga a abrir `connect-src` en la CSP.
-- **COOP/COEP.** El WASM multihilo suele exigirlas y pueden bloquear recursos de otro origen.
-- **Uso sin conexión.** Si la app y el modelo funcionan offline, y con qué caché (Cache Storage, OPFS).
-- **Metas del presupuesto 2.** Tamaño del motor y del modelo, segundos por foto y RAM máxima.
-- **Herramientas de la investigación.** Carpeta `research/` con su propio entorno Python (por ejemplo con `uv`), o un repo aparte.
-- **GPU para destilar o ajustar.** Solo si conviene. Se estima el costo y se pregunta antes de gastar.
+## Quedan de la investigación del modelo
+Lo decidido está en las ADR 0014, 0015 y 0016, y en `docs/investigacion/2026-11-28-modelo.md`.
+- **Licencia de los pesos de U²-Netp.** El código es Apache-2.0, pero los pesos no declaran licencia. Hay que pedirle al autor una licencia explícita. Si no llega, la opción Rápido usa MODNet (ADR 0014).
+- **Normal en un celular de 4 GB.** Usa ~1,3 GB en el notebook. Hasta probarlo en un celular real, el celular trae Rápido por defecto.
+- **Cómo detectar el equipo.** Para elegir la opción por defecto, por ejemplo con `navigator.deviceMemory`. Falta decidir qué pasa si en un celular se elige Máximo detalle (2,6 GB).
+- **`Float16Array` fuera de Chrome.** Solo se probó en Chromium 155. Si falta, la conversión de fp16 a fp32 se hace en JS (ADR 0016).
+
+## Para una versión futura
+- **Ayuda del usuario al modelo.** Elegir el objeto con un clic, corregir con un pincel o dar una máscara aproximada. Ningún candidato acepta esa ayuda: haría falta un posproceso o otro modelo (familia SAM). El usuario decidió (2026-11-28) dejarlo para después de la primera versión de la página. No entra en la investigación actual.
 
 ## Otras
-- **Celular real de gama baja.** Si el usuario consigue uno (3 o 4 GB de RAM) para probar. Si no, se mide con emulación y se anota como limitación.
+- **Set de evals sin Git LFS.** El usuario no quiere Git LFS (2026-11-27), pero ADR 0009 dice "Git LFS si el set pasa de unos 30 MB". Hace falta una ADR que reemplace esa parte antes de armar el set de `pnpm eval`. Las 240 fotos CC0 de la investigación no sirven para eso: el usuario decidió usarlas solo para medir, no versionarlas.
+- **Celular real de gama baja.** Si el usuario consigue uno (3 o 4 GB de RAM) para probar. Si no, queda como limitación: Claude in Chrome no permite frenar la CPU, así que tampoco hay emulación.
 - **Dominio propio.** Se parte en `*.workers.dev`. Un dominio propio cuesta cerca de USD 10 al año.
 - **Ley 21.719.** Su vigencia estaba fijada para el 2026-12-01 y hay un proyecto para postergarla. No cambia nada mientras la app no trate datos personales (ADR 0007).
