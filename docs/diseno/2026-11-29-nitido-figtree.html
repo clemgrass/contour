@@ -1,0 +1,627 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contour · Nítido + Figtree</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&family=Figtree:wght@400..700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root { color-scheme: light; --page-bg:#f0f0f2; --page-fg:#1d1d1f; --page-muted:#6e6e73; --page-line:rgba(0,0,0,.08); --page-card:#fff; }
+      :root[data-theme="dark"] { color-scheme: dark; --page-bg:#0b0b0c; --page-fg:#f2f2f3; --page-muted:#a1a1a6; --page-line:rgba(255,255,255,.1); --page-card:#151517; }
+      * { box-sizing: border-box; }
+      body { margin:0; background:var(--page-bg); color:var(--page-fg); font:15px/1.5 Inter, system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+      .page { max-width:1520px; margin:0 auto; padding:40px 32px 80px; }
+      .top { display:flex; justify-content:space-between; align-items:end; gap:24px; flex-wrap:wrap; margin-bottom:32px; }
+      .top h1 { font-size:28px; letter-spacing:-.02em; margin:0 0 6px; }
+      .top p { margin:0; color:var(--page-muted); max-width:720px; }
+      .theme { display:inline-grid; grid-template-columns:1fr 1fr; background:var(--page-line); border-radius:999px; padding:3px; }
+      .theme button { font:inherit; font-size:13px; font-weight:500; border:0; background:none; color:var(--page-muted); padding:6px 16px; border-radius:999px; cursor:pointer; transition:background-color .15s, color .15s; }
+      .theme button[aria-pressed="true"] { background:var(--page-card); color:var(--page-fg); box-shadow:0 1px 3px rgba(0,0,0,.12); }
+
+      .dir { background:var(--page-card); border:1px solid var(--page-line); border-radius:24px; padding:28px; margin-bottom:28px; transition:box-shadow .2s, border-color .2s; }
+      .dir.selected { border-color:#0a66d8; box-shadow:0 0 0 3px rgba(10,102,216,.25); }
+      .dir-head { display:grid; grid-template-columns:1fr auto; gap:16px 32px; align-items:start; margin-bottom:24px; }
+      .dir-head h2 { margin:0; font-size:22px; letter-spacing:-.015em; display:flex; gap:12px; align-items:center; }
+      .letter { width:30px; height:30px; border-radius:999px; display:grid; place-items:center; font-size:14px; background:var(--page-fg); color:var(--page-card); }
+      .dir-head p { margin:6px 0 0; color:var(--page-muted); max-width:760px; }
+      .traits { display:flex; flex-wrap:wrap; gap:8px 20px; margin-top:12px; font-size:13px; color:var(--page-muted); }
+      .traits b { color:var(--page-fg); font-weight:600; }
+      .pick { font:inherit; font-weight:600; font-size:14px; border:1px solid var(--page-line); background:transparent; color:var(--page-fg); padding:10px 18px; border-radius:999px; cursor:pointer; transition:background-color .15s, transform .12s; }
+      .pick:active { transform:scale(.97); }
+      .dir.selected .pick { background:#0a66d8; color:#fff; border-color:transparent; }
+      .frames { display:flex; flex-wrap:wrap; gap:28px; align-items:flex-start; }
+      .cap { font-size:12px; color:var(--page-muted); margin:10px 0 0; text-align:center; }
+      .foot { color:var(--page-muted); font-size:13px; margin-top:8px; }
+
+      /* ---------- Tokens por dirección ---------- */
+      .dir-a { --bg:#fff; --surface:#f5f5f7; --surface-2:#e8e8ed; --fg:#1d1d1f; --muted:#636366; --line:rgba(0,0,0,.09); --control:#86868b; --accent:#0a66d8; --accent-fg:#fff; --link:#0a5cc4; --ok:#1a8f3c;
+        --r:18px; --r-btn:999px; --font:Figtree, system-ui, sans-serif; --font-head:var(--font); --head-w:650; --head-track:-.025em; --check-a:#fff; --check-b:#ebebef; --num:var(--font); }
+      :root[data-theme="dark"] .dir-a { --bg:#000; --surface:#1c1c1e; --surface-2:#2c2c2e; --fg:#f5f5f7; --muted:#a1a1a6; --line:rgba(255,255,255,.12); --control:#8e8e93; --accent:#0a66d8; --accent-fg:#fff; --link:#4c9dff; --ok:#32d15d; --check-a:#1c1c1e; --check-b:#2a2a2d; }
+
+
+      /* ---------- Marcos ---------- */
+      .phone { width:300px; height:620px; border-radius:44px; border:9px solid #0c0c0d; background:#0c0c0d; box-shadow:0 20px 50px -20px rgba(0,0,0,.35); overflow:hidden; }
+      .desk { width:730px; border-radius:14px; overflow:hidden; border:1px solid var(--page-line); box-shadow:0 24px 60px -24px rgba(0,0,0,.35); }
+      .desk-bar { height:30px; display:flex; gap:7px; align-items:center; padding:0 12px; background:var(--surface-2); }
+      .desk-bar i { width:10px; height:10px; border-radius:99px; background:color-mix(in srgb, var(--fg) 18%, transparent); }
+
+      /* ---------- Componentes (usan los tokens) ---------- */
+      .screen { background:var(--bg); color:var(--fg); font-family:var(--font); font-size:14px; line-height:1.45; height:100%; overflow:auto; scrollbar-width:none; position:relative; transition:background-color .2s, color .2s; }
+      .num { font-family:var(--num); font-variant-numeric:tabular-nums; }
+      .nav { display:flex; justify-content:space-between; align-items:center; padding:14px 18px; gap:12px; }
+      .brand { display:flex; gap:8px; align-items:center; font-weight:600; font-size:15px; letter-spacing:-.01em; }
+      .nav-r { display:flex; gap:8px; align-items:center; }
+      .chip, .icon-btn { font:inherit; font-size:12px; font-weight:500; color:var(--fg); background:transparent; border:1px solid var(--line); border-radius:999px; cursor:pointer; transition:background-color .15s; }
+      .chip { padding:4px 10px; }
+      .icon-btn { width:28px; height:28px; display:grid; place-items:center; padding:0; }
+      .chip:hover, .icon-btn:hover { background:var(--surface-2); }
+      .nav-link { color:var(--muted); font-size:13px; text-decoration:none; }
+
+      .hero { padding:14px 22px 6px; text-align:center; }
+      .hero h1 { font-family:var(--font-head); font-weight:var(--head-w); letter-spacing:var(--head-track); font-size:30px; line-height:1.08; margin:0 0 10px; text-wrap:balance; }
+      .hero p { color:var(--muted); margin:0; font-size:14.5px; text-wrap:balance; }
+
+      .drop { margin:14px 16px; padding:18px 16px; border-radius:var(--r); background:var(--surface); text-align:center; display:grid; gap:10px; justify-items:center; }
+        background:repeating-conic-gradient(var(--check-b) 0 25%, var(--check-a) 0 50%) 0 0/16px 16px; }
+      .drop-ic { width:44px; height:44px; border-radius:999px; display:grid; place-items:center; background:var(--bg); color:var(--link); }
+      .drop-hint { color:var(--muted); font-size:13px; margin:0; }
+
+      .btn { font:inherit; font-weight:600; font-size:14.5px; border:0; border-radius:var(--r-btn); padding:11px 20px; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; gap:8px; transition:transform .12s ease, filter .15s, background-color .15s; }
+      .btn:active { transform:scale(.97); }
+      .primary { background:var(--accent); color:var(--accent-fg); }
+      .primary:hover { filter:brightness(1.08); }
+      .secondary { background:var(--surface-2); color:var(--fg); }
+      .ghost { background:transparent; color:var(--link); }
+      .block { width:100%; }
+      .btn:focus-visible, .chip:focus-visible, .icon-btn:focus-visible, .q-opt:focus-visible, .seg button:focus-visible, .sw:focus-visible { outline:2px solid var(--link); outline-offset:2px; }
+
+      /* Calidad A: lista con todo a la vista */
+      .q { margin:8px 16px 0; }
+      .q-label { font-size:13px; font-weight:600; margin:0 4px 8px; display:flex; justify-content:space-between; align-items:baseline; }
+      .q-label span { font-weight:400; color:var(--muted); font-size:12px; }
+      .q-list { border-radius:var(--r); background:var(--surface); overflow:hidden; }
+      .q-opt { display:grid; grid-template-columns:18px 1fr auto; gap:10px; align-items:start; padding:11px 14px; border:0; background:transparent; width:100%; text-align:left; font:inherit; color:inherit; cursor:pointer; transition:background-color .15s; }
+      .q-opt + .q-opt { border-top:1px solid var(--line); }
+      .q-opt:hover { background:color-mix(in srgb, var(--fg) 4%, transparent); }
+      .radio { width:18px; height:18px; border-radius:999px; border:1.5px solid var(--control); margin-top:1px; display:grid; place-items:center; transition:border-color .15s; }
+      .radio::after { content:""; width:8px; height:8px; border-radius:99px; background:var(--accent); transform:scale(0); transition:transform .18s cubic-bezier(.2,.8,.2,1); }
+      .q-opt[aria-checked="true"] .radio { border-color:var(--accent); }
+      .q-opt[aria-checked="true"] .radio::after { transform:scale(1); }
+      .q-name { font-weight:600; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+      .tag { font-size:12px; font-weight:600; color:var(--link); background:color-mix(in srgb, var(--link) 12%, transparent); padding:1px 7px; border-radius:99px; white-space:nowrap; }
+      .q-desc { display:block; color:var(--muted); font-size:13px; font-weight:400; }
+      .q-time { font-size:12.5px; color:var(--muted); white-space:nowrap; padding-top:1px; }
+      .q-note { font-size:12px; color:var(--muted); margin:8px 4px 0; }
+
+      /* Calidad B y C: control segmentado */
+      .seg { display:grid; grid-template-columns:repeat(3,1fr); position:relative; background:var(--surface-2); border-radius:calc(var(--r-btn) + 3px); padding:3px; --i:1; }
+      .seg-ind { position:absolute; top:3px; bottom:3px; left:3px; width:calc((100% - 6px) / 3); border-radius:var(--r-btn); background:var(--surface); box-shadow:0 1px 2px rgba(0,0,0,.1), 0 2px 8px rgba(0,0,0,.05); transform:translateX(calc(var(--i) * 100%)); transition:transform .22s cubic-bezier(.2,.8,.2,1); }
+      .seg button { position:relative; z-index:1; font:inherit; font-size:12.5px; font-weight:500; background:none; border:0; padding:8px 2px; color:var(--muted); cursor:pointer; transition:color .15s; border-radius:var(--r-btn); white-space:nowrap; }
+      .seg button[aria-checked="true"] { color:var(--fg); font-weight:600; }
+      .explain { margin-top:10px; padding:12px 14px; border-radius:var(--r); background:var(--surface); border:1px solid var(--line); }
+      .explain strong { display:block; font-size:14px; }
+      .explain p { margin:2px 0 8px; color:var(--muted); font-size:13px; }
+      .facts { display:flex; flex-wrap:wrap; gap:4px 14px; font-size:12.5px; }
+      .facts > span { display:flex; gap:5px; align-items:center; white-space:nowrap; }
+      .explain .swap { animation:fade .2s ease; }
+      @keyframes fade { from { opacity:0; transform:translateY(2px); } to { opacity:1; transform:none; } }
+
+        background:color-mix(in srgb, var(--surface) 78%, transparent); backdrop-filter:blur(18px) saturate(1.4); -webkit-backdrop-filter:blur(18px) saturate(1.4); box-shadow:0 10px 30px -10px rgba(0,0,0,.25); }
+
+      .privacy { display:flex; gap:6px; align-items:center; justify-content:center; color:var(--muted); font-size:12.5px; margin:16px 16px 20px; text-align:center; }
+      .privacy a { color:var(--link); text-decoration:none; font-weight:500; }
+
+      /* Antes y después */
+      .ba { position:relative; border-radius:var(--r); overflow:hidden; aspect-ratio:300/360; background:var(--surface-2); --pos:50%; user-select:none; touch-action:pan-y;
+        --fill: repeating-conic-gradient(var(--check-b) 0 25%, var(--check-a) 0 50%) 0 0/14px 14px; }
+      .ba-layer { position:absolute; inset:0; }
+      .ba-layer svg { width:100%; height:100%; display:block; }
+      .ba-after { background:var(--fill); }
+      .ba-before { clip-path:inset(0 calc(100% - var(--pos)) 0 0); }
+      .ba-line { position:absolute; top:0; bottom:0; left:var(--pos); width:2px; margin-left:-1px; background:#fff; box-shadow:0 0 0 .5px rgba(0,0,0,.25); pointer-events:none; }
+      .ba-knob { position:absolute; top:50%; left:var(--pos); width:32px; height:32px; margin:-16px; border-radius:999px; background:#fff; color:#1d1d1f; box-shadow:0 2px 10px rgba(0,0,0,.28); display:grid; place-items:center; pointer-events:none; transition:transform .12s; }
+      .ba:active .ba-knob { transform:scale(1.08); }
+      .ba input { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:ew-resize; margin:0; }
+      .ba:has(input:focus-visible) .ba-knob { outline:2px solid var(--link); outline-offset:3px; }
+      .ba-tag { position:absolute; top:10px; font-size:11px; font-weight:600; padding:3px 9px; border-radius:999px; background:rgba(0,0,0,.42); color:#fff; backdrop-filter:blur(8px); pointer-events:none; }
+      .ba-tag.l { left:10px; } .ba-tag.r { right:10px; }
+
+      .pr { padding:2px 16px 18px; display:grid; gap:14px; }
+      .row-between { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+      .label { font-size:13px; font-weight:600; }
+      .sw-row { display:flex; gap:8px; }
+      .sw { width:28px; height:28px; border-radius:999px; border:1px solid var(--control); cursor:pointer; padding:0; transition:transform .12s, box-shadow .15s; }
+      .sw:active { transform:scale(.92); }
+      .sw[aria-pressed="true"] { box-shadow:0 0 0 2px var(--bg), 0 0 0 4px var(--link); }
+      .sw.t { background:repeating-conic-gradient(#d9d9de 0 25%, #fff 0 50%) 0 0/10px 10px; }
+      .sw.any { background:conic-gradient(#ff5e5e, #ffd84d, #5edc7a, #4db8ff, #9b6bff, #ff5e5e); }
+      .meta { font-size:12px; color:var(--muted); text-align:center; margin:0; }
+      .pr .btns { display:grid; gap:4px; }
+
+      /* Escritorio */
+      .desk-screen { height:520px; display:flex; flex-direction:column; }
+      .desk .nav { padding:14px 20px; }
+      .desk .nav-mid { display:flex; gap:8px; align-items:center; font-size:13px; color:var(--muted); }
+      .desk .nav-mid .chip { display:flex; gap:4px; align-items:center; font-size:12.5px; padding:5px 10px 5px 12px; }
+      .desk-main { flex:1; display:grid; grid-template-columns:1fr 250px; gap:16px; padding:0 20px 20px; min-height:0; }
+      .stage { display:grid; grid-template-rows:1fr auto; gap:12px; min-height:0; }
+      .stage-view { display:grid; place-items:center; background:var(--surface); border-radius:var(--r); min-height:0; }
+      .stage-view .ba { height:360px; }
+      .stage-tools { display:flex; justify-content:space-between; align-items:center; gap:12px; }
+      .stage-tools .l { display:flex; gap:12px; align-items:center; }
+      .queue { background:var(--surface); border-radius:var(--r); padding:14px; display:flex; flex-direction:column; gap:10px; min-height:0; }
+      .q-head { display:flex; justify-content:space-between; align-items:baseline; padding:0 4px; }
+      .q-head span { font-size:12.5px; color:var(--muted); }
+      .queue ul { list-style:none; margin:0; padding:0; display:grid; gap:2px; overflow:auto; flex:1; align-content:start; }
+      .row { display:grid; grid-template-columns:40px 1fr auto; gap:10px; align-items:center; padding:6px; border-radius:calc(var(--r) - 6px); cursor:pointer; transition:background-color .15s; }
+      .row:hover { background:color-mix(in srgb, var(--fg) 4%, transparent); }
+      .row[aria-current="true"] { background:var(--bg); }
+      .thumb { width:40px; height:40px; border-radius:9px; overflow:hidden; position:relative; background:repeating-conic-gradient(var(--check-b) 0 25%, var(--check-a) 0 50%) 0 0/8px 8px; }
+      .thumb svg { width:100%; height:100%; display:block; }
+      .thumb.scan::after { content:""; position:absolute; inset:0; background:linear-gradient(90deg, transparent, rgba(255,255,255,.55), transparent); transform:translateX(-100%); animation:scan 1.6s ease-in-out infinite; }
+      @keyframes scan { to { transform:translateX(100%); } }
+      .nm { font-size:13px; font-weight:500; display:block; }
+      .st { font-size:12px; color:var(--muted); display:block; }
+      .busy .st { color:var(--link); }
+      .mbar { height:3px; border-radius:9px; background:var(--surface-2); margin-top:5px; overflow:hidden; }
+      .mbar b { display:block; height:100%; width:62%; background:var(--accent); border-radius:9px; animation:grow 3.2s cubic-bezier(.4,0,.2,1) infinite; }
+      @keyframes grow { from { width:8%; } to { width:96%; } }
+      .ok { color:var(--ok); }
+      .pos { font-size:12px; color:var(--muted); width:18px; text-align:center; }
+
+      .qs h2, .sec-h { font-size:24px; letter-spacing:-.02em; font-weight:650; margin:4px 20px 4px; }
+      .qs > p, .sec-p { color:var(--muted); margin:0 20px 14px; font-size:14px; }
+      .card { margin:16px; padding:14px 16px; border-radius:var(--r); background:var(--surface); }
+      .card strong { display:flex; gap:6px; align-items:center; font-size:14px; }
+      .card p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+      .group-t { width:100%; font-size:13px; font-weight:600; color:var(--page-muted); text-transform:uppercase; letter-spacing:.06em; margin:8px 0 -8px; }
+
+      /* Procesando */
+      .proc-wrap { padding:2px 16px 18px; display:grid; gap:16px; }
+      .proc { position:relative; aspect-ratio:300/360; border-radius:var(--r); overflow:hidden; }
+      .proc svg { width:100%; height:100%; display:block; }
+      .proc::after { content:""; position:absolute; left:0; right:0; height:38%; top:-38%; background:linear-gradient(180deg, transparent, rgba(255,255,255,.38), transparent); animation:sweep 2.2s cubic-bezier(.4,0,.2,1) infinite; }
+      @keyframes sweep { to { top:100%; } }
+      .prog-row { display:flex; justify-content:space-between; align-items:baseline; font-size:14px; font-weight:600; }
+      .prog-row span { font-weight:500; color:var(--muted); font-size:13px; }
+      .bar { height:6px; border-radius:99px; background:var(--surface-2); overflow:hidden; margin-top:8px; }
+      .bar b { display:block; height:100%; background:var(--accent); border-radius:99px; transition:width .3s ease; }
+      .steps { display:grid; gap:6px; margin:12px 0 0; padding:0; list-style:none; font-size:13px; color:var(--muted); }
+      .steps li { display:flex; gap:8px; align-items:center; }
+      .steps .done { color:var(--fg); } .steps .done svg { color:var(--ok); }
+      .dot { width:16px; height:16px; display:grid; place-items:center; }
+      .dot::before { content:""; width:6px; height:6px; border-radius:9px; background:currentColor; opacity:.5; }
+      .now .dot::before { background:var(--accent); opacity:1; animation:pulse 1.2s ease-in-out infinite; }
+      .now { color:var(--fg); }
+      @keyframes pulse { 50% { transform:scale(1.6); opacity:.5; } }
+
+      /* Lote en celular */
+      .pl { padding:0 12px 16px; display:grid; gap:10px; }
+      .pl .queue { padding:10px; }
+      .pl .sum { display:flex; justify-content:space-between; align-items:baseline; padding:0 8px; }
+      .pl .sum strong { font-size:22px; letter-spacing:-.02em; }
+      .pl .sum span { color:var(--muted); font-size:13px; }
+
+      /* Escritorio vacío */
+      .de { display:grid; justify-items:center; padding:10px 48px 20px; gap:18px; text-align:center; }
+      .de h1 { font-size:46px; line-height:1.02; letter-spacing:-.03em; font-weight:650; margin:0; }
+      .de > p { margin:-8px 0 0; color:var(--muted); font-size:16px; }
+      .de .drop { width:100%; margin:0; padding:22px; grid-auto-flow:column; justify-content:center; align-items:center; gap:16px; }
+      .de .q { width:100%; margin:0; text-align:left; }
+      .q-cards { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+      .q-cards .q-opt { border-radius:var(--r); background:var(--surface); border:1.5px solid transparent; padding:12px 14px; transition:border-color .15s, background-color .15s; }
+      .q-cards .q-opt + .q-opt { border-top:1.5px solid transparent; }
+      .q-cards .q-opt[aria-checked="true"] { border-color:var(--accent); }
+      .de .privacy { margin:0; }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation:none !important; transition:none !important; } }
+    </style>
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="wall" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#d8c6ae" />
+          <stop offset="1" stop-color="#c1a685" />
+        </linearGradient>
+        <radialGradient id="light" cx=".72" cy=".22" r=".65">
+          <stop offset="0" stop-color="#fff7e8" stop-opacity=".85" />
+          <stop offset="1" stop-color="#fff7e8" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id="table" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#8d6c50" />
+          <stop offset="1" stop-color="#6a4f39" />
+        </linearGradient>
+        <linearGradient id="pot" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#f6f2eb" />
+          <stop offset="1" stop-color="#d4ccbe" />
+        </linearGradient>
+        <linearGradient id="leaf" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#5a9a5f" />
+          <stop offset="1" stop-color="#2c5e36" />
+        </linearGradient>
+        <g id="leafShape">
+          <path d="M0 0C12-22 48-24 66 0 48 24 12 22 0 0Z" fill="url(#leaf)" />
+          <path d="M3 0H60" stroke="#8cc08c" stroke-width="1.1" opacity=".55" />
+        </g>
+        <symbol id="sceneBg" viewBox="0 0 300 360">
+          <rect width="300" height="360" fill="url(#wall)" />
+          <rect width="300" height="360" fill="url(#light)" />
+          <rect
+            x="196"
+            y="26"
+            width="76"
+            height="118"
+            rx="4"
+            fill="#f3e8d6"
+            opacity=".55"
+          />
+          <rect y="282" width="300" height="78" fill="url(#table)" />
+          <ellipse cx="150" cy="306" rx="72" ry="9" fill="#000" opacity=".2" />
+        </symbol>
+        <symbol id="sceneSubj" viewBox="0 0 300 360">
+          <g
+            stroke="#3d6b3f"
+            stroke-width="2.2"
+            fill="none"
+            stroke-linecap="round"
+          >
+            <path d="M150 230C145 180 110 150 86 122" />
+            <path d="M150 230C152 170 160 120 150 72" />
+            <path d="M150 230C160 185 195 160 220 132" />
+            <path d="M150 230C140 200 115 190 96 186" />
+            <path d="M150 230C165 205 190 200 212 196" />
+          </g>
+          <use
+            href="#leafShape"
+            transform="translate(86 122) rotate(-135) scale(.95)"
+          />
+          <use href="#leafShape" transform="translate(150 72) rotate(-92)" />
+          <use
+            href="#leafShape"
+            transform="translate(220 132) rotate(-42) scale(.95)"
+          />
+          <use
+            href="#leafShape"
+            transform="translate(96 186) rotate(-172) scale(.7)"
+          />
+          <use
+            href="#leafShape"
+            transform="translate(212 196) rotate(-12) scale(.7)"
+          />
+          <path
+            d="M112 228H188L180 300Q178 306 172 306H128Q122 306 120 300Z"
+            fill="url(#pot)"
+          />
+          <rect x="107" y="221" width="86" height="13" rx="3" fill="#faf7f1" />
+        </symbol>
+      </defs>
+    </svg>
+
+    <div class="page">
+      <div class="top">
+        <div>
+          <h1>Nítido con Figtree</h1>
+          <p>
+            El flujo completo: elegir fotos, entender la calidad, esperar,
+            comparar y descargar, solo o en lote. En celular y escritorio. Todo
+            es interactivo: el deslizador, la calidad y los colores de fondo.
+          </p>
+        </div>
+        <div class="theme" role="group" aria-label="Tema">
+          <button data-set-theme="light">Claro</button
+          ><button data-set-theme="dark">Oscuro</button>
+        </div>
+      </div>
+      <div id="dirs"></div>
+      <p class="foot">
+        Tablero de la dirección elegida en el issue 9. Tokens y reglas en
+        <code>docs/specs/2026-11-29-diseno-visual.md</code>. Solo en esta
+        maqueta las fuentes vienen de Google Fonts; en la app irán alojadas en
+        el sitio. Los tiempos son los del notebook de referencia (ADR 0014); en
+        un celular serán mayores. La planta es un dibujo de prueba.
+      </p>
+    </div>
+
+    <script>
+      const ic = {
+        mark: '<svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor"/></svg>',
+        up: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>',
+        lock: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+        down: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>',
+        check:
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
+        moon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>',
+        chev: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+        arrows:
+          '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 7l-4 5 4 5M15 7l4 5-4 5"/></svg>',
+        clock:
+          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+        disk: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v10M8 10l4 4 4-4M5 19h14"/></svg>',
+      };
+
+      const Q = {
+        rapido: {
+          n: 'Rápido',
+          d: 'Para equipos con poca memoria o cuando hay apuro.',
+          t: '≈ 1 s',
+          dl: 'Descarga única de 4 MB',
+        },
+        normal: {
+          n: 'Normal',
+          d: 'Para la mayoría de las fotos.',
+          t: '≈ 4 s',
+          dl: 'Descarga única de 73 MB',
+        },
+        max: {
+          n: 'Máximo detalle',
+          d: 'Para pelo y bordes finos. Mejor en un computador.',
+          t: '≈ 22 s',
+          dl: 'Usa la descarga de Normal',
+        },
+      };
+      const KEYS = ['rapido', 'normal', 'max'];
+
+      const nav = (desk) => `
+  <nav class="nav">
+    <span class="brand">${ic.mark}Contour</span>
+    ${desk ? `<span class="nav-mid">Calidad <button class="chip">Normal ${ic.chev}</button></span>` : ''}
+    <span class="nav-r">${desk ? '<a class="nav-link" href="#">Privacidad</a>' : ''}<button class="chip">ES</button><button class="icon-btn" data-toggle-theme aria-label="Cambiar tema">${ic.moon}</button></span>
+  </nav>`;
+
+      const ba = () => `
+  <div class="ba">
+    <div class="ba-layer ba-after"><svg viewBox="0 0 300 360"><use href="#sceneSubj"/></svg></div>
+    <div class="ba-layer ba-before"><svg viewBox="0 0 300 360"><use href="#sceneBg"/><use href="#sceneSubj"/></svg></div>
+    <span class="ba-tag l">Antes</span><span class="ba-tag r">Después</span>
+    <div class="ba-line"></div><div class="ba-knob">${ic.arrows}</div>
+    <input type="range" min="0" max="100" value="50" aria-label="Comparar antes y después">
+  </div>`;
+
+      const swatches = () => `
+  <div class="sw-row" role="group" aria-label="Fondo">
+    <button class="sw t" aria-pressed="true" data-fill="" aria-label="Transparente"></button>
+    <button class="sw" style="background:#fff" aria-pressed="false" data-fill="#ffffff" aria-label="Blanco"></button>
+    <button class="sw" style="background:#111" aria-pressed="false" data-fill="#111111" aria-label="Negro"></button>
+    <button class="sw" style="background:#cfe3f7" aria-pressed="false" data-fill="#cfe3f7" aria-label="Celeste"></button>
+    <button class="sw any" aria-pressed="false" data-fill="#ffd9c7" aria-label="Otro color"></button>
+  </div>`;
+
+      function explain(k) {
+        const o = Q[k];
+        return `<div class="swap"><strong>${o.n}</strong><p>${o.d}</p>
+    <div class="facts"><span>${ic.clock}<span><span class="num">${o.t}</span> por foto</span></span><span>${ic.disk}${o.dl}</span></div></div>`;
+      }
+
+      function quality(d, def) {
+        if (d.q === 'list') {
+          return `<div class="q"><div class="q-label">Calidad <span>Puedes cambiarla después</span></div>
+      <div class="q-list" role="radiogroup" aria-label="Calidad">
+      ${KEYS.map(
+        (
+          k,
+        ) => `<button class="q-opt" role="radio" data-q="${k}" aria-checked="${k === def}">
+        <span class="radio"></span>
+        <span><span class="q-name">${Q[k].n}${k === def ? '<span class="tag">Recomendada aquí</span>' : ''}</span><span class="q-desc">${Q[k].d}</span></span>
+        <span class="q-time num">${Q[k].t}</span></button>`,
+      ).join('')}
+      </div><p class="q-note" data-note>${Q[def].dl}. Queda guardada en tu navegador.</p></div>`;
+        }
+        const seg = `<div class="seg" role="radiogroup" aria-label="Calidad" style="--i:${KEYS.indexOf(def)}"><span class="seg-ind"></span>
+    ${KEYS.map((k) => `<button role="radio" data-q="${k}" aria-checked="${k === def}">${Q[k].n}</button>`).join('')}</div>`;
+        if (d.q === 'seg') {
+          return `<div class="q"><div class="q-label">Calidad <span>Recomendada: ${Q[def].n}</span></div>${seg}<div class="explain" data-explain>${explain(def)}</div></div>`;
+        }
+        return `<div class="q"><div class="explain" data-explain>${explain(def)}</div>${seg}</div>`;
+      }
+
+      const phoneEmpty = (d) => `
+  <div><div class="phone"><div class="screen">${nav()}
+    <main class="pe">
+      <header class="hero"><h1>Quita el fondo de tus fotos.</h1><p>Gratis y sin cuentas. Tus fotos nunca salen de tu equipo.</p></header>
+      <div class="drop"><div class="drop-ic">${ic.up}</div><button class="btn primary">Elegir fotos</button><p class="drop-hint">o arrástralas aquí · JPEG, PNG o WebP</p></div>
+      ${d.q === 'bar' ? `<p class="privacy">${ic.lock} Todo ocurre en tu navegador. <a href="#">Cómo</a></p>` : ''}
+      ${quality(d, 'rapido')}
+      ${d.q !== 'bar' ? `<p class="privacy">${ic.lock} Todo ocurre en tu navegador. <a href="#">Cómo funciona</a></p>` : ''}
+    </main></div></div><p class="cap">Celular · pantalla vacía</p></div>`;
+
+      const phoneResult = () => `
+  <div><div class="phone"><div class="screen">${nav()}
+    <main class="pr">
+      ${ba()}
+      <div class="row-between"><span class="label">Fondo</span>${swatches()}</div>
+      <div class="btns"><button class="btn primary block">${ic.down} Descargar PNG</button><button class="btn ghost block">Quitar fondo a otra foto</button></div>
+      <p class="meta">planta.jpg · <span class="num">2400 × 2880</span> px</p>
+    </main></div></div><p class="cap">Celular · antes y después</p></div>`;
+
+      const thumb = (done) =>
+        `<svg viewBox="40 40 220 280" preserveAspectRatio="xMidYMid slice">${done ? '' : '<use href="#sceneBg"/>'}<use href="#sceneSubj"/></svg>`;
+      const ROWS = [
+        { n: 'planta.jpg', s: 'done', cur: true },
+        { n: 'retrato.png', s: 'done' },
+        { n: 'taza.webp', s: 'busy' },
+        { n: 'perro.jpg', s: 'queue', p: 1 },
+        { n: 'zapatilla.jpg', s: 'queue', p: 2 },
+      ];
+      const desk = () => `
+  <div><div class="desk"><div class="desk-bar"><i></i><i></i><i></i></div><div class="screen desk-screen">${nav(true)}
+    <div class="desk-main">
+      <section class="stage">
+        <div class="stage-view">${ba()}</div>
+        <div class="stage-tools"><div class="l"><span class="label">Fondo</span>${swatches()}</div><button class="btn primary">${ic.down} Descargar PNG</button></div>
+      </section>
+      <aside class="queue">
+        <div class="q-head"><strong>Lote</strong><span class="num">2 de 5 listas</span></div>
+        <ul>${ROWS.map(
+          (r) => `<li class="row ${r.s}" ${r.cur ? 'aria-current="true"' : ''}>
+          <span class="thumb ${r.s === 'busy' ? 'scan' : ''}">${thumb(r.s === 'done')}</span>
+          <span><span class="nm">${r.n}</span>${r.s === 'busy' ? '<span class="st">Quitando el fondo…</span><div class="mbar"><b></b></div>' : `<span class="st">${r.s === 'done' ? 'Lista' : 'En cola'}</span>`}</span>
+          ${r.s === 'done' ? `<span class="ok">${ic.check}</span>` : r.s === 'queue' ? `<span class="pos num">${r.p}</span>` : '<span></span>'}
+        </li>`,
+        ).join('')}</ul>
+        <button class="btn secondary block">${ic.down} Descargar las listas</button>
+      </aside>
+    </div></div></div><p class="cap">Escritorio · lote procesando</p></div>`;
+
+      const D = { q: 'list' };
+      const phone = (cap, body) =>
+        `<div><div class="phone"><div class="screen">${nav()}${body}</div></div><p class="cap">${cap}</p></div>`;
+
+      const phoneQuality = () =>
+        phone(
+          'Celular · explicar la calidad',
+          `
+  <main class="qs"><h2>Calidad</h2><p>Elige cómo quitar el fondo. Puedes cambiarla cuando quieras.</p>
+    ${quality(D, 'rapido').replace(/<div class="q-label">.*?<\/div>/, '')}
+    <div class="card"><strong>${ic.lock} Todo ocurre en tu navegador</strong><p>Tus fotos no se suben a ningún servidor. La calidad que elijas se descarga una vez y queda guardada aquí.</p></div>
+  </main>`,
+        );
+
+      const check =
+        '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+      const phoneProc = () =>
+        phone(
+          'Celular · procesando (primera vez)',
+          `
+  <main class="proc-wrap">
+    <div class="proc"><svg viewBox="0 0 300 360"><use href="#sceneBg"/><use href="#sceneSubj"/></svg></div>
+    <div>
+      <div class="prog-row">Quitando el fondo… <span class="num" data-pct>40 %</span></div>
+      <div class="bar"><b data-bar style="width:40%"></b></div>
+      <ul class="steps">
+        <li class="done"><span class="dot">${check}</span>Calidad Rápido descargada · 4 MB</li>
+        <li class="now"><span class="dot"></span>Recortando planta.jpg</li>
+        <li><span class="dot"></span>Listo para descargar</li>
+      </ul>
+    </div>
+    <button class="btn ghost block">Cancelar</button>
+  </main>`,
+        );
+
+      const phoneLote = () =>
+        phone(
+          'Celular · lote',
+          `
+  <main class="pl">
+    <div class="sum"><strong>Lote</strong><span class="num">2 de 5 listas</span></div>
+    <div class="queue"><ul>${ROWS.map(
+      (r) => `<li class="row ${r.s}">
+      <span class="thumb ${r.s === 'busy' ? 'scan' : ''}">${thumb(r.s === 'done')}</span>
+      <span><span class="nm">${r.n}</span>${r.s === 'busy' ? '<span class="st">Quitando el fondo…</span><div class="mbar"><b></b></div>' : `<span class="st">${r.s === 'done' ? 'Lista' : 'En cola'}</span>`}</span>
+      ${r.s === 'done' ? `<span class="ok">${ic.check}</span>` : r.s === 'queue' ? `<span class="pos num">${r.p}</span>` : '<span></span>'}
+    </li>`,
+    ).join('')}</ul></div>
+    <button class="btn primary block">${ic.down} Descargar las listas (2)</button>
+    <button class="btn ghost block">Agregar fotos</button>
+  </main>`,
+        );
+
+      const deskEmpty = () => `
+  <div><div class="desk"><div class="desk-bar"><i></i><i></i><i></i></div><div class="screen desk-screen">${nav(true).replace(/<span class="nav-mid">.*?<\/span>\s*<\/span>|<span class="nav-mid">[\s\S]*?<\/button><\/span>/, '')}
+    <main class="de">
+      <h1>Quita el fondo de tus fotos.</h1>
+      <p>Gratis y sin cuentas. Tus fotos nunca salen de tu equipo.</p>
+      <div class="drop"><div class="drop-ic">${ic.up}</div><button class="btn primary">Elegir fotos</button><p class="drop-hint">o arrástralas aquí · JPEG, PNG o WebP · una o varias</p></div>
+      <div class="q"><div class="q-label">Calidad <span>Puedes cambiarla después</span></div>
+        <div class="q-cards" role="radiogroup" aria-label="Calidad">${KEYS.map(
+          (
+            k,
+          ) => `<button class="q-opt" role="radio" data-q="${k}" aria-checked="${k === 'normal'}">
+          <span class="radio"></span><span><span class="q-name">${Q[k].n}${k === 'normal' ? '<span class="tag">Recomendada aquí</span>' : ''}</span><span class="q-desc">${Q[k].d}</span></span><span class="q-time num">${Q[k].t}</span></button>`,
+        ).join('')}</div></div>
+      <p class="privacy">${ic.lock} Todo ocurre en tu navegador. <a href="#">Cómo funciona</a></p>
+    </main></div></div><p class="cap">Escritorio · pantalla vacía</p></div>`;
+
+      document.getElementById('dirs').innerHTML = `
+  <section class="dir dir-a" data-choice="nitido-figtree">
+    <div class="frames">
+      <p class="group-t">Celular</p>
+      ${phoneEmpty(D)}${phoneQuality()}${phoneProc()}${phoneResult()}${phoneLote()}
+      <p class="group-t">Escritorio</p>
+      ${deskEmpty()}${desk()}
+    </div>
+  </section>`;
+
+      // Progreso de demostración
+      let pct = 40;
+      setInterval(() => {
+        pct = pct >= 96 ? 8 : pct + 4;
+        document
+          .querySelectorAll('[data-pct]')
+          .forEach((e) => (e.textContent = pct + ' %'));
+        document
+          .querySelectorAll('[data-bar]')
+          .forEach((e) => (e.style.width = pct + '%'));
+      }, 400);
+
+      // Tema
+      const root = document.documentElement;
+      function setTheme(t) {
+        root.dataset.theme = t;
+        document
+          .querySelectorAll('[data-set-theme]')
+          .forEach((b) =>
+            b.setAttribute('aria-pressed', b.dataset.setTheme === t),
+          );
+      }
+      setTheme(
+        matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+      );
+
+      // Deslizadores
+      document.addEventListener('input', (e) => {
+        if (e.target.matches('.ba input'))
+          e.target
+            .closest('.ba')
+            .style.setProperty('--pos', e.target.value + '%');
+      });
+
+      document.addEventListener('click', (e) => {
+        const t = e.target.closest('button, a');
+        if (!t) return;
+        if (t.tagName === 'A') {
+          e.preventDefault();
+          return;
+        }
+        if (t.dataset.setTheme) return setTheme(t.dataset.setTheme);
+        if (t.hasAttribute('data-toggle-theme'))
+          return setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark');
+        if (t.dataset.pick) {
+          const sec = t.closest('.dir');
+          document
+            .querySelectorAll('.dir')
+            .forEach((s) => s.classList.toggle('selected', s === sec));
+          return;
+        }
+        if (t.classList.contains('sw')) {
+          const frame = t.closest('.phone, .desk');
+          t.parentElement
+            .querySelectorAll('.sw')
+            .forEach((s) => s.setAttribute('aria-pressed', s === t));
+          const baEl = frame.querySelector('.ba');
+          if (t.dataset.fill) baEl.style.setProperty('--fill', t.dataset.fill);
+          else baEl.style.removeProperty('--fill');
+          return;
+        }
+        if (t.dataset.q) {
+          const q = t.closest('.q');
+          const k = t.dataset.q;
+          q.querySelectorAll('[data-q]').forEach((b) =>
+            b.setAttribute('aria-checked', b === t),
+          );
+          const seg = q.querySelector('.seg');
+          if (seg) seg.style.setProperty('--i', KEYS.indexOf(k));
+          const ex = q.querySelector('[data-explain]');
+          if (ex) ex.innerHTML = explain(k);
+          const note = q.querySelector('[data-note]');
+          if (note)
+            note.textContent = Q[k].dl + '. Queda guardada en tu navegador.';
+        }
+      });
+    </script>
+  </body>
+</html>
