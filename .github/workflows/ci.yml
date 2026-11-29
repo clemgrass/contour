@@ -1,0 +1,55 @@
+# Chequeo completo en cada PR y en cada push a main (ADR 0002, 0010).
+# Nunca usa pull_request_target: el código del PR corre sin secretos y con token de solo lectura.
+name: CI
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # En un PR, un push nuevo cancela la corrida anterior. En main se corre todo.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Sin input de versión: lee packageManager de package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Sin caché de Chromium: Playwright la desaconseja porque restaurarla tarda lo mismo que descargarlo.
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm verify
+
+  zizmor:
+    name: zizmor
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: zizmorcore/zizmor-action@45d7276c9ca790aabd705e31ca99c6185c3e76dd # v0.8.1
+        with:
+          # Sin Advanced Security: el job falla ante cualquier hallazgo.
+          advanced-security: false
+          # Dependabot no actualiza esta versión. Se sube a mano, con 7 días de antigüedad (ADR 0008).
+          version: 1.32.0
