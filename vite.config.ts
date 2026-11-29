@@ -5,6 +5,11 @@ import { previewHeaders } from './scripts/headers.ts';
 
 export default defineConfig({
   plugins: [svelte(), previewHeaders()],
+  build: {
+    // Lista lo que de verdad queda en el bundle; la usa
+    // scripts/check-licenses.ts (ADR 0003).
+    license: { fileName: '.vite/license.json' },
+  },
   test: {
     projects: [
       {

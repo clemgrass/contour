@@ -1,0 +1,8 @@
+[
+  {
+    "package": "sentry@0.50.0",
+    "license": "FSL-1.1-Apache-2.0: permite todo uso salvo competir con Sentry; pasa a Apache-2.0 dos años después de cada versión. Llega por @lhci/cli → lighthouse → @sentry/node → @sentry/bundler-plugins. Solo desarrollo, nunca se ejecuta (lighthouserc.cjs fija enableErrorReporting: false) y no llega a dist/. Aprobada por el usuario.",
+    "source": "https://github.com/getsentry/toolkit (LICENSE.md del paquete sentry@0.50.0 en npm)",
+    "date": "2026-11-29"
+  }
+]
