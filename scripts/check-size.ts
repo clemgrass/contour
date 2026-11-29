@@ -26,7 +26,13 @@ export function measureInitialSize(distDir: string): {
   total: number;
 } {
   const html = readFileSync(join(distDir, 'index.html'), 'utf8');
-  const files = initialAssets(html).map((path) => {
+  const assets = initialAssets(html);
+  if (!assets.some((path) => path.endsWith('.js'))) {
+    throw new Error(
+      `No encontré ningún script en ${distDir}/index.html: el chequeo no mediría nada. ¿Cambió el HTML que genera Vite?`,
+    );
+  }
+  const files = assets.map((path) => {
     let content: Buffer;
     try {
       content = readFileSync(join(distDir, path));

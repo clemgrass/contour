@@ -2,7 +2,10 @@ import type { Page } from '@playwright/test';
 
 // Registra las violaciones de la CSP de una página (ADR 0010). Escucha dos
 // fuentes: el evento `securitypolicyviolation` del documento y los errores de
-// consola que menciona Chromium, que también cubren lo que pasa en workers.
+// consola que menciona Chromium.
+// Límite: no ve las violaciones dentro de un Web Worker. El evento se dispara
+// en el worker y Playwright no reenvía esos avisos de consola. Hay que
+// resolverlo cuando llegue el worker de inferencia (docs/preguntas-abiertas.md).
 
 export interface CspViolation {
   directive: string;

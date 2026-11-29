@@ -87,4 +87,11 @@ describe('measureInitialSize', () => {
     });
     expect(() => measureInitialSize(dir)).toThrow(/assets\/missing\.js/);
   });
+
+  it('fails when index.html loads no script', () => {
+    // Si Vite cambia el HTML y la expresión no calza, el total sería 0 y el
+    // chequeo pasaría sin medir nada.
+    const dir = makeDist({ 'index.html': html('<title>Contour</title>') });
+    expect(() => measureInitialSize(dir)).toThrow(/ningún script/);
+  });
 });
