@@ -13,7 +13,12 @@ remove.bg deja de funcionar el 2026-12-01 y pasa a Canva. Contour es una versió
 
 ## Qué hace
 1. Recibe una o varias fotos por arrastrar y soltar, o con un selector de archivos. Acepta JPEG, PNG y WebP.
-2. Quita el fondo de cada foto en el equipo.
+2. Quita el fondo de cada foto en el equipo, con una de tres opciones (ADR 0014):
+   - **Normal**, para la mayoría de las fotos;
+   - **Rápido**, para equipos con poca memoria o cuando hay apuro;
+   - **Máximo detalle**, para pelo y bordes finos en un computador.
+
+   La página explica para qué sirve cada opción y cuánto tarda en promedio, sin nombrar modelos. Trae elegida la que conviene al equipo. Si una opción no encuentra el sujeto, prueba sola con Rápido.
 3. Muestra el antes y el después con un deslizador que se usa con mouse, toque y teclado.
 4. Deja elegir fondo transparente o de un color.
 5. Descarga el resultado como PNG, a la resolución original.
@@ -33,5 +38,5 @@ remove.bg deja de funcionar el 2026-12-01 y pasa a Canva. Contour es una versió
 ## Metas medibles
 - Página: JS y CSS iniciales ≤ 100 KB comprimidos, fuentes ≤ 60 KB, LCP ≤ 2,5 s, CLS ≤ 0,1, INP ≤ 200 ms, también durante un lote (ADR 0011).
 - Accesibilidad: WCAG 2.2 AA (ADR 0012).
-- Motor y modelo: tamaño, segundos por foto y RAM máxima en el celular de referencia. Las fija la investigación del modelo.
+- Motor y modelo: descarga, rearmado, segundos por foto y RAM máxima de cada opción (ADR 0015). Las del celular de referencia se fijan al medir en uno real.
 - Funciona en un celular clase Galaxy A06 (4 GB de RAM) y en un notebook de 8 GB.
