@@ -1,9 +1,18 @@
-import { mount } from 'svelte';
+import { hydrate, mount } from 'svelte';
 import App from './App.svelte';
+import { parseLang } from './i18n';
 
 const target = document.getElementById('app');
 if (!target) {
   throw new Error('Falta el elemento #app en index.html');
 }
 
-mount(App, { target });
+// El prerender escribe el idioma en <html lang> (ADR 0019 y 0020).
+const lang = parseLang(document.documentElement.lang);
+
+// `vite dev` sirve la plantilla sin prerender: ahí no hay nada que hidratar.
+if (import.meta.env.DEV) {
+  mount(App, { target, props: { lang } });
+} else {
+  hydrate(App, { target, props: { lang } });
+}
