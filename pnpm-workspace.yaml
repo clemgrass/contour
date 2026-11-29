@@ -2,5 +2,9 @@
 minimumReleaseAge: 10080 # 7 días, en minutos
 minimumReleaseAgeStrict: true
 savePrefix: ''
-allowBuilds: {}
+# Sus postinstall solo verifican el binario de la plataforma, que pnpm ya
+# instala por optionalDependencies. Con false, pnpm no los corre ni falla.
+allowBuilds:
+  esbuild: false
+  workerd: false
 strictDepBuilds: true

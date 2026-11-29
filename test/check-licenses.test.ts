@@ -78,6 +78,15 @@ describe('checkInstalled', () => {
     const report = { Unknown: [pkg('pkg', '1.0.0', 'Unknown')] };
     expect(checkInstalled(report, [exception('pkg@0.9.0')])).toHaveLength(1);
   });
+
+  it('accepts LGPL-3.0-or-later when installed', () => {
+    const report = {
+      'LGPL-3.0-or-later': [
+        pkg('@img/sharp-libvips-linux-x64', '1.3.4', 'LGPL-3.0-or-later'),
+      ],
+    };
+    expect(checkInstalled(report, [])).toEqual([]);
+  });
 });
 
 describe('checkBundled', () => {
@@ -122,5 +131,15 @@ describe('checkBundled', () => {
     );
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(/MPL-2\.0/);
+  });
+
+  it('rejects LGPL-3.0-or-later in dist', () => {
+    const errors = checkBundled(
+      [{ ...svelte, identifier: 'LGPL-3.0-or-later' }],
+      VITE,
+      THIRD_PARTY,
+    );
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/no se puede distribuir/);
   });
 });
