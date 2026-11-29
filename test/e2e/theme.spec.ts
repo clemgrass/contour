@@ -32,3 +32,47 @@ test('loads Figtree from the site', async ({ page }) => {
     /^\/assets\/figtree-[\w-]+\.woff2$/,
   );
 });
+
+test('applies the saved theme before the app runs', async ({
+  page,
+  request,
+}) => {
+  // theme.js tiene que ser un script clásico y bloqueante en el <head>, antes
+  // de cualquier hoja de estilo: así el primer pintado ya usa el tema.
+  const html = await (await request.get('/')).text();
+  const head = html.slice(0, html.indexOf('</head>'));
+  const script = head.indexOf('<script src="/theme.js"></script>');
+  const stylesheet = head.search(/<link\b[^>]*rel="stylesheet"/);
+  expect(script, 'theme.js en el <head>').toBeGreaterThan(-1);
+  expect(script, 'antes de la hoja de estilo').toBeLessThan(stylesheet);
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.setItem('contour:theme', 'dark'));
+  await page.goto('/');
+  expect(await bodyBackground(page)).toBe('rgb(0, 0, 0)');
+});
+
+test('toggles and remembers the theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Cambiar tema' }).click();
+  await expect.poll(() => bodyBackground(page)).toBe('rgb(0, 0, 0)');
+  expect(await page.evaluate(() => localStorage.getItem('contour:theme'))).toBe(
+    'dark',
+  );
+
+  await page.reload();
+  expect(await bodyBackground(page)).toBe('rgb(0, 0, 0)');
+  await page.getByRole('button', { name: 'Cambiar tema' }).click();
+  await expect.poll(() => bodyBackground(page)).toBe('rgb(255, 255, 255)');
+});
+
+test('ignores an invalid saved theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.addInitScript(() => localStorage.setItem('contour:theme', 'azul'));
+  await page.goto('/');
+  expect(await bodyBackground(page)).toBe('rgb(0, 0, 0)');
+  expect(
+    await page.evaluate(() => document.documentElement.dataset.theme),
+  ).toBeUndefined();
+});
