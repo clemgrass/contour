@@ -1,0 +1,37 @@
+# Un PR agrupado por semana y por ecosistema (ADR 0008).
+# cooldown de 7 días, igual que minimumReleaseAge de pnpm. Sin este ajuste, Dependabot espera 3.
+# Las actualizaciones de seguridad no esperan ni se agrupan: llegan de inmediato.
+# commit-message deja títulos `chore(deps): …`, que pasan el check `title`.
+version: 2
+updates:
+  - package-ecosystem: npm # lee pnpm-lock.yaml
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: America/Santiago
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        patterns: ['*']
+    commit-message:
+      prefix: chore
+      include: scope
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '09:00'
+      timezone: America/Santiago
+    cooldown:
+      default-days: 7
+    groups:
+      github-actions:
+        patterns: ['*']
+    commit-message:
+      prefix: chore
+      include: scope

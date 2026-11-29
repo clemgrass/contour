@@ -23,6 +23,14 @@ pnpm test                        # todos los tests de Vitest, en Node y en Chrom
 
 `pnpm install` activa el hook `.githooks/pre-push`, que corre `pnpm verify` antes de cada push.
 
+## CI
+Cada PR corre tres checks en GitHub Actions. Los tres son obligatorios para el merge:
+- `verify`: lo mismo que `pnpm verify`.
+- `zizmor`: audita la seguridad de `.github/workflows/`.
+- `title`: el título del PR sigue Conventional Commits, porque es el mensaje del commit en `main`.
+
+Dependabot abre los lunes un PR agrupado para npm y otro para GitHub Actions, con versiones de al menos 7 días. Las actualizaciones de seguridad llegan de inmediato.
+
 ## Documentos
 - `docs/requisitos.md`: qué hace la app y por qué.
 - `docs/decisiones/`: las decisiones de arquitectura (ADR).

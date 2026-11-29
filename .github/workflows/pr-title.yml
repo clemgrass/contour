@@ -1,0 +1,35 @@
+# El título del PR es el mensaje del commit en main (squash), así que debe ser Conventional Commits (ADR 0002).
+# Va aparte de ci.yml para que editar el título no vuelva a correr verify.
+# Juntarlos y saltar verify con `if` no sirve: un job saltado cuenta como aprobado.
+name: PR title
+
+on:
+  pull_request:
+    # edited: valida de nuevo al cambiar el título. synchronize: deja el check en cada commit nuevo.
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  title:
+    name: title
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Validar Conventional Commits
+        shell: bash
+        # El título llega por env y nunca se interpola en el script: así no se puede inyectar código.
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9-]+\))?!?: [^ ].*$'
+          if [[ "$TITLE" =~ $pattern ]]; then
+            echo "Título válido: $TITLE"
+            exit 0
+          fi
+          echo "::error::El título del PR no sigue Conventional Commits."
+          echo "Recibido: $TITLE"
+          echo "Formato:  tipo(scope opcional): descripción"
+          echo "Tipos:    feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert"
+          echo "Ejemplo:  feat: agregar exportación a PNG"
+          exit 1
