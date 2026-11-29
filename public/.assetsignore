@@ -1,0 +1,3 @@
+# Archivos de dist/ que Cloudflare no publica (ADR 0001).
+# Metadatos del build para scripts/check-licenses.ts: no son parte del sitio.
+.vite

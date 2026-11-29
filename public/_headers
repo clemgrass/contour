@@ -5,3 +5,13 @@
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   X-Content-Type-Options: nosniff
+  # Cloudflare las agrega en workers.dev: harían que el navegador mande
+  # informes de errores de red a a.nel.cloudflare.com (ADR 0007).
+  ! NEL
+  ! Report-To
+
+# Los nombres llevan el hash del contenido: nunca cambian (ADR 0011). Se quita
+# antes el valor por defecto de Cloudflare para que no se junten.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
