@@ -1,6 +1,12 @@
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
-import { headersFor, parseHeaders } from '../scripts/headers.ts';
+import {
+  headersFor,
+  headersMiddleware,
+  parseHeaders,
+} from '../scripts/headers.ts';
 
 // La CSP de la ADR 0010, tal como la fija el spec del chequeo completo.
 const CSP =
@@ -88,5 +94,50 @@ describe('parseHeaders and headersFor', () => {
     expect(() => parseHeaders('/*\n  !\n')).toThrow(
       /línea 2: falta el nombre de la cabecera después de "!"/,
     );
+  });
+});
+
+describe('headersMiddleware', () => {
+  // Como en `vite preview`: el middleware corre antes que sirv, que pone sus
+  // cabeceras después con setHeader o con writeHead.
+  async function respond(
+    rules: string,
+    handler: Parameters<typeof createServer>[1],
+  ): Promise<Headers> {
+    const middleware = headersMiddleware(parseHeaders(rules));
+    const server = createServer((req, res) => {
+      middleware(req, res, () => handler?.(req, res));
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    try {
+      const { port } = server.address() as AddressInfo;
+      const response = await fetch(`http://127.0.0.1:${port}/`);
+      await response.text();
+      return response.headers;
+    } finally {
+      await new Promise((done) => server.close(done));
+    }
+  }
+
+  it('sets the headers of the path', async () => {
+    const headers = await respond('/*\n  X-A: 1\n', (_req, res) => res.end());
+    expect(headers.get('x-a')).toBe('1');
+  });
+
+  it('removes a header added later with setHeader', async () => {
+    const headers = await respond('/*\n  ! X-Gone\n', (_req, res) => {
+      res.setHeader('X-Gone', '1');
+      res.end();
+    });
+    expect(headers.get('x-gone')).toBeNull();
+  });
+
+  it('removes a header added later with writeHead', async () => {
+    const headers = await respond('/*\n  ! X-Gone\n', (_req, res) => {
+      res.writeHead(200, { 'x-gone': '1', 'x-kept': '2' });
+      res.end();
+    });
+    expect(headers.get('x-gone')).toBeNull();
+    expect(headers.get('x-kept')).toBe('2');
   });
 });

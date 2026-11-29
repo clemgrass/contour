@@ -80,6 +80,8 @@ function get(url: string, timeoutMs: number): Promise<Response> {
   });
 }
 
+class RedirectError extends Error {}
+
 export async function waitForCommit(
   baseUrl: string,
   sha: string,
@@ -98,9 +100,19 @@ export async function waitForCommit(
         if (data.commit === sha) return;
         last = `sirve el commit ${String(data.commit)}`;
       } else {
+        // Se lee el cuerpo para que la conexión vuelva al pool y se reutilice.
+        await response.text();
+        // Una redirección no se arregla esperando: casi siempre es una URL
+        // http que debería ser https.
+        if (response.status >= 300 && response.status < 400) {
+          throw new RedirectError(
+            `version.json respondió HTTP ${response.status} hacia ${response.headers.get('location') ?? '(sin Location)'}: revisa la URL`,
+          );
+        }
         last = `version.json respondió HTTP ${response.status}`;
       }
     } catch (error) {
+      if (error instanceof RedirectError) throw error;
       // Red caída, tiempo agotado o JSON inválido: todavía no está.
       last = describeError(error);
     }

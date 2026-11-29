@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
@@ -94,6 +95,41 @@ export function headersFor(
   return new Map(byLowerName.values());
 }
 
+// Pone las cabeceras de `_headers` en cada respuesta, como Cloudflare.
+export function headersMiddleware(
+  rules: HeaderRule[],
+): (req: IncomingMessage, res: ServerResponse, next: () => void) => void {
+  return (req, res, next) => {
+    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+    const absent: string[] = [];
+    for (const [name, value] of headersFor(rules, path)) {
+      if (value === null) absent.push(name.toLowerCase());
+      else res.setHeader(name, value);
+    }
+    if (absent.length > 0) {
+      // sirv pone sus cabeceras después de este middleware. writeHead es el
+      // último momento antes de enviarlas (Node lo llama también en un
+      // `end()` sin writeHead): ahí se quitan las marcadas con `!`.
+      const writeHead = res.writeHead.bind(res) as (
+        ...args: unknown[]
+      ) => ServerResponse;
+      res.writeHead = (...args: unknown[]) => {
+        for (const name of absent) res.removeHeader(name);
+        const last = args.at(-1);
+        if (typeof last === 'object' && last !== null && !Array.isArray(last)) {
+          args[args.length - 1] = Object.fromEntries(
+            Object.entries(last).filter(
+              ([name]) => !absent.includes(name.toLowerCase()),
+            ),
+          );
+        }
+        return writeHead(...args);
+      };
+    }
+    next();
+  };
+}
+
 // Solo en `vite preview`: el servidor de desarrollo inyecta estilos y scripts
 // en línea, y con la CSP no funcionaría. Sin `_headers` no arranca, para que
 // Playwright nunca pruebe una página sin CSP.
@@ -114,15 +150,7 @@ export function previewHeaders(): Plugin {
           `Falta ${file}: vite preview no sirve la página sin sus cabeceras (ADR 0010)`,
         );
       }
-      const rules = parseHeaders(text);
-      server.middlewares.use((req, res, next) => {
-        const path = new URL(req.url ?? '/', 'http://localhost').pathname;
-        for (const [name, value] of headersFor(rules, path)) {
-          if (value === null) res.removeHeader(name);
-          else res.setHeader(name, value);
-        }
-        next();
-      });
+      server.middlewares.use(headersMiddleware(parseHeaders(text)));
     },
   };
 }

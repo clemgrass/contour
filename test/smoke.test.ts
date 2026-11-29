@@ -149,6 +149,36 @@ describe('waitForCommit', () => {
     await expect(waitForCommit(url, SHA, FAST)).rejects.toThrow(/503/);
   });
 
+  it('frees the connection after an answer that is not 200', async () => {
+    // Un cuerpo grande que el fetch no lee solo: si el smoke no lo descarta,
+    // la conexión queda ocupada y cada consulta abre otra.
+    const busy: Route = { status: 503, body: 'x'.repeat(512 * 1024) };
+    const url = await serve({
+      '/version.json': sequence(busy, busy, busy, version(SHA)),
+    });
+    let connections = 0;
+    servers.at(-1)?.on('connection', () => connections++);
+    await waitForCommit(url, SHA, FAST);
+    expect(connections).toBe(1);
+  });
+
+  it('fails at once on a redirect and shows where it points', async () => {
+    let requests = 0;
+    const url = await serve({
+      '/version.json': () => {
+        requests++;
+        return {
+          status: 301,
+          headers: { location: 'https://contour.example.test/version.json' },
+        };
+      },
+    });
+    await expect(waitForCommit(url, SHA, FAST)).rejects.toThrow(
+      /301.*https:\/\/contour\.example\.test/,
+    );
+    expect(requests).toBe(1);
+  });
+
   it('asks past caches', async () => {
     const url = await serve({ '/version.json': version(SHA) });
     let rawUrl = '';
@@ -200,7 +230,7 @@ describe('runChecks', () => {
     const site = goodSite();
     site['/'] = { ...(site['/'] as Route), body: '<p>sin scripts</p>' };
     const failed = failures(await runChecks(await serve(site), RULES, 200));
-    expect(failed.length).toBeGreaterThan(0);
+    expect(failed.map((f) => f.name)).toEqual(['index.html carga sus scripts']);
   });
 
   it('fails when _headers is served', async () => {
