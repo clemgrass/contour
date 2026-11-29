@@ -30,7 +30,8 @@ Revisadas en el registro de npm y en nodejs.org el 2026-11-29. Cada una es la m�
 - **TypeScript 6.0.3 y no 7.0.2:** decidido por el usuario. `svelte-check` 4.7.8 (issue 4) solo acepta `typescript ^5 || ^6`.
 
 ## Diseño
-- `svelte` va en `dependencies` porque se distribuye en el bundle. Lo demás va en `devDependencies`. Así, `pnpm licenses list --prod` muestra lo que se distribuye.
+- `svelte` va en `dependencies` porque se distribuye en el bundle. Lo demás va en `devDependencies`.
+- `pnpm licenses list --prod` no basta para saber qué se distribuye. Por un lado, incluye las dependencias del compilador de Svelte, que no llegan al bundle. Por otro, no incluye el código que inyecta Vite (el polyfill de `modulepreload`), que no aparece en los source maps. Corrección hecha en la revisión final.
 - `pnpm-workspace.yaml` lleva los ajustes de la ADR 0008: `minimumReleaseAge: 10080`, `minimumReleaseAgeStrict: true`, `savePrefix: ''`, `allowBuilds` vacío y `strictDepBuilds: true`.
 - El punto de entrada es `src/ui/main.ts`, que monta `src/ui/App.svelte`. Así nadie importa `ui` (ADR 0005). `index.html` queda en la raíz.
 - `src/image`, `src/segmentation` y `src/model` quedan vacías, con `.gitkeep`.
