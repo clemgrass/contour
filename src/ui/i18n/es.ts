@@ -5,6 +5,10 @@ export const es = {
   metaDescription:
     'Quita el fondo de tus fotos en el navegador. Gratis, sin cuenta y sin subir nada: tus fotos nunca salen de tu equipo. Descarga un PNG transparente o con color.',
   heroTitle: 'Quita el fondo de tus fotos.',
+  langCode: 'ES',
+  langSwitchLabel: 'Español',
+  langHint: 'Esta página también está en español',
+  langHintClose: 'Cerrar',
   themeToggle: 'Cambiar tema',
   heroLead: 'Gratis y sin cuentas. Tus fotos nunca salen de tu equipo.',
 };
