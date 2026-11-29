@@ -49,6 +49,7 @@ describe('zone rules', () => {
     ['src/ui/deep-image.ts', 'ui-only-public-api'],
     ['src/ui/uses-model.ts', 'ui-not-to-model'],
     ['src/image/uses-engine.ts', 'engine-only-in-engine'],
+    ['src/segmentation/uses-engine.ts', 'engine-only-in-engine'],
   ])('flags each forbidden import with its rule: %s', (file, rule) => {
     expect(rulesFrom(file)).toEqual([rule]);
   });
@@ -60,6 +61,6 @@ describe('zone rules', () => {
   });
 
   it('reports nothing else', () => {
-    expect(violations).toHaveLength(5);
+    expect(violations).toHaveLength(6);
   });
 });
