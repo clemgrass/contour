@@ -1,3 +1,6 @@
+import './styles/font-fallback.css';
+import './styles/tokens.css';
+import './styles/base.css';
 import { hydrate, mount } from 'svelte';
 import App from './App.svelte';
 import { parseLang } from './i18n';
