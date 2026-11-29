@@ -1,0 +1,9 @@
+import type { Messages } from './es';
+
+export const en: Messages = {
+  metaTitle: 'Remove Background from Photos Free, No Upload · Contour',
+  metaDescription:
+    'Remove the background from your photos in your browser. Free, no account, no upload: your photos never leave your device. Download a transparent or colored PNG.',
+  heroTitle: 'Remove the background from your photos.',
+  heroLead: 'Free, no account. Your photos never leave your device.',
+};

@@ -48,6 +48,11 @@ Tres ambientes, con el mismo build y las mismas cabeceras (`public/_headers`):
    - Comando de preview: `npx wrangler preview`.
    - Builds de ramas que no son de producción: activados.
 3. En GitHub, crea la variable `PRODUCTION_URL` con la URL de producción (Settings > Secrets and variables > Actions > Variables).
+4. **Origen del sitio.** En Cloudflare, en el Worker > Settings > Build > Variables and secrets, crea la variable de build `SITE_URL` con la misma URL de producción, sin barra final.
+   - Sale en `canonical`, `hreflang`, Open Graph, `robots.txt` y el sitemap (`docs/specs/2026-11-29-seo.md`).
+   - Si falta en `main`, el build falla a propósito, para no publicar un canonical inventado.
+   - En los previews, Cloudflare no pasa las variables de build ([cloudflare/developer-platform#94](https://github.com/cloudflare/developer-platform/issues/94), abierto). Ahí el canonical usa `https://contour.invalid` y el log lo avisa. Los previews traen `noindex`, así que Google no lo ve.
+   - En local y en la CI vale `http://localhost:4173`.
 
 Workers Builds usa el Node de `.node-version`, el pnpm de `packageManager` y el wrangler del `package.json`.
 
@@ -55,7 +60,9 @@ Workers Builds usa el Node de `.node-version`, el pnpm de `packageManager` y el 
 Después de cada push a `main`, el workflow `smoke` espera a que producción sirva ese commit (`/version.json`). Después revisa:
 - la página y sus assets;
 - las cabeceras, contra `public/_headers`;
-- que `_headers`, `.assetsignore` y `.vite/` no se publiquen.
+- que `_headers`, `.assetsignore` y `.vite/` no se publiquen;
+- `/en/`, la redirección de `/en` a `/en/`, y que ninguna página traiga `X-Robots-Tag`;
+- que `robots.txt` y `sitemap.xml` apunten a esa misma URL.
 
 Para correrlo contra un preview, con el sha completo de 40 caracteres (`git rev-parse HEAD`):
 
@@ -64,6 +71,21 @@ pnpm smoke <url-del-preview> <sha>
 ```
 
 En local, contra `pnpm preview`, los tres chequeos de 404 fallan: `vite preview` sirve esos archivos y Cloudflare no.
+
+Contra un preview fallan tres chequeos más, y está bien:
+- los previews traen `X-Robots-Tag: noindex`;
+- `robots.txt` y el sitemap apuntan a producción.
+
+### Search Console
+Sirve para saber si Google indexa `/` y `/en/`, y con qué búsquedas aparece Contour. No carga nada en el equipo de quien usa la app (ADR 0007).
+1. En [Search Console](https://search.google.com/search-console), agrega una propiedad de tipo **prefijo de URL** con la URL de producción. En `workers.dev` no se puede usar una propiedad de dominio, porque no controlas el DNS.
+2. Elige la verificación por **etiqueta HTML** y copia el `content` de la meta `google-site-verification`.
+   - No uses el archivo HTML: Cloudflare redirige `/googleXXX.html` a `/googleXXX`, y Google no sigue esa redirección.
+3. Agrega la etiqueta al `<head>` de `index.html` con un PR. Después del deploy, toca "Verificar".
+4. En Sitemaps, envía `sitemap.xml`.
+5. Unos días después, revisa `/` y `/en/` con "Inspección de URLs".
+
+La propiedad queda en una cuenta de Google. Agrega a otra persona como propietaria, para que no dependa de una sola cuenta.
 
 ### Volver atrás
 1. Vuelve a una versión anterior:

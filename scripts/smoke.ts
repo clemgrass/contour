@@ -32,6 +32,8 @@ export interface CheckResult {
 // Archivos que están en dist/ pero Cloudflare no debe servir.
 const NOT_PUBLISHED = ['/_headers', '/.assetsignore', '/.vite/license.json'];
 
+const HTML = /^text\/html\b/;
+
 const CONTENT_TYPES: Record<string, RegExp> = {
   '.js': /^(text|application)\/javascript\b/,
   '.css': /^text\/css\b/,
@@ -151,7 +153,41 @@ export async function runChecks(
 ): Promise<CheckResult[]> {
   const results: CheckResult[] = [];
 
-  // Revisa estado 200, tipo y cabeceras. Devuelve el cuerpo si respondió.
+  async function check(
+    name: string,
+    run: () => Promise<string | undefined>,
+  ): Promise<void> {
+    try {
+      const problem = await run();
+      results.push({ name, ok: problem === undefined, detail: problem ?? '' });
+    } catch (error) {
+      results.push({ name, ok: false, detail: describeError(error) });
+    }
+  }
+
+  // Cloudflare redirige la ruta sin barra final (`auto-trailing-slash`).
+  const checkRedirect = (path: string, target: string) =>
+    check(`GET ${path} → ${target}`, async () => {
+      const response = await get(baseUrl + path, requestTimeoutMs);
+      await response.body?.cancel();
+      const location = response.headers.get('location') ?? '';
+      const redirects = response.status >= 300 && response.status < 400;
+      return redirects && location.endsWith(target)
+        ? undefined
+        : `respondió HTTP ${response.status} hacia "${location}"`;
+    });
+
+  const checkContains = (path: string, expected: string) =>
+    check(`GET ${path} contiene ${expected}`, async () => {
+      const response = await get(baseUrl + path, requestTimeoutMs);
+      const body = await response.text();
+      if (response.status !== 200) return `respondió HTTP ${response.status}`;
+      return body.includes(expected) ? undefined : 'no lo contiene';
+    });
+
+  // Revisa estado 200, tipo y cabeceras. Una página HTML, además, no puede
+  // traer `X-Robots-Tag`: la dejaría fuera de Google
+  // (docs/specs/2026-11-29-seo.md). Devuelve el cuerpo si respondió.
   async function checkFile(
     path: string,
     type: RegExp | undefined,
@@ -169,6 +205,10 @@ export async function runChecks(
         problems.push(`Content-Type inesperado: "${contentType}"`);
       }
       problems.push(...headerProblems(rules, path, response.headers));
+      const robotsTag = response.headers.get('x-robots-tag');
+      if (type === HTML && robotsTag !== null) {
+        problems.push(`X-Robots-Tag no debía venir y vino "${robotsTag}"`);
+      }
       results.push({
         name,
         ok: problems.length === 0,
@@ -181,7 +221,7 @@ export async function runChecks(
     }
   }
 
-  const html = await checkFile('/', /^text\/html\b/);
+  const html = await checkFile('/', HTML);
   const assets = html === undefined ? [] : initialAssets(html);
   const hasScript = assets.some((path) => path.endsWith('.js'));
   results.push({
@@ -195,6 +235,16 @@ export async function runChecks(
     const extension = asset.slice(asset.lastIndexOf('.'));
     await checkFile(`/${asset}`, CONTENT_TYPES[extension]);
   }
+
+  // Páginas por idioma y archivos para buscadores (ADR 0019).
+  await checkFile('/en/', HTML);
+  // Cada página apunta a sí misma con el origen de producción: si `/en/`
+  // sirviera la página en español, o SITE_URL estuviera mal, se nota aquí.
+  await checkContains('/', `<link rel="canonical" href="${baseUrl}/">`);
+  await checkContains('/en/', `<link rel="canonical" href="${baseUrl}/en/">`);
+  await checkRedirect('/en', '/en/');
+  await checkContains('/robots.txt', `Sitemap: ${baseUrl}/sitemap.xml`);
+  await checkContains('/sitemap.xml', `<loc>${baseUrl}/en/</loc>`);
 
   for (const path of NOT_PUBLISHED) {
     const name = `GET ${path} → 404`;
