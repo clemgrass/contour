@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "smoke": "node scripts/smoke.ts",
     "format": "prettier --write .",
     "test": "vitest run",
     "check": "prettier --check . && eslint . && svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json && depcruise --config .dependency-cruiser.js src && vitest run --project node",
