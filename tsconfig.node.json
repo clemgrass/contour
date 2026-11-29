@@ -1,10 +1,19 @@
 {
-  // Lo que corre en Node: la config de Vite y los tests de nivel 1.
-  // Mismas reglas estrictas que la app, con tipos de Node.
+  // Lo que corre en Node: la config de Vite y Playwright, los scripts de
+  // `pnpm verify` y los tests de nivel 1 y 3. Mismas reglas estrictas que la
+  // app, con tipos de Node. Los scripts corren con Node sin compilar: por eso
+  // los imports llevan `.ts` y solo se usa sintaxis que Node puede borrar.
   "extends": "./tsconfig.app.json",
   "compilerOptions": {
-    "types": ["node"]
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true
   },
-  "include": ["vite.config.ts", "test/**/*.ts"],
+  "include": [
+    "vite.config.ts",
+    "playwright.config.ts",
+    "scripts/**/*.ts",
+    "test/**/*.ts"
+  ],
   "exclude": ["test/fixtures/"]
 }
