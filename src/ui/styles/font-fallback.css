@@ -1,0 +1,19 @@
+/* Generado por scripts/font/build.py con fonttools 4.69.1. No se edita a mano: ver README, "Fuente". */
+
+@font-face {
+  font-family: 'Figtree Fallback Arial';
+  src: local('Arial'), local('Liberation Sans');
+  size-adjust: 100.25%;
+  ascent-override: 94.77%;
+  descent-override: 24.94%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Figtree Fallback Roboto';
+  src: local('Roboto');
+  size-adjust: 100.91%;
+  ascent-override: 94.15%;
+  descent-override: 24.78%;
+  line-gap-override: 0%;
+}

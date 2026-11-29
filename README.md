@@ -95,6 +95,21 @@ La propiedad queda en una cuenta de Google. Agrega a otra persona como propietar
 
 Se puede volver a cualquiera de las 100 versiones más recientes; las de más de 30 días pueden no estar. Un rollback no cambia `main`: el próximo merge despliega encima. Para que el arreglo dure, revierte el commit con un PR.
 
+## Fuente
+La interfaz usa Figtree (OFL-1.1), recortada a los caracteres de `scripts/font/chars.txt` y a los pesos 400–700. `scripts/font/build.py` genera `src/ui/fonts/figtree.woff2` y las métricas de la fuente de respaldo en `src/ui/styles/font-fallback.css`. Los dos archivos están versionados: el build no los regenera.
+
+Para regenerarlos, por ejemplo después de agregar un carácter a `chars.txt`:
+1. Baja `ofl/figtree/Figtree[wght].ttf` y `ofl/roboto/Roboto[wdth,wght].ttf` de [google/fonts](https://github.com/google/fonts) a una carpeta fuera del repo.
+2. Ten Liberation Sans, que tiene las métricas de Arial. En Linux suele estar en `/usr/share/fonts/liberation/`.
+3. Corre, con [uv](https://docs.astral.sh/uv/):
+
+   ```sh
+   uv run --no-project --with 'fonttools[woff]==4.69.1' python -I \
+     scripts/font/build.py <Figtree[wght].ttf> <LiberationSans-Regular.ttf> <Roboto[wdth,wght].ttf>
+   ```
+
+Si `chars.txt` tiene un carácter que Figtree no trae, el script falla y lo nombra. `test/font.test.ts` falla si el diccionario usa un carácter que no está en `chars.txt`.
+
 ## Documentos
 - `docs/requisitos.md`: qué hace la app y por qué.
 - `docs/decisiones/`: las decisiones de arquitectura (ADR).

@@ -46,7 +46,7 @@
 - Modificar: `THIRD_PARTY_LICENSES` (sección "Figtree 2.002 — OFL-1.1", con el `OFL.txt` completo) y `README.md` (sección "Fuente").
 
 **Interfaces:**
-- Uso: `uv run --no-project --with 'fonttools[woff2]==4.69.1' python -I scripts/font/build.py <Figtree[wght].ttf> <LiberationSans-Regular.ttf> <Roboto[wdth,wght].ttf>`
+- Uso: `uv run --no-project --with 'fonttools[woff]==4.69.1' python -I scripts/font/build.py <Figtree[wght].ttf> <LiberationSans-Regular.ttf> <Roboto[wdth,wght].ttf>`
 - `chars.txt`: ASCII imprimible (U+0020–U+007E) más `¿¡ñÑáéíóúüÁÉÍÓÚÜ×·…–—’“”`. Sin `≈` (se decide en el #35).
 - `build.py`:
   1. `instancer.instantiateVariableFont(font, {"wght": (400, 700)})`;
