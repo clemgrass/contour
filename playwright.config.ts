@@ -1,0 +1,27 @@
+import { defineConfig, devices } from '@playwright/test';
+
+// Nivel 3 de la ADR 0009: la página compilada, servida con las cabeceras de
+// `_headers` por `vite preview`. `pnpm verify` compila antes; aquí no se
+// recompila.
+export default defineConfig({
+  testDir: 'test/e2e',
+  // Un test inestable se arregla, no se reintenta (ADR 0009).
+  retries: 0,
+  forbidOnly: true,
+  fullyParallel: true,
+  // El hook corre sin límite de memoria y systemd-oomd mata la terminal entera
+  // si la RAM se agota: pocos Chromium a la vez.
+  workers: 2,
+  reporter: 'list',
+  use: { baseURL: 'http://localhost:4173' },
+  webServer: {
+    command: 'pnpm exec vite preview --port 4173 --strictPort',
+    url: 'http://localhost:4173',
+    // Nunca reusar un servidor que ya estaba: podría ser `vite dev` o un build viejo.
+    reuseExistingServer: false,
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+  ],
+});
