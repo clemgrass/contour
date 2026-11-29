@@ -45,3 +45,11 @@ for (const path of ['/', '/en/']) {
     expect(results.violations).toEqual([]);
   });
 }
+
+// Search Console busca la etiqueta en la página de inicio (README).
+test('carries the Search Console verification on /', async ({ page }) => {
+  await page.goto('/');
+  await expect(
+    page.locator('meta[name="google-site-verification"]'),
+  ).toHaveAttribute('content', 'Pgl62UznK3pZSIrFysrNNRBkhRi3pbealDA9v_DbdyE');
+});
