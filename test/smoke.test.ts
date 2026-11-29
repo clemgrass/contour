@@ -74,6 +74,24 @@ function goodSite(): Routes {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ commit: SHA }),
     },
+    // Páginas por idioma y archivos para buscadores (ADR 0019,
+    // docs/specs/2026-11-29-seo.md). `{origin}` es la URL del servidor.
+    '/en/': {
+      status: 200,
+      headers: { 'content-type': 'text/html; charset=utf-8', 'x-a': '1' },
+      body: html,
+    },
+    '/en': { status: 307, headers: { location: '/en/' } },
+    '/robots.txt': {
+      status: 200,
+      headers: { 'content-type': 'text/plain' },
+      body: 'User-agent: *\nAllow: /\n\nSitemap: {origin}/sitemap.xml\n',
+    },
+    '/sitemap.xml': {
+      status: 200,
+      headers: { 'content-type': 'application/xml' },
+      body: '<url><loc>{origin}/</loc></url><url><loc>{origin}/en/</loc></url>',
+    },
   };
 }
 
@@ -85,6 +103,7 @@ afterEach(async () => {
 });
 
 async function serve(routes: Routes): Promise<string> {
+  let origin = '';
   const server = createServer((req, res) => {
     const path = new URL(req.url ?? '/', 'http://x').pathname;
     const entry = routes[path];
@@ -94,11 +113,12 @@ async function serve(routes: Routes): Promise<string> {
       return;
     }
     res.writeHead(route?.status ?? 404, route?.headers ?? {});
-    res.end(route?.body ?? '');
+    res.end((route?.body ?? '').replaceAll('{origin}', origin));
   });
   servers.push(server);
   await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
-  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return origin;
 }
 
 // Una secuencia de respuestas; la última se repite.
@@ -246,6 +266,45 @@ describe('runChecks', () => {
     css.headers = { ...css.headers, 'content-type': 'text/plain' };
     const failed = failures(await runChecks(await serve(site), RULES, 200));
     expect(failed.map((f) => f.detail).join('\n')).toMatch(/text\/plain/);
+  });
+
+  it('fails when the page carries X-Robots-Tag', async () => {
+    const site = goodSite();
+    const en = site['/en/'] as Route;
+    en.headers = { ...en.headers, 'x-robots-tag': 'noindex' };
+    const failed = failures(await runChecks(await serve(site), RULES, 200));
+    expect(failed.map((f) => f.detail).join('\n')).toMatch(/noindex/);
+  });
+
+  it('fails when robots.txt lacks the sitemap of this origin', async () => {
+    const site = goodSite();
+    site['/robots.txt'] = {
+      status: 200,
+      body: 'Sitemap: https://otro.example.test/sitemap.xml\n',
+    };
+    const failed = failures(await runChecks(await serve(site), RULES, 200));
+    expect(failed.map((f) => f.name).join('\n')).toMatch(/robots\.txt/);
+  });
+
+  it('fails when the sitemap lacks the English page', async () => {
+    const site = goodSite();
+    site['/sitemap.xml'] = { status: 200, body: '<loc>{origin}/</loc>' };
+    const failed = failures(await runChecks(await serve(site), RULES, 200));
+    expect(failed.map((f) => f.name).join('\n')).toMatch(/sitemap\.xml/);
+  });
+
+  it('fails when /en/ does not answer 200', async () => {
+    const site = goodSite();
+    site['/en/'] = { status: 404 };
+    const failed = failures(await runChecks(await serve(site), RULES, 200));
+    expect(failed.map((f) => f.name).join('\n')).toMatch(/GET \/en\//);
+  });
+
+  it('fails when /en does not redirect to /en/', async () => {
+    const site = goodSite();
+    site['/en'] = { status: 200, body: '' };
+    const failed = failures(await runChecks(await serve(site), RULES, 200));
+    expect(failed.map((f) => f.name).join('\n')).toMatch(/GET \/en →/);
   });
 
   it('fails when the page does not answer 200', async () => {

@@ -29,6 +29,9 @@ module.exports = {
           { maxNumericValue: 102400 },
         ],
         'resource-summary:font:size': ['error', { maxNumericValue: 61440 }],
+        // SEO = 100 en `/` y en `/en/`: lhci mide cada HTML de dist/
+        // (docs/specs/2026-11-29-seo.md).
+        'categories:seo': ['error', { minScore: 1 }],
       },
     },
   },
