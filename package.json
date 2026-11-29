@@ -10,7 +10,7 @@
     "preview": "vite preview",
     "format": "prettier --write .",
     "test": "vitest run",
-    "check": "prettier --check . && eslint . && svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json && depcruise --config .dependency-cruiser.js src && vitest run"
+    "check": "prettier --check . && eslint . && svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json && depcruise --config .dependency-cruiser.js src && vitest run --project node"
   },
   "dependencies": {
     "svelte": "5.59.1"

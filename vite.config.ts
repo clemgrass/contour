@@ -1,12 +1,37 @@
 import { defineConfig } from 'vitest/config';
+import { playwright } from '@vitest/browser-playwright';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { previewHeaders } from './scripts/headers.ts';
 
 export default defineConfig({
   plugins: [svelte(), previewHeaders()],
   test: {
-    // Nivel 1 de la ADR 0009. Los tests de navegador llegan con el issue 5.
-    include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
-    environment: 'node',
+    projects: [
+      {
+        // Nivel 1 de la ADR 0009: lógica pura en Node. Lo corre `pnpm check`.
+        extends: true,
+        test: {
+          name: 'node',
+          include: ['src/**/*.test.ts', 'test/**/*.test.ts'],
+          exclude: ['**/*.browser.test.ts', '**/node_modules/**'],
+          environment: 'node',
+        },
+      },
+      {
+        // Nivel 2 de la ADR 0009: `*.browser.test.ts` corre en Chromium.
+        // Lo corre `pnpm verify`.
+        extends: true,
+        test: {
+          name: 'browser',
+          include: ['src/**/*.browser.test.ts'],
+          browser: {
+            enabled: true,
+            provider: playwright(),
+            headless: true,
+            instances: [{ browser: 'chromium' }],
+          },
+        },
+      },
+    ],
   },
 });
