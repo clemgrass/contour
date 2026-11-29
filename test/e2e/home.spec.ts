@@ -9,17 +9,26 @@ test('shows the app title', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Contour');
 });
 
-test('serves the headers from _headers', async ({ page }) => {
+test('serves the headers from _headers', async ({ page, request }) => {
   // Evita el falso verde de una página servida sin CSP (por ejemplo, por vite dev).
-  const expected = headersFor(
-    parseHeaders(readFileSync('public/_headers', 'utf8')),
-    '/',
-  );
+  const rules = parseHeaders(readFileSync('public/_headers', 'utf8'));
+  const expectHeaders = (path: string, headers: Record<string, string>) => {
+    for (const [name, value] of headersFor(rules, path)) {
+      // `null`: la cabecera no debe venir.
+      expect(headers[name.toLowerCase()], `${path}: ${name}`).toBe(
+        value ?? undefined,
+      );
+    }
+  };
+
   const response = await page.goto('/');
-  const headers = response?.headers() ?? {};
-  for (const [name, value] of expected) {
-    expect(headers[name.toLowerCase()], name).toBe(value);
-  }
+  expectHeaders('/', response?.headers() ?? {});
+
+  // Un asset con hash, que lleva su propio Cache-Control.
+  const script = await page.locator('script[src]').first().getAttribute('src');
+  expect(script, 'index.html carga un script').toMatch(/^\/assets\//);
+  const asset = await request.get(script ?? '');
+  expectHeaders(script ?? '', asset.headers());
 });
 
 test('has no accessibility violations', async ({ page }) => {

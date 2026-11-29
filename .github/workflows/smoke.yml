@@ -1,0 +1,45 @@
+# Smoke de producción (ADR 0001 y 0010). Workers Builds despliega main por su
+# cuenta y GitHub no sabe cuándo termina: este workflow espera a que producción
+# sirva el commit (version.json) y revisa página, assets y cabeceras contra
+# public/_headers. Corre después del merge, así que no es un check obligatorio.
+name: Smoke
+
+on:
+  push:
+    branches: [main]
+  # A mano: después de conectar Cloudflare o de un rollback (con el sha restaurado).
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Commit que sirve producción (vacío = el último de main)
+        required: false
+        type: string
+
+permissions: {}
+
+# Un merge nuevo cancela el smoke anterior: producción ya no va a servir ese commit.
+concurrency:
+  group: smoke
+  cancel-in-progress: true
+
+jobs:
+  smoke:
+    name: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      SHA: ${{ inputs.sha || github.sha }}
+      PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
+    steps:
+      # Checkout del commit que se revisa: se compara contra su propio _headers.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+      # Sin pnpm install: el smoke solo usa módulos de Node.
+      - run: node scripts/smoke.ts "$PRODUCTION_URL" "$SHA"

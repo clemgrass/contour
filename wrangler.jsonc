@@ -1,0 +1,16 @@
+// Worker de Cloudflare solo con archivos estáticos (ADR 0001). Sin `main`: no
+// hay código de Worker mientras otra ADR no lo decida. Lo despliega Workers
+// Builds: `wrangler deploy` en main y `wrangler preview` en las demás ramas.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Tiene que ser igual al nombre del Worker en el panel de Cloudflare.
+  "name": "contour",
+  "compatibility_date": "2026-11-29",
+  // Cabeceras en dist/_headers; lo que no se publica, en dist/.assetsignore.
+  "assets": { "directory": "./dist" },
+  // Explícitos: si faltan, wrangler conserva lo que diga el panel.
+  "workers_dev": true,
+  "preview_urls": true,
+  // Worker Previews: un preview por rama, con la URL comentada en el PR.
+  "previews": {},
+}

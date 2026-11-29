@@ -22,12 +22,21 @@ export const ALLOWED_INSTALLED = [
   'PSF-2.0', // decidido por el usuario el 2026-11-29 (argparse, vía lhci)
   'CC-BY-4.0',
   'MPL-2.0',
+  // Decidido por el usuario el 2026-11-29: libvips, vía wrangler → miniflare →
+  // sharp. Es herramienta de deploy y nunca llega a dist/.
+  'LGPL-3.0-or-later',
 ] as const;
 
-// Lo que se distribuye: sin MPL (copyleft por archivo) ni CC-BY (atribución
-// pensada para contenido, no para código).
+// Lo que se distribuye: sin MPL (copyleft por archivo), CC-BY (atribución
+// pensada para contenido, no para código) ni LGPL (obligaciones al
+// distribuir).
+const NOT_BUNDLED: readonly string[] = [
+  'MPL-2.0',
+  'CC-BY-4.0',
+  'LGPL-3.0-or-later',
+];
 export const ALLOWED_BUNDLED = ALLOWED_INSTALLED.filter(
-  (license) => license !== 'MPL-2.0' && license !== 'CC-BY-4.0',
+  (license) => !NOT_BUNDLED.includes(license),
 );
 
 export interface LicenseException {

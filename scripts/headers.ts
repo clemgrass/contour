@@ -3,12 +3,16 @@ import { join, resolve } from 'node:path';
 import type { Plugin } from 'vite';
 
 // Lee el archivo `_headers` de Cloudflare (ADR 0010) para aplicar las mismas
-// cabeceras en `vite preview`. Solo soporta lo que usa el proyecto: rutas
-// exactas y rutas que terminan en `*`.
+// cabeceras en `vite preview` y revisarlas en Playwright y en el smoke. Solo
+// soporta lo que usa el proyecto: rutas exactas, rutas que terminan en `*` y
+// `! Nombre` para quitar una cabecera.
+
+// `null` es `! Nombre`: la cabecera no debe venir.
+export type HeaderOp = [name: string, value: string | null];
 
 export interface HeaderRule {
   pattern: string;
-  headers: [name: string, value: string][];
+  headers: HeaderOp[];
 }
 
 export function parseHeaders(text: string): HeaderRule[] {
@@ -27,6 +31,21 @@ export function parseHeaders(text: string): HeaderRule[] {
     const current = rules.at(-1);
     if (!current) {
       throw new Error(`${where}: hay una cabecera antes de cualquier ruta`);
+    }
+    if (trimmed.startsWith('!')) {
+      const name = trimmed.slice(1).trim();
+      if (name === '') {
+        throw new Error(
+          `${where}: falta el nombre de la cabecera después de "!"`,
+        );
+      }
+      // Cloudflare ignora la línea si falta el espacio: aquí es un error, para
+      // que no pase en local lo que en producción no se aplica.
+      if (!trimmed.startsWith('! ')) {
+        throw new Error(`${where}: se esperaba "! Nombre", con espacio`);
+      }
+      current.headers.push([name, null]);
+      return;
     }
     const colon = trimmed.indexOf(':');
     if (colon <= 0) {
@@ -47,23 +66,32 @@ function matches(pattern: string, path: string): boolean {
 }
 
 // Aplica en orden todas las reglas que calzan. Si una cabecera se repite,
-// junta los valores con ", ", como Cloudflare.
+// junta los valores con ", ", como Cloudflare. Dentro de cada regla, como
+// Cloudflare, primero van todos los `! Nombre` (borran lo de reglas
+// anteriores) y después los valores, sin importar el orden de las líneas.
+// Los nombres no distinguen mayúsculas: la clave es el nombre como se
+// escribió en la última línea que la tocó. `null`: no debe venir.
 export function headersFor(
   rules: HeaderRule[],
   path: string,
-): Map<string, string> {
-  const result = new Map<string, string>();
+): Map<string, string | null> {
+  const byLowerName = new Map<string, HeaderOp>();
   for (const rule of rules) {
     if (!matches(rule.pattern, path)) continue;
-    for (const [name, value] of rule.headers) {
-      const previous = result.get(name);
-      result.set(
+    const ops = [
+      ...rule.headers.filter(([, value]) => value === null),
+      ...rule.headers.filter(([, value]) => value !== null),
+    ];
+    for (const [name, value] of ops) {
+      const key = name.toLowerCase();
+      const previous = byLowerName.get(key)?.[1];
+      byLowerName.set(key, [
         name,
-        previous === undefined ? value : `${previous}, ${value}`,
-      );
+        value === null || previous == null ? value : `${previous}, ${value}`,
+      ]);
     }
   }
-  return result;
+  return new Map(byLowerName.values());
 }
 
 // Solo en `vite preview`: el servidor de desarrollo inyecta estilos y scripts
@@ -90,7 +118,8 @@ export function previewHeaders(): Plugin {
       server.middlewares.use((req, res, next) => {
         const path = new URL(req.url ?? '/', 'http://localhost').pathname;
         for (const [name, value] of headersFor(rules, path)) {
-          res.setHeader(name, value);
+          if (value === null) res.removeHeader(name);
+          else res.setHeader(name, value);
         }
         next();
       });
