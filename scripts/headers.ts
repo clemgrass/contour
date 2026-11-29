@@ -39,6 +39,11 @@ export function parseHeaders(text: string): HeaderRule[] {
           `${where}: falta el nombre de la cabecera después de "!"`,
         );
       }
+      // Cloudflare ignora la línea si falta el espacio: aquí es un error, para
+      // que no pase en local lo que en producción no se aplica.
+      if (!trimmed.startsWith('! ')) {
+        throw new Error(`${where}: se esperaba "! Nombre", con espacio`);
+      }
       current.headers.push([name, null]);
       return;
     }
@@ -61,7 +66,9 @@ function matches(pattern: string, path: string): boolean {
 }
 
 // Aplica en orden todas las reglas que calzan. Si una cabecera se repite,
-// junta los valores con ", ", como Cloudflare; `! Nombre` borra lo anterior.
+// junta los valores con ", ", como Cloudflare. Dentro de cada regla, como
+// Cloudflare, primero van todos los `! Nombre` (borran lo de reglas
+// anteriores) y después los valores, sin importar el orden de las líneas.
 // Los nombres no distinguen mayúsculas: la clave es el nombre como se
 // escribió en la última línea que la tocó. `null`: no debe venir.
 export function headersFor(
@@ -71,7 +78,11 @@ export function headersFor(
   const byLowerName = new Map<string, HeaderOp>();
   for (const rule of rules) {
     if (!matches(rule.pattern, path)) continue;
-    for (const [name, value] of rule.headers) {
+    const ops = [
+      ...rule.headers.filter(([, value]) => value === null),
+      ...rule.headers.filter(([, value]) => value !== null),
+    ];
+    for (const [name, value] of ops) {
       const key = name.toLowerCase();
       const previous = byLowerName.get(key)?.[1];
       byLowerName.set(key, [

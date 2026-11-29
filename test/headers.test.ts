@@ -60,8 +60,17 @@ describe('parseHeaders and headersFor', () => {
   });
 
   it('detach is case-insensitive', () => {
-    const rules = parseHeaders('/*\n  x-a: 1\n  ! X-A\n');
-    expect(headersFor(rules, '/')).toEqual(new Map([['X-A', null]]));
+    const rules = parseHeaders('/*\n  x-a: 1\n/b\n  ! X-A\n');
+    expect(headersFor(rules, '/b')).toEqual(new Map([['X-A', null]]));
+  });
+
+  it('applies the detaches of a rule before its values, like Cloudflare', () => {
+    const rules = parseHeaders('/*\n  X-A: 1\n  ! X-A\n');
+    expect(headersFor(rules, '/')).toEqual(new Map([['X-A', '1']]));
+  });
+
+  it('rejects a detach without the space Cloudflare requires', () => {
+    expect(() => parseHeaders('/*\n  !NEL\n')).toThrow(/línea 2: .*"! Nombre"/);
   });
 
   it('detach of a header never set marks it absent', () => {
