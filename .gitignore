@@ -5,3 +5,6 @@ test-results/
 playwright-report/
 .vitest/
 .claude/settings.local.json
+
+# Maquetas de la skill de brainstorming
+.superpowers/
