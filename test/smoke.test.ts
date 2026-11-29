@@ -42,9 +42,11 @@ type Routes = Record<string, Route | (() => Route)>;
 
 // Un sitio que cumple todo: lo que Cloudflare debería servir.
 function goodSite(): Routes {
-  const html =
+  const assets =
     '<script type="module" src="/assets/app.js"></script>' +
     '<link rel="stylesheet" href="/assets/app.css">';
+  const html = `<link rel="canonical" href="{origin}/">${assets}`;
+  const htmlEn = `<link rel="canonical" href="{origin}/en/">${assets}`;
   return {
     '/': {
       status: 200,
@@ -79,7 +81,7 @@ function goodSite(): Routes {
     '/en/': {
       status: 200,
       headers: { 'content-type': 'text/html; charset=utf-8', 'x-a': '1' },
-      body: html,
+      body: htmlEn,
     },
     '/en': { status: 307, headers: { location: '/en/' } },
     '/robots.txt': {
@@ -248,7 +250,10 @@ describe('runChecks', () => {
 
   it('fails when index.html loads no script', async () => {
     const site = goodSite();
-    site['/'] = { ...(site['/'] as Route), body: '<p>sin scripts</p>' };
+    site['/'] = {
+      ...(site['/'] as Route),
+      body: '<link rel="canonical" href="{origin}/"><p>sin scripts</p>',
+    };
     const failed = failures(await runChecks(await serve(site), RULES, 200));
     expect(failed.map((f) => f.name)).toEqual(['index.html carga sus scripts']);
   });
@@ -291,6 +296,25 @@ describe('runChecks', () => {
     site['/sitemap.xml'] = { status: 200, body: '<loc>{origin}/</loc>' };
     const failed = failures(await runChecks(await serve(site), RULES, 200));
     expect(failed.map((f) => f.name).join('\n')).toMatch(/sitemap\.xml/);
+  });
+
+  it('fails when /en/ serves the Spanish page', async () => {
+    const site = goodSite();
+    site['/en/'] = { ...(site['/'] as Route) };
+    const failed = failures(await runChecks(await serve(site), RULES, 200));
+    expect(failed.map((f) => f.name).join('\n')).toMatch(
+      /GET \/en\/ contiene .*canonical/,
+    );
+  });
+
+  it('fails when the canonical points to another origin', async () => {
+    const site = goodSite();
+    const home = site['/'] as Route;
+    home.body = (home.body ?? '').replace('{origin}', 'https://otro.test');
+    const failed = failures(await runChecks(await serve(site), RULES, 200));
+    expect(failed.map((f) => f.name).join('\n')).toMatch(
+      /GET \/ contiene .*canonical/,
+    );
   });
 
   it('fails when /en/ does not answer 200', async () => {

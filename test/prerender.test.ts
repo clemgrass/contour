@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  describeError,
   fillTemplate,
   resolveSiteUrl,
   robotsTxt,
@@ -114,5 +115,17 @@ describe('sitemapXml', () => {
     expect(sitemapXml(['https://a.dev/?x=1&y=2'])).toContain(
       '<loc>https://a.dev/?x=1&amp;y=2</loc>',
     );
+  });
+});
+
+describe('describeError', () => {
+  it('keeps the stack, so a build log shows the file and line', () => {
+    const error = new Error('window is not defined');
+    expect(describeError(error)).toBe(error.stack);
+    expect(describeError(error)).toContain('prerender.test.ts');
+  });
+
+  it('prints what was thrown when it is not an Error', () => {
+    expect(describeError('texto')).toBe('texto');
   });
 });

@@ -238,6 +238,10 @@ export async function runChecks(
 
   // Páginas por idioma y archivos para buscadores (ADR 0019).
   await checkFile('/en/', HTML);
+  // Cada página apunta a sí misma con el origen de producción: si `/en/`
+  // sirviera la página en español, o SITE_URL estuviera mal, se nota aquí.
+  await checkContains('/', `<link rel="canonical" href="${baseUrl}/">`);
+  await checkContains('/en/', `<link rel="canonical" href="${baseUrl}/en/">`);
   await checkRedirect('/en', '/en/');
   await checkContains('/robots.txt', `Sitemap: ${baseUrl}/sitemap.xml`);
   await checkContains('/sitemap.xml', `<loc>${baseUrl}/en/</loc>`);

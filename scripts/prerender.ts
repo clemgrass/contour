@@ -107,6 +107,13 @@ export function sitemapXml(urls: string[]): string {
   ].join('\n');
 }
 
+// Con el stack: en el log de Workers Builds es lo único que dice en qué
+// archivo falló el render.
+export function describeError(error: unknown): string {
+  if (!(error instanceof Error)) return String(error);
+  return error.stack ?? error.message;
+}
+
 function parseMode(argv: string[]): string | undefined {
   if (argv.length === 0) return undefined;
   const [flag, mode] = argv;
@@ -171,7 +178,7 @@ if (import.meta.main) {
     );
     console.log(`Prerender listo con el origen ${origin}`);
   } catch (error) {
-    console.error(error instanceof Error ? error.message : error);
+    console.error(describeError(error));
     process.exitCode = 1;
   }
 }
