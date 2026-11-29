@@ -10,7 +10,9 @@
     "preview": "vite preview",
     "format": "prettier --write .",
     "test": "vitest run",
-    "check": "prettier --check . && eslint . && svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json && depcruise --config .dependency-cruiser.js src && vitest run --project node"
+    "check": "prettier --check . && eslint . && svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json && depcruise --config .dependency-cruiser.js src && vitest run --project node",
+    "verify": "pnpm check && pnpm audit --audit-level high && vite build && node scripts/check-licenses.ts && node scripts/check-size.ts && vitest run --project browser && playwright test && lhci collect && lhci assert",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "dependencies": {
     "svelte": "5.59.1"
