@@ -6,13 +6,18 @@ Lo que falta decidir, con su motivo. Cuando se decide, sale de aquí y va a una 
 Lo decidido está en las ADR 0014, 0015 y 0016, y en `docs/investigacion/2026-11-28-modelo.md`.
 - **Licencia de los pesos de U²-Netp.** El código es Apache-2.0, pero los pesos no declaran licencia. Hay que pedirle al autor una licencia explícita. Mientras no llegue, la opción Rápido usa MODNet (ADR 0014, aceptada el 2026-11-29 con esa condición).
 - **Normal en un celular de 4 GB.** Usa ~1,3 GB en el notebook. Hasta probarlo en un celular real, el celular trae Rápido por defecto.
-- **Cómo detectar el equipo.** Para elegir la opción por defecto, por ejemplo con `navigator.deviceMemory`. Falta decidir qué pasa si en un celular se elige Máximo detalle (2,6 GB).
+- **Cómo detectar el equipo.** Decidido en la spec de la app (`docs/specs/2026-11-29-app.md`): `navigator.deviceMemory` y el puntero solo eligen la opción por defecto; Máximo detalle se muestra en el celular con un aviso, y la app avisa si la pestaña se cayó. Falta medir en un celular real.
 - **`Float16Array` fuera de Chrome.** Solo se probó en Chromium 155. Si falta, la conversión de fp16 a fp32 se hace en JS (ADR 0016).
 
 ## Para una versión futura
 - **Ayuda del usuario al modelo.** Elegir el objeto con un clic, corregir con un pincel o dar una máscara aproximada. Ningún candidato acepta esa ayuda: haría falta un posproceso o otro modelo (familia SAM). El usuario decidió (2026-11-28) dejarlo para después de la primera versión de la página. No entra en la investigación actual.
 
+- **Fotos de producto listas para publicar.** Amazon y Mercado Libre piden la foto cuadrada, con el producto llenando el cuadro. Eso es encuadre y queda fuera del alcance ("no edita la foto"). El usuario decidió (2026-11-29) mantener el alcance; un interruptor "Cuadrado con margen" pediría cambiar los requisitos y una ADR. Detalle en `docs/investigacion/2026-11-29-usos.md`.
+
 ## Otras
+- **De dónde salen los trozos del modelo en el build.** Son ~100 MB bajo `/modelo/<sha>/`, sin Git LFS. Opciones: versionarlos en git, o que el build los genere bajando los pesos y corriendo el script de transformación (ADR 0014). Se decide antes del paso 4 de la spec de la app; puede pedir una ADR.
+- **`sessionStorage` tras una caída de la pestaña.** La spec de la app lo usa para avisar que la pestaña se cayó. Falta comprobar que sobrevive a la caída en Chrome Android y Safari iOS. Si no, la marca va en `localStorage`.
+- **Compartir en un equipo real.** Si los PNG compartidos llegan a la galería de Android, y si Safari iOS aguanta archivos grandes. Ver `docs/investigacion/2026-11-29-compartir-archivos.md`.
 - **`pnpm eval` en la CI.** Va como workflow aparte, no obligatorio y con filtro de rutas (`src/segmentation/`, `src/model/` y el posproceso de `src/image/`), cuando exista el script. Un check obligatorio con filtro de rutas bloquea los PR que no lo disparan (issue 6, 2026-11-29).
 - **El detector de CSP no ve los workers.** `test/e2e/csp.ts` escucha el documento y la consola, pero una violación dentro de un Web Worker (por ejemplo, un `fetch` a otro origen) no llega a ninguno de los dos. Lo comprobó la revisión del issue 5 (2026-11-29) con Playwright 1.65.1. Hay que resolverlo antes de que el worker de inferencia cargue el motor, porque ahí `connect-src` es la garantía de que nada sale (ADR 0007). Opciones: que el worker reenvíe sus eventos `securitypolicyviolation` al hilo principal, o que `vite preview` agregue un `report-uri` local y junte los reportes en Node. Va con un test negativo con una violación dentro de un worker.
 - **Set de evals sin Git LFS.** El usuario no quiere Git LFS (2026-11-27), pero ADR 0009 dice "Git LFS si el set pasa de unos 30 MB". Hace falta una ADR que reemplace esa parte antes de armar el set de `pnpm eval`. Las 240 fotos CC0 de la investigación no sirven para eso: el usuario decidió usarlas solo para medir, no versionarlas.
