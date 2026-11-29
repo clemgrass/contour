@@ -1,0 +1,4 @@
+dist/
+pnpm-lock.yaml
+# Los documentos se escriben a mano: Prettier no reescribe sus tablas.
+*.md

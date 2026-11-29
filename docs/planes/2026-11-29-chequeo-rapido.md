@@ -6,7 +6,7 @@
 
 **Arquitectura:** cada herramienta tiene su archivo de config en la raíz. Las reglas de zonas viven en `.dependency-cruiser.js`. Un test de Vitest las prueba contra fixtures que imitan `src/`.
 
-**Stack:** eslint 10.15.0, @eslint/js 10.0.1, typescript-eslint 8.73.0, eslint-plugin-svelte 3.24.1, globals 17.14.0, prettier 3.10.1, prettier-plugin-svelte 4.2.0, svelte-check 4.7.8, vitest 5.1.1, dependency-cruiser 18.9.0, @types/node 26.6.6.
+**Stack:** eslint 10.15.0, @eslint/js 10.0.1, typescript-eslint 8.73.0, eslint-plugin-svelte 3.24.1, globals 17.14.0, prettier 3.10.1, prettier-plugin-svelte 4.2.0, svelte-check 4.7.8, vitest 5.1.1, dependency-cruiser 18.8.0, @types/node 26.6.6.
 
 **Spec:** `docs/specs/2026-11-29-chequeo-rapido.md`
 
@@ -33,7 +33,7 @@
 - [ ] Crear la rama `chore/chequeo-rapido` desde `main` y hacer commit del spec y del plan: `docs: agregar spec y plan del chequeo rápido`.
 - [ ] Mostrar una tabla con la licencia, el último release y los mantenedores de cada paquete (`npm view <pkg>@<versión> license maintainers time`).
 - [ ] Darle al usuario el comando:
-  `! pnpm add -E -D eslint@10.15.0 @eslint/js@10.0.1 typescript-eslint@8.73.0 eslint-plugin-svelte@3.24.1 globals@17.14.0 prettier@3.10.1 prettier-plugin-svelte@4.2.0 svelte-check@4.7.8 vitest@5.1.1 dependency-cruiser@18.9.0 @types/node@26.6.6`
+  `! pnpm add -E -D eslint@10.15.0 @eslint/js@10.0.1 typescript-eslint@8.73.0 eslint-plugin-svelte@3.24.1 globals@17.14.0 prettier@3.10.1 prettier-plugin-svelte@4.2.0 svelte-check@4.7.8 vitest@5.1.1 dependency-cruiser@18.8.0 @types/node@26.6.6`
 - [ ] Comprobar que `package.json` tiene versiones sin prefijo y que la instalación no falló por `strictDepBuilds`. Si falló, para y que decida el usuario.
 - [ ] `.prettierrc.json` con `singleQuote: true`, `plugins: ["prettier-plugin-svelte"]` y un `overrides` para `*.svelte` con `parser: "svelte"`.
 - [ ] `.prettierignore` con `dist/`, `pnpm-lock.yaml` y `*.md`.

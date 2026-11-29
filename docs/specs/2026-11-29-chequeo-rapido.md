@@ -12,7 +12,7 @@ Un solo comando que se corre antes de cerrar cada tarea. Revisa formato, lint, t
 - **B. Prueba manual en el PR.** Descartado. Cuesta menos, pero no queda nada que avise si una regla deja de funcionar.
 
 ## Versiones
-Revisadas en el registro de npm el 2026-11-29. Cada una es la más nueva con al menos 7 días (publicada el 2026-11-22 o antes). Todas MIT.
+Revisadas en el registro de npm el 2026-11-29. Cada una es la más nueva que acepta `minimumReleaseAge` (7 días, contados hasta la hora). Todas MIT.
 
 | Paquete | Versión | Publicada | Notas |
 |---|---|---|---|
@@ -25,7 +25,7 @@ Revisadas en el registro de npm el 2026-11-29. Cada una es la más nueva con al 
 | prettier-plugin-svelte | 4.2.0 | 2026-11-17 | |
 | svelte-check | 4.7.8 | 2026-11-01 | acepta `typescript ^5 \|\| ^6` |
 | vitest | 5.1.1 | 2026-11-18 | acepta `vite ^8`; Node `>=26` |
-| dependency-cruiser | 18.9.0 | 2026-11-22 | Node `>=26` |
+| dependency-cruiser | 18.8.0 | 2026-11-16 | Node `>=26`. La 18.9.0 (2026-11-22 18:02 UTC) aún no cumple 7 días; pnpm la rechazó |
 | @types/node | 26.6.6 | 2026-10-28 | solo para los tests de Node |
 
 - **Sin `eslint-config-prettier`** (decisión de Claude): ESLint 10 ya no trae reglas de formato, y eslint-plugin-svelte tiene su propia config `prettier`.
