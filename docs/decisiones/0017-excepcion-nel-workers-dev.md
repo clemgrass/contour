@@ -1,5 +1,5 @@
 ---
-estado: propuesta
+estado: aceptada
 fecha: 2026-11-29
 ---
 # 0017. Excepción a la ADR 0007: NEL de Cloudflare en workers.dev
