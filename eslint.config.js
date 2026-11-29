@@ -6,7 +6,16 @@ import globals from 'globals';
 
 export default defineConfig(
   // Los fixtures tienen imports prohibidos a propósito (test/zones.test.ts).
-  { ignores: ['dist/', 'test/fixtures/'] },
+  {
+    ignores: [
+      'dist/',
+      'test/fixtures/',
+      // Salidas de Playwright y Lighthouse CI.
+      '.lighthouseci/',
+      'playwright-report/',
+      'test-results/',
+    ],
+  },
   js.configs.recommended,
   ts.configs.recommendedTypeChecked,
   svelte.configs.recommended,
@@ -36,7 +45,7 @@ export default defineConfig(
   },
   {
     // Archivos de config: corren en Node y no están en tsconfig.json.
-    files: ['**/*.js'],
+    files: ['**/*.js', '**/*.cjs'],
     extends: [ts.configs.disableTypeChecked],
     languageOptions: { globals: globals.node },
   },

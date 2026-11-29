@@ -1,0 +1,3 @@
+#!/bin/sh
+#Corre el chequeo completo antes de cada push (ADR 0013).
+exec pnpm verify
