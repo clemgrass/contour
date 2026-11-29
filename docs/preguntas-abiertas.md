@@ -23,4 +23,7 @@ Lo decidido está en las ADR 0014, 0015 y 0016, y en `docs/investigacion/2026-11
 - **Set de evals sin Git LFS.** El usuario no quiere Git LFS (2026-11-27), pero ADR 0009 dice "Git LFS si el set pasa de unos 30 MB". Hace falta una ADR que reemplace esa parte antes de armar el set de `pnpm eval`. Las 240 fotos CC0 de la investigación no sirven para eso: el usuario decidió usarlas solo para medir, no versionarlas.
 - **Celular real de gama baja.** Si el usuario consigue uno (3 o 4 GB de RAM) para probar. Si no, queda como limitación: Claude in Chrome no permite frenar la CPU, así que tampoco hay emulación.
 - **Dominio propio.** Se parte en `*.workers.dev`. Un dominio propio cuesta cerca de USD 10 al año. Con una zona propia, Cloudflare permite apagar NEL (ADR 0017). Falta verificar que funcione con un Worker de archivos estáticos.
+  - **Para el SEO** (issue 11, 2026-11-29): Google no tiene una postura oficial sobre los subdominios gratis. John Mueller dijo que "attract a lot of spam & low-effort content" (fuente secundaria, Search Engine Journal, 2026-01-19).
+  - Con un dominio propio también se puede verificar Search Console por DNS, con una propiedad Domain.
+  - Si se cambia, se actualiza la variable del origen (`docs/specs/2026-11-29-seo.md`) y se decide qué pasa con la URL de `workers.dev` (sin verificar cómo redirigirla sin código de Worker).
 - **Ley 21.719.** Su vigencia estaba fijada para el 2026-12-01 y hay un proyecto para postergarla. No cambia nada mientras la app no trate datos personales (ADR 0007).
