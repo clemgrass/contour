@@ -33,6 +33,14 @@ jobs:
       SHA: ${{ inputs.sha || github.sha }}
       PRODUCTION_URL: ${{ vars.PRODUCTION_URL }}
     steps:
+      # Un sha corto o con mayúsculas falla aquí, con un mensaje claro, y no en
+      # el checkout. No se imprime el valor: viene de un input.
+      - name: Validar el sha
+        run: |
+          if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::El sha tiene que ser el commit completo: 40 caracteres hexadecimales en minúscula (git rev-parse HEAD)."
+            exit 1
+          fi
       # Checkout del commit que se revisa: se compara contra su propio _headers.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

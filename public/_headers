@@ -8,8 +8,9 @@
   # NEL y Report-To no se quitan aquí: Cloudflare los agrega en workers.dev
   # después de aplicar este archivo (ADR 0017).
 
-# Los nombres llevan el hash del contenido: nunca cambian (ADR 0011). Se quita
-# antes el valor por defecto de Cloudflare para que no se junten.
+# Los nombres llevan el hash del contenido: nunca cambian (ADR 0011). Hoy
+# Cloudflare reemplaza su valor por defecto con este; el `!` es un resguardo
+# para no depender de eso.
 /assets/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
