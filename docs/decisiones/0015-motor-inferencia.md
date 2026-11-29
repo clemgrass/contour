@@ -1,6 +1,6 @@
 ---
-estado: propuesta
-fecha: 2026-11-28
+estado: aceptada
+fecha: 2026-11-29
 ---
 # 0015. Motor: ONNX Runtime Web en WASM con hilos, y metas del presupuesto 2
 

@@ -1,6 +1,6 @@
 ---
-estado: propuesta
-fecha: 2026-11-28
+estado: aceptada
+fecha: 2026-11-29
 ---
 # 0016. Servir el modelo: trozos propios con SHA-256, pesos fp16 y OPFS
 

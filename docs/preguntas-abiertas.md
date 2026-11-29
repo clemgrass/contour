@@ -4,7 +4,7 @@ Lo que falta decidir, con su motivo. Cuando se decide, sale de aquí y va a una 
 
 ## Quedan de la investigación del modelo
 Lo decidido está en las ADR 0014, 0015 y 0016, y en `docs/investigacion/2026-11-28-modelo.md`.
-- **Licencia de los pesos de U²-Netp.** El código es Apache-2.0, pero los pesos no declaran licencia. Hay que pedirle al autor una licencia explícita. Si no llega, la opción Rápido usa MODNet (ADR 0014).
+- **Licencia de los pesos de U²-Netp.** El código es Apache-2.0, pero los pesos no declaran licencia. Hay que pedirle al autor una licencia explícita. Mientras no llegue, la opción Rápido usa MODNet (ADR 0014, aceptada el 2026-11-29 con esa condición).
 - **Normal en un celular de 4 GB.** Usa ~1,3 GB en el notebook. Hasta probarlo en un celular real, el celular trae Rápido por defecto.
 - **Cómo detectar el equipo.** Para elegir la opción por defecto, por ejemplo con `navigator.deviceMemory`. Falta decidir qué pasa si en un celular se elige Máximo detalle (2,6 GB).
 - **`Float16Array` fuera de Chrome.** Solo se probó en Chromium 155. Si falta, la conversión de fp16 a fp32 se hace en JS (ADR 0016).
