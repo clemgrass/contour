@@ -57,7 +57,7 @@ Después de cada push a `main`, el workflow `smoke` espera a que producción sir
 - las cabeceras, contra `public/_headers`;
 - que `_headers`, `.assetsignore` y `.vite/` no se publiquen.
 
-Para correrlo contra un preview:
+Para correrlo contra un preview, con el sha completo de 40 caracteres (`git rev-parse HEAD`):
 
 ```sh
 pnpm smoke <url-del-preview> <sha>
