@@ -1,0 +1,6 @@
+# Ajustes de la ADR 0008: cadena de suministro y versiones exactas.
+minimumReleaseAge: 10080 # 7 días, en minutos
+minimumReleaseAgeStrict: true
+savePrefix: ''
+allowBuilds: {}
+strictDepBuilds: true
