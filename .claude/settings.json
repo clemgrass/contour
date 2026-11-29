@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(**/.env*)",
+      "Edit(**/.env*)",
+      "Read(**/.dev.vars*)",
+      "Edit(**/.dev.vars*)",
+      "Read(**/*.pem)",
+      "Edit(**/*.pem)",
+      "Read(**/*.key)",
+      "Edit(**/*.key)",
+      "Read(~/.config/.wrangler/**)",
+      "Edit(~/.config/.wrangler/**)",
+      "Read(~/.ssh/**)",
+      "Edit(~/.ssh/**)",
+
+      "Bash(git push *--force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * -f*)",
+      "Bash(git push * +*)",
+      "Bash(git * --no-verify*)",
+      "Bash(git commit -n*)",
+      "Bash(git commit * -n*)",
+      "Bash(git *core.hooksPath*)",
+      "Bash(*wrangler *deploy*)",
+      "Bash(*wrangler *rollback*)",
+      "Bash(*wrangler *delete*)",
+      "Bash(*wrangler *secret*)",
+      "Bash(gh pr merge *)",
+      "Bash(gh repo delete *)",
+
+      "Bash(pnpm add *)",
+      "Bash(pnpm install *)",
+      "Bash(pnpm i *)",
+      "Bash(pnpm update *)",
+      "Bash(pnpm up *)",
+      "Bash(pnpm remove *)",
+      "Bash(pnpm rm *)",
+      "Bash(pnpm uninstall *)",
+
+      "Edit(**/.claude/settings*.json)",
+      "Edit(**/.githooks/**)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(gh pr create *)",
+      "Edit(**/.github/**)",
+      "Edit(**/pnpm-workspace.yaml)",
+      "Edit(**/eslint.config.*)",
+      "Edit(**/.dependency-cruiser.*)",
+      "Edit(**/lighthouserc*)",
+      "Edit(**/_headers)",
+      "Edit(**/wrangler.jsonc)"
+    ]
+  }
+}
