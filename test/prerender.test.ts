@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   describeError,
   fillTemplate,
+  PREVIEW_SITE_URL,
   resolveSiteUrl,
   robotsTxt,
   sitemapXml,
@@ -27,11 +28,36 @@ describe('resolveSiteUrl', () => {
     expect(resolveSiteUrl({ SITE_URL: '' })).toBe('http://localhost:4173');
   });
 
-  it('fails in Workers Builds without SITE_URL', () => {
+  it('fails on the production branch without SITE_URL', () => {
+    const main = { WORKERS_CI: '1', WORKERS_CI_BRANCH: 'main' };
+    expect(() => resolveSiteUrl(main)).toThrow(/SITE_URL/);
+    expect(() => resolveSiteUrl({ ...main, SITE_URL: ' ' })).toThrow(/README/);
+  });
+
+  it('fails in Workers Builds when the branch is unknown', () => {
     expect(() => resolveSiteUrl({ WORKERS_CI: '1' })).toThrow(/SITE_URL/);
-    expect(() => resolveSiteUrl({ WORKERS_CI: '1', SITE_URL: ' ' })).toThrow(
-      /README/,
-    );
+    expect(() =>
+      resolveSiteUrl({ WORKERS_CI: '1', WORKERS_CI_BRANCH: '' }),
+    ).toThrow(/SITE_URL/);
+  });
+
+  // Cloudflare no pasa las variables de build a las ramas que no son de
+  // producción (cloudflare/developer-platform#94).
+  it('uses contour.invalid on a preview branch without SITE_URL', () => {
+    expect(
+      resolveSiteUrl({ WORKERS_CI: '1', WORKERS_CI_BRANCH: 'feat/x' }),
+    ).toBe(PREVIEW_SITE_URL);
+    expect(PREVIEW_SITE_URL).toBe('https://contour.invalid');
+  });
+
+  it('uses SITE_URL on a preview branch when it is set', () => {
+    expect(
+      resolveSiteUrl({
+        WORKERS_CI: '1',
+        WORKERS_CI_BRANCH: 'feat/x',
+        SITE_URL: 'https://contour.example.dev',
+      }),
+    ).toBe('https://contour.example.dev');
   });
 
   it.each([

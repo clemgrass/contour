@@ -12,6 +12,14 @@ import { build } from 'vite';
 // la página que se está probando.
 export const LOCAL_SITE_URL = 'http://localhost:4173';
 
+// Origen de los previews sin SITE_URL. `.invalid` está reservado (RFC 2606):
+// nunca resuelve y se nota que no es real. Los previews traen
+// `X-Robots-Tag: noindex`, así que Google no ve este canonical.
+export const PREVIEW_SITE_URL = 'https://contour.invalid';
+
+// La rama que despliega a producción (ADR 0001).
+const PRODUCTION_BRANCH = 'main';
+
 const DIST = 'dist';
 // Dentro de node_modules: git, prettier y eslint ya lo ignoran.
 const SSR_DIR = 'node_modules/.contour-ssr';
@@ -35,13 +43,20 @@ export function resolveSiteUrl(
 ): string {
   const raw = env.SITE_URL?.trim() ?? '';
   if (raw === '') {
-    // En Workers Builds nunca se publica un canonical inventado.
-    if (env.WORKERS_CI !== undefined && env.WORKERS_CI !== '') {
+    if (env.WORKERS_CI === undefined || env.WORKERS_CI === '') {
+      return LOCAL_SITE_URL;
+    }
+    // Cloudflare no pasa las variables de build a las ramas que no son de
+    // producción (cloudflare/developer-platform#94, abierto): un preview usa
+    // PREVIEW_SITE_URL. Producción, o una rama desconocida, nunca publica un
+    // canonical inventado.
+    const branch = env.WORKERS_CI_BRANCH ?? '';
+    if (branch === '' || branch === PRODUCTION_BRANCH) {
       throw new Error(
         'Falta SITE_URL en las variables de Workers Builds. Ver "Origen del sitio" en el README.',
       );
     }
-    return LOCAL_SITE_URL;
+    return PREVIEW_SITE_URL;
   }
   let url: URL;
   try {
@@ -151,6 +166,11 @@ if (import.meta.main) {
     const mode = parseMode(process.argv.slice(2));
     // Antes de compilar: si falta el origen, falla en segundos.
     const origin = resolveSiteUrl(process.env);
+    if (origin === PREVIEW_SITE_URL) {
+      console.warn(
+        `Aviso: sin SITE_URL en esta rama. El canonical usa ${PREVIEW_SITE_URL} (preview con noindex).`,
+      );
+    }
     await build({ mode });
     await build({
       mode,

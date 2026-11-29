@@ -50,7 +50,8 @@ Tres ambientes, con el mismo build y las mismas cabeceras (`public/_headers`):
 3. En GitHub, crea la variable `PRODUCTION_URL` con la URL de producción (Settings > Secrets and variables > Actions > Variables).
 4. **Origen del sitio.** En Cloudflare, en el Worker > Settings > Build > Variables and secrets, crea la variable de build `SITE_URL` con la misma URL de producción, sin barra final.
    - Sale en `canonical`, `hreflang`, Open Graph, `robots.txt` y el sitemap (`docs/specs/2026-11-29-seo.md`).
-   - Si falta, el build de Workers Builds falla a propósito, para no publicar un canonical inventado.
+   - Si falta en `main`, el build falla a propósito, para no publicar un canonical inventado.
+   - En los previews, Cloudflare no pasa las variables de build ([cloudflare/developer-platform#94](https://github.com/cloudflare/developer-platform/issues/94), abierto). Ahí el canonical usa `https://contour.invalid` y el log lo avisa. Los previews traen `noindex`, así que Google no lo ve.
    - En local y en la CI vale `http://localhost:4173`.
 
 Workers Builds usa el Node de `.node-version`, el pnpm de `packageManager` y el wrangler del `package.json`.
