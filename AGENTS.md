@@ -69,7 +69,7 @@ Prioridades: primero diseño y rendimiento (tiene que verse muy bien y andar en 
 - Zonas en `src/`: `ui/`, `image/`, `segmentation/`, `model/`. `ui` usa `image` y `segmentation` solo por su API pública. Nadie importa `ui`. La librería del motor de inferencia se importa solo en `segmentation/engine/`, detrás de la interfaz `Segmenter`. Lo hace cumplir dependency-cruiser.
 - La inferencia corre en un Web Worker. Una foto a la vez; el lote es una cola en la interfaz. Libera bitmaps apenas se usan.
 - Errores esperados: resultados con tipo y mensaje claro. Inesperados: se atrapan en el borde. El botón "Copiar diagnóstico" nunca incluye la foto.
-- El modelo, el motor y la forma de servirlo siguen abiertos hasta cerrar la investigación. No los fijes fuera de `segmentation/engine/` y `model/`.
+- Modelo, motor y forma de servirlo: ADR 0014, 0015 y 0016. No los fijes fuera de `segmentation/engine/` y `model/`.
 
 ## Privacidad y seguridad (ADR 0007, 0010)
 - Nada sale del equipo: sin analytics, cookies, servicios de errores ni recursos de terceros en tiempo de ejecución. La CSP (`connect-src 'self'`) lo hace cumplir. No la abras sin una ADR aceptada.

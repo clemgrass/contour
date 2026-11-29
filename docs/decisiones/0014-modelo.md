@@ -1,6 +1,6 @@
 ---
-estado: propuesta
-fecha: 2026-11-28
+estado: aceptada
+fecha: 2026-11-29
 ---
 # 0014. Modelo: BiRefNet_lite en dos resoluciones y un modelo liviano
 
