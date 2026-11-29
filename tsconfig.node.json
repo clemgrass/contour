@@ -1,0 +1,10 @@
+{
+  // Lo que corre en Node: la config de Vite y los tests de nivel 1.
+  // Mismas reglas estrictas que la app, con tipos de Node.
+  "extends": "./tsconfig.app.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": ["vite.config.ts", "test/**/*.ts"],
+  "exclude": ["test/fixtures/"]
+}

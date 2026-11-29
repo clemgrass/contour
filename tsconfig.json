@@ -1,20 +1,9 @@
 {
-  "extends": "@tsconfig/svelte/tsconfig.json",
-  "compilerOptions": {
-    "target": "ES2022",
-    "types": ["svelte", "vite/client"],
-    "noEmit": true,
-    "strict": true,
-    "noUncheckedIndexedAccess": true,
-    "noImplicitOverride": true,
-    "noFallthroughCasesInSwitch": true,
-    "verbatimModuleSyntax": true
-  },
-  "include": [
-    "src/**/*.ts",
-    "src/**/*.svelte",
-    "test/**/*.ts",
-    "vite.config.ts"
-  ],
-  "exclude": ["test/fixtures/"]
+  // Dos programas separados para que src/ no vea los tipos de Node:
+  // los tipos de Vite cargan @types/node para todo el programa que los incluye.
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
 }

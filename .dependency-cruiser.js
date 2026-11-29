@@ -74,7 +74,7 @@ export default {
   ],
   options: {
     doNotFollow: { path: 'node_modules' },
-    tsConfig: { fileName: 'tsconfig.json' },
+    tsConfig: { fileName: 'tsconfig.app.json' },
     tsPreCompilationDeps: true,
     // Svelte compila a imports como svelte/internal/client, que solo existen
     // en el campo exports de su package.json. El código corre en el navegador.

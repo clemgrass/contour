@@ -54,11 +54,11 @@ Quedan sin regla: `image` ↔ `segmentation` ↔ `model`. La ADR no los restring
 ### Herramientas
 - **Prettier:** código y config (`ts`, `js`, `svelte`, `json`, `css`, `html`, `yaml`), con `prettier-plugin-svelte` y comillas simples, como el código actual. *Decisión de Claude:* no formatea Markdown, para no reescribir las ADR ni las tablas de `docs/`. Ignora `pnpm-lock.yaml` y `dist/`.
 - **ESLint:** `eslint.config.js` en JS, para no depender de `jiti`. Usa `@eslint/js` recommended, `typescript-eslint` `recommendedTypeChecked` (con tipos, para atrapar promesas sin `await` en el worker) y `eslint-plugin-svelte` `recommended` + `prettier`, con `globals.browser`. *Decisión de Claude:* `recommendedTypeChecked` y no `strictTypeChecked`, porque la versión estricta trae reglas ruidosas que `svelte-check` ya cubre en parte.
-- **svelte-check:** con el `tsconfig.json` actual. Los tests de `test/` quedan incluidos, con tipos de Node que `src/` no ve.
+- **Tipos, en dos proyectos:** `tsconfig.app.json` cubre `src/`, sin tipos de Node, y lo revisa `svelte-check --fail-on-warnings`. `tsconfig.node.json` cubre `vite.config.ts` y `test/`, con tipos de Node, y lo revisa `tsc`. `tsconfig.json` solo los referencia. Hacen falta dos porque los tipos de Vite cargan `@types/node` en todo el programa que los incluye (hallazgo de la revisión final). `svelte-check --fail-on-warnings` es *decisión de Claude*, para que los avisos de accesibilidad no pasen en silencio (ADR 0012).
 - **Vitest:** entorno Node. Busca `src/**/*.test.ts` y `test/**/*.test.ts`. Deja espacio para los proyectos de navegador del issue 5.
 
 ### Scripts
-- `check`: Prettier (`--check`), ESLint, `svelte-check`, dependency-cruiser sobre `src` y `vitest run`, en ese orden y cortando al primer error.
+- `check`: Prettier (`--check`), ESLint, `svelte-check`, `tsc` del proyecto de Node, dependency-cruiser sobre `src` y `vitest run`, en ese orden y cortando al primer error.
 - `format`: `prettier --write .`.
 
 ### Proceso
