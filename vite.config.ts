@@ -2,9 +2,10 @@ import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { previewHeaders } from './scripts/headers.ts';
+import { versionFile } from './scripts/version.ts';
 
 export default defineConfig({
-  plugins: [svelte(), previewHeaders()],
+  plugins: [svelte(), previewHeaders(), versionFile()],
   build: {
     // Lista lo que de verdad queda en el bundle; la usa
     // scripts/check-licenses.ts (ADR 0003).
