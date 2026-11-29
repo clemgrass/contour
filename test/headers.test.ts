@@ -6,15 +6,13 @@ import { headersFor, parseHeaders } from '../scripts/headers.ts';
 const CSP =
   "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html";
 
-// `null`: la cabecera no debe venir. NEL y Report-To los agrega Cloudflare
-// (ADR 0007, spec del deploy).
+// Lo que Cloudflare debe servir según public/_headers. NEL y Report-To no
+// están: Cloudflare los agrega en workers.dev y no se pueden quitar (ADR 0017).
 const EXPECTED = new Map<string, string | null>([
   ['Content-Security-Policy', CSP],
   ['Referrer-Policy', 'no-referrer'],
   ['Permissions-Policy', 'camera=(), microphone=(), geolocation=()'],
   ['X-Content-Type-Options', 'nosniff'],
-  ['NEL', null],
-  ['Report-To', null],
 ]);
 
 const realRules = () => parseHeaders(readFileSync('public/_headers', 'utf8'));
