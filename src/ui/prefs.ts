@@ -1,9 +1,9 @@
-// Preferencias guardadas en el navegador: tema e idioma (spec de la app,
-// "Privacidad"). En una ventana privada o con el almacenamiento bloqueado,
+// Preferencias guardadas en el navegador: tema, idioma y la respuesta a
+// "¿Guardar la calidad?" (spec de la app, "Privacidad"; ADR 0023). En una ventana privada o con el almacenamiento bloqueado,
 // cualquier acceso puede lanzar: entonces la app funciona igual y no recuerda
 // nada.
 
-export type PrefKey = 'contour:theme' | 'contour:lang';
+export type PrefKey = 'contour:theme' | 'contour:lang' | 'contour:save-model';
 
 function defaultStorage(): Storage | null {
   try {

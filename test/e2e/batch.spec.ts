@@ -265,7 +265,8 @@ test('keeps INP under 200 ms during a batch of 10', async ({
     }
     // "Guardar todo" arma el ZIP en el hilo principal: solo junta Blobs.
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: /^Guardar/ }).click();
+    // "Guardar todo", no el "Guardar" de la pregunta de la calidad.
+    await page.getByRole('button', { name: /^Guardar \d/ }).click();
     await download;
   }
 

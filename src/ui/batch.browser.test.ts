@@ -39,6 +39,7 @@ function controlledSegmenter() {
     status: () => 'ready',
     release: () => {},
     clearStored: () => Promise.resolve(),
+    keepStored: () => {},
   };
   return {
     segmenter,
@@ -640,5 +641,82 @@ describe('createBatch: final review', () => {
       expect(ctx.batch.items[0]?.composedWith).toEqual(WHITE),
     );
     expect(ctx.batch.items[0]?.composing).toBe(false);
+  });
+});
+
+// #51: máscara vacía y "¿Guardar la calidad?" (ADR 0023, 0024).
+describe('createBatch: empty masks and saving the quality', () => {
+  it('fails a photo with no-subject when the mask is empty', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish({ ok: false, error: { kind: 'no-subject' } });
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.items[0]?.error).toEqual({ kind: 'no-subject' });
+  });
+
+  it('loads the engine with the saved answer and forwards a new one', async () => {
+    const segment = controlledSegmenter();
+    const kept: boolean[] = [];
+    segment.segmenter.keepStored = (keep) => kept.push(keep);
+    const options: unknown[] = [];
+    const batch = createBatch({
+      readPhoto: readsByName(),
+      loadSegmenter: (given) => {
+        options.push(given);
+        return Promise.resolve(segment.segmenter);
+      },
+      createComposer: instantComposer,
+    });
+    batch.setSaveModel(false);
+    batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(options).toEqual([{ keep: false }]));
+    batch.setSaveModel(true);
+    await vi.waitFor(() => expect(kept).toEqual([true]));
+  });
+
+  it('tells which quality is downloading', async () => {
+    let progress:
+      | ((p: { phase: 'download'; loaded: number; total: number }) => void)
+      | undefined;
+    const segment = controlledSegmenter();
+    segment.segmenter.status = () => 'absent';
+    segment.segmenter.prepare = (_quality, onProgress) => {
+      progress = onProgress;
+      return new Promise(() => {});
+    };
+    const batch = createBatch({
+      readPhoto: readsByName(),
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: instantComposer,
+    });
+    expect(batch.downloadingQuality).toBeNull();
+    batch.add([file('a.png')], 'detail');
+    await vi.waitFor(() => expect(progress).toBeDefined());
+    progress?.({ phase: 'download', loaded: 1, total: 10 });
+    await vi.waitFor(() => expect(batch.downloadingQuality).toBe('detail'));
+  });
+
+  // Revisión final: otra pestaña pudo responder "Guardar" después de que
+  // esta leyó la respuesta. Al cargar el motor se lee de nuevo.
+  it('reads the saved answer again when loading the engine', async () => {
+    localStorage.setItem('contour:save-model', 'yes');
+    try {
+      const segment = controlledSegmenter();
+      const options: unknown[] = [];
+      const batch = createBatch({
+        readPhoto: readsByName(),
+        loadSegmenter: (given) => {
+          options.push(given);
+          return Promise.resolve(segment.segmenter);
+        },
+        createComposer: instantComposer,
+      });
+      batch.setSaveModel(null);
+      batch.add([file('a.png')], 'normal');
+      await vi.waitFor(() => expect(options).toEqual([{ keep: true }]));
+    } finally {
+      localStorage.removeItem('contour:save-model');
+    }
   });
 });

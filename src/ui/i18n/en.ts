@@ -24,7 +24,6 @@ export const en: Messages = {
   detailDesc: 'For hair and fine edges. Best on a computer.',
   pickPhotos: 'Choose photos',
   dropHint: 'or drag them here · JPEG, PNG or WebP',
-  soon: 'Coming soon',
   privacyLine: 'Everything happens in your browser.',
   ogImageAlt: 'Contour: remove the background from your photos in your browser',
   errorUnsupported: 'Unsupported format. Use JPEG, PNG or WebP.',
@@ -38,6 +37,9 @@ export const en: Messages = {
   startOver: 'Start over',
   progressLabel: 'Progress',
   errorUnexpected: 'Something went wrong.',
+  // Máscara vacía (ADR 0024).
+  errorNoSubject:
+    "We couldn't find a clear subject in this photo. Try another quality.",
   stepDownload: 'Downloading the {quality} quality · {loaded} of {total} MB',
   stepPrepare: 'Preparing',
   stepSegment: 'Removing the background from {name}',
@@ -77,4 +79,11 @@ export const en: Messages = {
   inNextSave: 'In the next save',
   shareFailed: "Couldn't share.",
   downloadZip: 'Download ZIP',
+  // ¿Guardar la calidad? (ADR 0023).
+  saveModelRegion: 'Save the quality',
+  saveModelTitle: 'Save the {quality} quality for your next visits?',
+  saveModelBody:
+    "If you save it, you usually won't need to download it again ({mb} MB) when you open Contour again, even after closing the tab or the browser. The browser may delete it on its own, for example if it runs low on space. If you don't save it, it downloads every time you open the page. While you decide, we keep removing the background.",
+  saveModelYes: 'Save',
+  saveModelNo: "Don't save",
 };

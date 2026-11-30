@@ -23,6 +23,7 @@ import {
   type Step,
 } from './photo-state';
 import { SECONDS } from './quality';
+import { readSaveModel } from './save-model';
 
 // El lote (docs/specs/2026-11-30-lote.md): fotos en el orden en que llegaron,
 // procesadas de a una, y un fondo para todas. Los errores esperados llegan
@@ -33,7 +34,9 @@ import { SECONDS } from './quality';
 // - una foto en cola es su `File`: se decodifica cuando le toca;
 // - hay un solo carril de composición, con una foto completa a la vez.
 
-export type PhotoError = InputError | { kind: 'unexpected' };
+// `no-subject`: la máscara salió vacía (ADR 0024).
+export type PhotoError =
+  InputError | { kind: 'unexpected' } | { kind: 'no-subject' };
 
 export interface BatchPhoto {
   id: number;
@@ -60,7 +63,10 @@ export interface BatchPhoto {
 
 export interface SessionDeps {
   readPhoto: (file: File) => Promise<Result<Photo, InputError>>;
-  loadSegmenter: () => Promise<Segmenter | null>;
+  // `keep`: la respuesta guardada a "¿Guardar la calidad?" (ADR 0023).
+  loadSegmenter: (options: {
+    keep: boolean | null;
+  }) => Promise<Segmenter | null>;
   createComposer: () => Composer;
 }
 
@@ -94,6 +100,8 @@ export function createBatch(
   deps: SessionDeps = { readPhoto, loadSegmenter, createComposer },
 ) {
   let items = $state<BatchPhoto[]>([]);
+  // La respuesta a "¿Guardar la calidad?": la usa el motor al cargarse.
+  let saveModel: boolean | null = null;
   let selectedId = $state<number | null>(null);
   let background = $state<Background>(TRANSPARENT);
   let nextId = 0;
@@ -229,7 +237,10 @@ export function createBatch(
 
     let ticker: ReturnType<typeof setInterval> | undefined;
     try {
-      const engine = await (segmenter ??= deps.loadSegmenter());
+      // Sin respuesta, se lee de nuevo: otra pestaña pudo responder.
+      const engine = await (segmenter ??= deps.loadSegmenter({
+        keep: saveModel ?? readSaveModel(),
+      }));
       if (signal.aborted) return;
       if (engine === null) return fail(photo, { kind: 'unexpected' });
 
@@ -268,7 +279,14 @@ export function createBatch(
       // El worker decodifica su propia copia: esta ya no hace falta.
       release();
       if (signal.aborted) return;
-      if (!mask.ok) return fail(photo, { kind: 'unexpected' });
+      if (!mask.ok) {
+        return fail(
+          photo,
+          mask.error.kind === 'no-subject'
+            ? { kind: 'no-subject' }
+            : { kind: 'unexpected' },
+        );
+      }
 
       // Compone y codifica antes de marcarla lista.
       masks.set(id, mask.value);
@@ -367,6 +385,21 @@ export function createBatch(
   return {
     get items() {
       return items;
+    },
+    // La calidad que se está bajando, para la pregunta de guardar.
+    get downloadingQuality(): Quality | null {
+      return (
+        items.find(
+          (photo) => photo.status === 'waiting-model' && photo.download,
+        )?.quality ?? null
+      );
+    },
+    // La respuesta a "¿Guardar la calidad?" (ADR 0023): la usa el motor al
+    // cargarse, y si ya está cargado, la recibe.
+    setSaveModel(keep: boolean | null) {
+      saveModel = keep;
+      if (keep === null) return;
+      void segmenter?.then((engine) => engine?.keepStored(keep));
     },
     get selectedId() {
       return selectedId;

@@ -10,6 +10,8 @@ interface FakeConfig {
   crashOnSegment?: boolean;
   // `prepare` responde con este error (por ejemplo, ORT no pudo iniciar).
   prepareError?: 'unexpected' | 'out-of-memory';
+  // `segment` responde que la máscara salió vacía (ADR 0024).
+  noSubject?: boolean;
 }
 
 const config = JSON.parse(self.name || '{}') as FakeConfig;
@@ -53,6 +55,14 @@ self.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
     const { width, height } = data.image;
     data.image.close();
     await wait(config.segmentMs ?? 20);
+    if (config.noSubject) {
+      post({
+        type: 'done',
+        id: data.id,
+        result: { ok: false, error: { kind: 'no-subject' } },
+      });
+      return;
+    }
     post({
       type: 'done',
       id: data.id,

@@ -1,19 +1,20 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Background } from '../image';
-  import type { Quality } from '../segmentation';
+  import { downloadBytes, type Quality } from '../segmentation';
   import { queuePosition } from './batch';
   import { createBatch } from './batch.svelte';
   import BatchList from './BatchList.svelte';
   import DropOverlay from './DropOverlay.svelte';
   import DropZone from './DropZone.svelte';
-  import { AVAILABLE_QUALITIES } from './features';
   import { defaultQuality } from './quality';
   import { t, type Lang } from './i18n';
   import LangHint from './LangHint.svelte';
   import PhotoView from './PhotoView.svelte';
   import QualityList from './QualityList.svelte';
   import { createSaver } from './save.svelte';
+  import { readSaveModel, writeSaveModel } from './save-model';
+  import SaveModelPrompt from './SaveModelPrompt.svelte';
   import TopBar from './TopBar.svelte';
 
   // El idioma llega como prop para que el HTML del prerender y el del
@@ -24,10 +25,31 @@
   const batch = createBatch();
   const saver = createSaver(batch, () => lang);
   // Antes de `onMount` (y en el prerender) vale la regla sin datos del
-  // equipo, limitada a lo disponible: así hidratar no cambia la lista.
-  const initial = defaultQuality({ coarsePointer: false }, AVAILABLE_QUALITIES);
+  // equipo: así hidratar no cambia la lista.
+  const initial = defaultQuality({ coarsePointer: false });
   let quality = $state<Quality>(initial);
   let recommended = $state<Quality>(initial);
+
+  // "¿Guardar la calidad?" (ADR 0023): la respuesta se recuerda; la pregunta
+  // aparece con la primera descarga y se queda hasta que la persona responde.
+  let saveAnswer = $state<boolean | null>(null);
+  let promptQuality = $state<Quality | null>(null);
+  // Nombra la calidad que se está bajando; si ya no baja nada, la última.
+  $effect(() => {
+    const downloading = batch.downloadingQuality;
+    if (saveAnswer === null && downloading) promptQuality = downloading;
+  });
+  // Otra pestaña respondió: esta no vuelve a preguntar y el motor lo sabe.
+  function storageChanged(event: StorageEvent) {
+    if (event.key !== 'contour:save-model') return;
+    saveAnswer = readSaveModel();
+    batch.setSaveModel(saveAnswer);
+  }
+  function answerSave(keep: boolean) {
+    saveAnswer = keep;
+    writeSaveModel(keep);
+    batch.setSaveModel(keep);
+  }
   let returning = $state(false);
   // Desde 1024 px el lote es una columna al lado de la foto
   // (docs/specs/2026-11-30-lote.md, "Pantallas").
@@ -39,14 +61,13 @@
     const { deviceMemory } = navigator as Navigator & {
       deviceMemory?: number;
     };
-    recommended = defaultQuality(
-      {
-        deviceMemory,
-        coarsePointer: matchMedia('(pointer: coarse)').matches,
-      },
-      AVAILABLE_QUALITIES,
-    );
+    recommended = defaultQuality({
+      deviceMemory,
+      coarsePointer: matchMedia('(pointer: coarse)').matches,
+    });
     quality = recommended;
+    saveAnswer = readSaveModel();
+    batch.setSaveModel(saveAnswer);
 
     const media = matchMedia('(min-width: 1024px)');
     wide = media.matches;
@@ -178,6 +199,7 @@
 </script>
 
 <svelte:window
+  onstorage={storageChanged}
   onbeforeunload={beforeunload}
   onpopstate={popstate}
   ondragenter={dragenter}
@@ -185,6 +207,19 @@
   ondragover={dragover}
   ondrop={drop}
 />
+
+<!-- "¿Guardar la calidad?" (ADR 0023): va en la página, al final de lo que
+se está mirando, para no tapar nada. -->
+{#snippet saveNotice()}
+  {#if promptQuality && saveAnswer === null}
+    <SaveModelPrompt
+      {lang}
+      quality={promptQuality}
+      bytes={downloadBytes(promptQuality)}
+      onanswer={answerSave}
+    />
+  {/if}
+{/snippet}
 
 <div class="page">
   <TopBar {lang} />
@@ -207,6 +242,7 @@
               onretry={() => shown && batch.retry(shown.id)}
               onback={count > 1 && !wide ? back : undefined}
               onadd={count === 1 ? add : undefined}
+              notice={saveNotice}
             />
           {/key}
         {/if}
@@ -221,6 +257,7 @@
               {saver}
               onselect={open}
               onfiles={add}
+              notice={shown ? undefined : saveNotice}
             />
           </div>
         {/if}
@@ -234,12 +271,7 @@
       <!-- Pantalla vacía (docs/specs/2026-11-29-pantalla-vacia.md). -->
       <div class="empty">
         <DropZone {lang} onfiles={add} focusOnMount={returning} />
-        <QualityList
-          {lang}
-          {recommended}
-          available={AVAILABLE_QUALITIES}
-          bind:selected={quality}
-        />
+        <QualityList {lang} {recommended} bind:selected={quality} />
         <p class="privacy">
           <svg
             width="13"

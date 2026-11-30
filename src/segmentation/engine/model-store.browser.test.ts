@@ -30,14 +30,28 @@ function noise(size: number, seed: number): Uint8Array {
   return bytes;
 }
 
+// Lo inverso de unshuffle16: todos los bytes bajos y después los altos.
+function shuffle16(bytes: Uint8Array): Uint8Array {
+  const half = bytes.length / 2;
+  const out = new Uint8Array(bytes.length);
+  for (let i = 0; i < half; i++) {
+    out[i] = bytes[2 * i]!;
+    out[half + i] = bytes[2 * i + 1]!;
+  }
+  return out;
+}
+
 async function fileOf(
   assembled: Uint8Array,
   chunkBytes: number,
   served: Map<string, Uint8Array>,
+  encoding: ModelFile['encoding'] = 'gzip',
 ): Promise<ModelFile> {
   const sha = await sha256(assembled);
   const dir = sha.slice(0, 8);
-  const packed = await gzip(assembled);
+  const packed = await gzip(
+    encoding === 'gzip-shuffle16' ? shuffle16(assembled) : assembled,
+  );
   const chunks = [];
   for (let at = 0; at < packed.length; at += chunkBytes) {
     const data = packed.slice(at, at + chunkBytes);
@@ -50,19 +64,23 @@ async function fileOf(
     dir,
     sha256: sha,
     bytes: assembled.length,
-    encoding: 'gzip',
+    encoding,
     chunks,
   };
 }
 
-async function setup(options: { opfs?: boolean } = {}) {
+// `keep`: la respuesta a "¿Guardar la calidad?" (ADR 0023). Los tests del
+// #50 que leen o escriben OPFS la ponen en `true`.
+async function setup(options: { opfs?: boolean; keep?: boolean | null } = {}) {
   const served = new Map<string, Uint8Array>();
   const modnetBytes = noise(5000, 1);
   const graphBytes = noise(1200, 2);
+  const weightsBytes = noise(3000, 3);
   const manifest = {
     files: {
       modnet: await fileOf(modnetBytes, 2048, served),
       graph512: await fileOf(graphBytes, 4096, served),
+      weights: await fileOf(weightsBytes, 1024, served, 'gzip-shuffle16'),
     },
     qualities: { fast: ['modnet'], normal: ['graph512'], detail: [] },
   } as unknown as ModelManifest;
@@ -71,10 +89,13 @@ async function setup(options: { opfs?: boolean } = {}) {
   const caches: (RequestCache | undefined)[] = [];
   // Respuestas a pedido: la próxima llamada a esa URL devuelve esto.
   const overrides = new Map<string, Array<Uint8Array | 'reject'>>();
+  // Una URL con compuerta responde recién cuando el test la abre.
+  const gates = new Map<string, Promise<void>>();
   let online = true;
-  const fakeFetch: StoreDeps['fetch'] = (url, init) => {
+  const fakeFetch: StoreDeps['fetch'] = async (url, init) => {
     calls.set(url, (calls.get(url) ?? 0) + 1);
     caches.push(init.cache);
+    await gates.get(url);
     if (init.signal.aborted) {
       return Promise.reject(new DOMException('aborted', 'AbortError'));
     }
@@ -89,11 +110,16 @@ async function setup(options: { opfs?: boolean } = {}) {
   const root = await base.getDirectoryHandle(`test-${crypto.randomUUID()}`, {
     create: true,
   });
-  const store = createModelStore(manifest, {
-    fetch: fakeFetch,
-    root: () => Promise.resolve(options.opfs === false ? null : root),
-    online: () => online,
-  });
+  const open = async (keep: boolean | null) => {
+    const opened = createModelStore(manifest, {
+      fetch: fakeFetch,
+      root: () => Promise.resolve(options.opfs === false ? null : root),
+      online: () => online,
+    });
+    await opened.setKeep(keep);
+    return opened;
+  };
+  const store = await open(options.keep === undefined ? true : options.keep);
   const modnet = manifest.files.modnet;
   const urlOf = (index: number) =>
     `/modelo/${modnet.dir}/${modnet.chunks[index]!.name}`;
@@ -103,9 +129,13 @@ async function setup(options: { opfs?: boolean } = {}) {
     manifest,
     modnet,
     modnetBytes,
+    weightsBytes,
+    // Otra visita: un store nuevo, sin memoria, sobre el mismo OPFS.
+    reopen: (keep: boolean | null = true) => open(keep),
     calls,
     caches,
     overrides,
+    gates,
     urlOf,
     goOffline: () => (online = false),
   };
@@ -140,14 +170,14 @@ describe('model store', () => {
   });
 
   it('stores the chunks and reads them back without fetching', async () => {
-    const { store, root, modnet, calls } = await setup();
+    const { store, root, modnet, calls, reopen } = await setup();
     await run(store);
     expect(await storedNames(root, modnet.dir)).toEqual(
       modnet.chunks.map((chunk) => chunk.name).sort(),
     );
     expect(await store.stored()).toEqual(['modnet']);
     calls.clear();
-    const again = await run(store);
+    const again = await run(await reopen());
     expect(again.ok).toBe(true);
     expect(calls.size).toBe(0);
   });
@@ -171,7 +201,7 @@ describe('model store', () => {
   });
 
   it('refetches only the damaged chunk from OPFS', async () => {
-    const { store, root, modnet, calls, urlOf } = await setup();
+    const { store, root, modnet, calls, urlOf, reopen } = await setup();
     await run(store);
     const folder = await (
       await root.getDirectoryHandle('modelo')
@@ -181,7 +211,7 @@ describe('model store', () => {
     await writable.write(new Uint8Array([1, 2, 3]));
     await writable.close();
     calls.clear();
-    const result = await run(store);
+    const result = await run(await reopen());
     expect(result.ok).toBe(true);
     expect([...calls.keys()]).toEqual([urlOf(2)]);
   });
@@ -257,5 +287,70 @@ describe('model store', () => {
     overrides.set(urlOf(2), ['reject']);
     await run(store);
     expect(await store.missingBytes('modnet')).toBe(modnet.chunks[2]!.bytes);
+  });
+
+  // --- #51: pesos fp16 y guardado a pedido (ADR 0023) ---
+
+  it('assembles a gzip-shuffle16 file', async () => {
+    const { store, weightsBytes } = await setup();
+    const result = await store.load(
+      'weights',
+      () => {},
+      new AbortController().signal,
+    );
+    expect(result).toEqual({ ok: true, value: weightsBytes });
+  });
+
+  it('keeps the chunks in memory for the visit', async () => {
+    const { store, calls } = await setup({ keep: null });
+    await run(store);
+    calls.clear();
+    expect((await run(store)).ok).toBe(true);
+    expect(calls.size).toBe(0);
+  });
+
+  it('fetches with no-store and leaves OPFS empty until keep', async () => {
+    const { store, root, caches } = await setup({ keep: null });
+    expect((await run(store)).ok).toBe(true);
+    expect(new Set(caches)).toEqual(new Set(['no-store']));
+    await expect(root.getDirectoryHandle('modelo')).rejects.toThrow();
+    expect(await store.stored()).toEqual([]);
+  });
+
+  it('writes the chunks in memory when keep turns true', async () => {
+    const { store, root, modnet } = await setup({ keep: null });
+    await run(store);
+    await store.setKeep(true);
+    expect(await storedNames(root, modnet.dir)).toEqual(
+      modnet.chunks.map((chunk) => chunk.name).sort(),
+    );
+  });
+
+  it('fetches with the normal cache once keep is true', async () => {
+    const { store, caches } = await setup({ keep: true });
+    await run(store);
+    expect(new Set(caches)).toEqual(new Set([undefined]));
+  });
+
+  it('does not read OPFS without keep', async () => {
+    const { store, calls, reopen } = await setup({ keep: true });
+    await run(store);
+    calls.clear();
+    expect((await run(await reopen(null))).ok).toBe(true);
+    expect(calls.size).toBeGreaterThan(0);
+  });
+
+  // Revisión de la verificación: "Guardar" mientras un trozo todavía baja.
+  it('stores a chunk that arrives after keep turns true', async () => {
+    const { store, root, modnet, gates, urlOf } = await setup({ keep: null });
+    let open!: () => void;
+    gates.set(urlOf(0), new Promise<void>((done) => (open = done)));
+    const loading = run(store);
+    await store.setKeep(true);
+    open();
+    expect((await loading).ok).toBe(true);
+    expect(await storedNames(root, modnet.dir)).toEqual(
+      modnet.chunks.map((chunk) => chunk.name).sort(),
+    );
   });
 });

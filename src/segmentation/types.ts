@@ -37,7 +37,8 @@ export interface ModelError {
 }
 
 export interface SegmentError {
-  kind: 'out-of-memory' | 'aborted' | 'unexpected';
+  // `no-subject`: la máscara salió vacía (ADR 0024).
+  kind: 'no-subject' | 'out-of-memory' | 'aborted' | 'unexpected';
   message?: string;
 }
 
@@ -57,4 +58,7 @@ export interface Segmenter {
   status(quality: Quality): ModelState;
   release(quality: Quality): void;
   clearStored(): Promise<void>;
+  // La respuesta a "¿Guardar la calidad?" (ADR 0023): con `true`, lo bajado
+  // se guarda en el navegador; con `false`, nada.
+  keepStored(keep: boolean): void;
 }

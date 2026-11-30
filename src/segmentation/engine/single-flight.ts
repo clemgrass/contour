@@ -13,6 +13,10 @@ interface Flight<T> {
 export function createSingleFlight<K, T>() {
   const flights = new Map<K, Flight<T>>();
   const keys = new Map<number, K>();
+  // La cola global: cada tarea nueva espera a la anterior, de cualquier
+  // clave. Sin nada en curso, empieza de inmediato.
+  let tail: Promise<unknown> = Promise.resolve();
+  let active = 0;
 
   async function join(
     key: K,
@@ -28,13 +32,18 @@ export function createSingleFlight<K, T>() {
       const controller = new AbortController();
       const created: Flight<T> = {
         // Un error síncrono de `start` también llega como rechazo.
-        promise: new Promise<T>((resolve) => resolve(start(controller.signal))),
+        promise:
+          active === 0
+            ? new Promise<T>((resolve) => resolve(start(controller.signal)))
+            : tail.then(() => start(controller.signal)),
         ids: new Set(),
         controller,
       };
-      void created.promise
+      active++;
+      tail = created.promise
         .catch(() => {})
         .finally(() => {
+          active--;
           if (flights.get(key) === created) flights.delete(key);
         });
       flights.set(key, created);

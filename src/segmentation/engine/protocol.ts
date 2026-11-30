@@ -12,6 +12,9 @@ import type {
 // (docs/specs/2026-11-30-motor-rapido.md).
 
 export type EngineRequest =
+  // El primero: la respuesta guardada a "¿Guardar la calidad?" (ADR 0023).
+  | { type: 'init'; keep: boolean | null }
+  | { type: 'keep'; keep: boolean }
   | { type: 'prepare'; id: number; quality: Quality }
   | { type: 'segment'; id: number; quality: Quality; image: ImageBitmap }
   | { type: 'abort'; id: number }

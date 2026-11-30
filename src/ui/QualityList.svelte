@@ -4,24 +4,13 @@
 
   // La calidad elegida sube a App con `bind:selected`: es la que se usa al
   // procesar. La recomendada la calcula App una vez por carga de página, así
-  // volver a esta pantalla no pisa lo que la persona eligió. Las que no
-  // están en `available` quedan desactivadas con "Muy pronto" (hasta el #51,
-  // Normal y Máximo detalle en producción).
+  // volver a esta pantalla no pisa lo que la persona eligió.
   let {
     lang,
     recommended = 'normal',
     selected = $bindable('normal'),
-    available = QUALITIES,
-  }: {
-    lang: Lang;
-    recommended?: Quality;
-    selected?: Quality;
-    available?: readonly Quality[];
-  } = $props();
-  // El aviso de memoria solo tiene sentido si se puede elegir Máximo detalle.
-  const warnDetail = $derived(
-    recommended === 'fast' && available.includes('detail'),
-  );
+  }: { lang: Lang; recommended?: Quality; selected?: Quality } = $props();
+  const warnDetail = $derived(recommended === 'fast');
   const messages = $derived(t(lang));
 
   const names = $derived<Record<Quality, string>>({
@@ -43,13 +32,12 @@
   </div>
   <div class="q-list" role="radiogroup" aria-labelledby="quality-label">
     {#each QUALITIES as quality (quality)}
-      <label class="q-opt" class:unavailable={!available.includes(quality)}>
+      <label class="q-opt">
         <input
           type="radio"
           name="quality"
           value={quality}
           bind:group={selected}
-          disabled={!available.includes(quality)}
           aria-describedby={quality === 'detail' && warnDetail
             ? 'quality-note'
             : undefined}
@@ -68,11 +56,7 @@
           </span>
           <span class="q-desc">{descriptions[quality]}</span>
         </span>
-        {#if available.includes(quality)}
-          <span class="q-time">{aboutSeconds(SECONDS[quality], lang)}</span>
-        {:else}
-          <span class="tag soon">{messages.soon}</span>
-        {/if}
+        <span class="q-time">{aboutSeconds(SECONDS[quality], lang)}</span>
       </label>
     {/each}
   </div>
@@ -124,16 +108,8 @@
   /* Mezclado con --surface y no con transparente: en las tarjetas de
      escritorio, transparente deja ver el fondo de la página. Solo con un
      puntero que hace hover, para que no quede marcado tras un toque. */
-  /* Desactivada ("Muy pronto"): no invita a tocarla. */
-  .q-opt.unavailable {
-    cursor: default;
-  }
-  .q-opt.unavailable .q-name {
-    color: var(--muted);
-  }
-
   @media (hover: hover) {
-    .q-opt:not(.unavailable):hover {
+    .q-opt:hover {
       background: color-mix(in srgb, var(--fg) 4%, var(--surface));
     }
   }

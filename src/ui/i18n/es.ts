@@ -24,7 +24,6 @@ export const es = {
   detailDesc: 'Para pelo y bordes finos. Mejor en un computador.',
   pickPhotos: 'Elegir fotos',
   dropHint: 'o arrástralas aquí · JPEG, PNG o WebP',
-  soon: 'Muy pronto',
   privacyLine: 'Todo ocurre en tu navegador.',
   ogImageAlt: 'Contour: quita el fondo de tus fotos en el navegador',
   errorUnsupported: 'Formato no compatible. Usa JPEG, PNG o WebP.',
@@ -38,6 +37,9 @@ export const es = {
   startOver: 'Empezar de nuevo',
   progressLabel: 'Progreso',
   errorUnexpected: 'Algo salió mal.',
+  // Máscara vacía (ADR 0024).
+  errorNoSubject:
+    'No encontramos un sujeto claro en esta foto. Prueba con otra calidad.',
   stepDownload: 'Descargando la calidad {quality} · {loaded} de {total} MB',
   stepPrepare: 'Preparando',
   stepSegment: 'Quitando el fondo de {name}',
@@ -77,6 +79,13 @@ export const es = {
   inNextSave: 'En el próximo guardado',
   shareFailed: 'No se pudo compartir.',
   downloadZip: 'Descargar ZIP',
+  // ¿Guardar la calidad? (ADR 0023).
+  saveModelRegion: 'Guardar la calidad',
+  saveModelTitle: '¿Guardar la calidad {quality} para tus próximas visitas?',
+  saveModelBody:
+    'Si la guardas, normalmente no tendrás que descargarla de nuevo ({mb} MB) cuando vuelvas a abrir Contour, aunque cierres la pestaña o el navegador. El navegador puede borrarla por su cuenta, por ejemplo si le falta espacio. Si no la guardas, se descarga cada vez que abras la página. Mientras decides, seguimos quitando el fondo.',
+  saveModelYes: 'Guardar',
+  saveModelNo: 'No guardar',
 };
 
 export type Messages = Record<keyof typeof es, string>;

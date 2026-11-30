@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { t } from './i18n';
-import { inputErrorMessage } from './errors';
+import { inputErrorMessage, photoErrorMessage } from './errors';
 
 describe('inputErrorMessage', () => {
   const es = t('es');
@@ -29,6 +29,18 @@ describe('inputErrorMessage', () => {
   it('talks about the weight when there are no megapixels', () => {
     expect(inputErrorMessage({ kind: 'too-large' }, es)).toBe(
       'La foto pesa más de 100 MB. El máximo es 100 MB.',
+    );
+  });
+});
+
+// ADR 0024: una máscara vacía sugiere probar otra calidad.
+describe('no-subject', () => {
+  it('suggests another quality', () => {
+    expect(photoErrorMessage({ kind: 'no-subject' }, t('es'))).toBe(
+      'No encontramos un sujeto claro en esta foto. Prueba con otra calidad.',
+    );
+    expect(photoErrorMessage({ kind: 'no-subject' }, t('en'))).toBe(
+      "We couldn't find a clear subject in this photo. Try another quality.",
     );
   });
 });

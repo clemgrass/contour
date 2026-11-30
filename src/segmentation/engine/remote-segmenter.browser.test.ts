@@ -44,7 +44,10 @@ const signal = () => new AbortController().signal;
 describe('remote segmenter', () => {
   it('waits for hello and mirrors stored states', async () => {
     const workers = fakeWorkers({ stored: ['fast'] });
-    const segmenter = await createRemoteSegmenter(workers.make);
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
     expect(segmenter.status('fast')).toBe('stored');
     expect(segmenter.status('normal')).toBe('absent');
     const progress: unknown[] = [];
@@ -60,7 +63,10 @@ describe('remote segmenter', () => {
 
   it('reuses an in-flight prepare for the same quality', async () => {
     const workers = fakeWorkers({ prepareMs: 100 });
-    const segmenter = await createRemoteSegmenter(workers.make);
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
     const [a, b] = await Promise.all([
       segmenter.prepare('fast', () => {}, signal()),
       segmenter.prepare('fast', () => {}, signal()),
@@ -71,7 +77,10 @@ describe('remote segmenter', () => {
 
   it('abort resolves aborted at once and ignores the late result', async () => {
     const workers = fakeWorkers({ segmentMs: 300 });
-    const segmenter = await createRemoteSegmenter(workers.make);
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
     await segmenter.prepare('fast', () => {}, signal());
     const controller = new AbortController();
     const pending = segmenter.segment(
@@ -97,7 +106,10 @@ describe('remote segmenter', () => {
 
   it('aborting a prepare stops the download and leaves no downloading state', async () => {
     const workers = fakeWorkers({ prepareMs: 300 });
-    const segmenter = await createRemoteSegmenter(workers.make);
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
     const controller = new AbortController();
     const pending = segmenter.prepare('fast', () => {}, controller.signal);
     await new Promise((done) => setTimeout(done, 50));
@@ -108,7 +120,10 @@ describe('remote segmenter', () => {
 
   it('a crashed worker fails pending calls and is replaced', async () => {
     const workers = fakeWorkers({ crashOnSegment: true });
-    const segmenter = await createRemoteSegmenter(workers.make);
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
     await segmenter.prepare('fast', () => {}, signal());
     const result = await segmenter.segment(
       await bitmap(64, 64),
@@ -124,7 +139,10 @@ describe('remote segmenter', () => {
 
   it('segment sends a bitmap of the MODNet input size', async () => {
     const workers = fakeWorkers();
-    const segmenter = await createRemoteSegmenter(workers.make);
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
     await segmenter.prepare('fast', () => {}, signal());
     const result = await segmenter.segment(
       await bitmap(2000, 1000),
@@ -136,21 +154,14 @@ describe('remote segmenter', () => {
     ]);
   });
 
-  it('only Fast is available until #51', async () => {
-    const segmenter = await createRemoteSegmenter(fakeWorkers().make);
-    expect(await segmenter.prepare('normal', () => {}, signal())).toEqual({
-      ok: false,
-      error: { kind: 'unexpected' },
-    });
-  });
-
   // Revisión final: un worker que no carga (chunk que ya no existe tras un
   // deploy) no puede dejar la foto colgada.
   it('fails instead of hanging when the worker does not load', async () => {
     const broken = fakeWorkers({}, './no-existe.worker.ts');
-    const pending = createRemoteSegmenter(broken.make).then((segmenter) =>
-      segmenter.prepare('fast', () => {}, signal()),
-    );
+    const pending = createRemoteSegmenter({
+      keep: null,
+      makeWorker: broken.make,
+    }).then((segmenter) => segmenter.prepare('fast', () => {}, signal()));
     const timeout = new Promise((done) =>
       setTimeout(() => done('colgado'), 3000),
     );
@@ -164,10 +175,60 @@ describe('remote segmenter', () => {
   // usa uno nuevo.
   it('replaces the worker after a failed prepare', async () => {
     const workers = fakeWorkers({ prepareError: 'unexpected' });
-    const segmenter = await createRemoteSegmenter(workers.make);
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
     const first = await segmenter.prepare('fast', () => {}, signal());
     expect(first).toEqual({ ok: false, error: { kind: 'unexpected' } });
     await segmenter.prepare('fast', () => {}, signal());
     expect(workers.created()).toBe(2);
+  });
+
+  // --- #51 ---
+
+  it('sends init with keep before anything else', async () => {
+    const workers = fakeWorkers();
+    await createRemoteSegmenter({ keep: true, makeWorker: workers.make });
+    expect(workers.sent[0]).toEqual({ type: 'init', keep: true });
+  });
+
+  it('keepStored sends keep', async () => {
+    const workers = fakeWorkers();
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
+    segmenter.keepStored(true);
+    expect(workers.sent.at(-1)).toEqual({ type: 'keep', keep: true });
+  });
+
+  it('segment sends a square bitmap for Normal', async () => {
+    const workers = fakeWorkers();
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
+    await segmenter.prepare('normal', () => {}, signal());
+    const result = await segmenter.segment(
+      await bitmap(2000, 1000),
+      'normal',
+      signal(),
+    );
+    expect(result.ok && [result.value.width, result.value.height]).toEqual([
+      512, 512,
+    ]);
+  });
+
+  it('passes no-subject through', async () => {
+    const workers = fakeWorkers({ noSubject: true });
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
+    await segmenter.prepare('fast', () => {}, signal());
+    expect(
+      await segmenter.segment(await bitmap(64, 64), 'fast', signal()),
+    ).toEqual({ ok: false, error: { kind: 'no-subject' } });
   });
 });

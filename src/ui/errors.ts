@@ -20,10 +20,11 @@ export function inputErrorMessage(
 
 // El mensaje de cualquier error de una foto, también el inesperado.
 export function photoErrorMessage(
-  error: InputError | { kind: 'unexpected' },
+  error: InputError | { kind: 'unexpected' } | { kind: 'no-subject' },
   messages: Messages,
 ): string {
-  return error.kind === 'unexpected'
-    ? messages.errorUnexpected
-    : inputErrorMessage(error, messages);
+  if (error.kind === 'unexpected') return messages.errorUnexpected;
+  // Máscara vacía: sugiere otra calidad (ADR 0024).
+  if (error.kind === 'no-subject') return messages.errorNoSubject;
+  return inputErrorMessage(error, messages);
 }

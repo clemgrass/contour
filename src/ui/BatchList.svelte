@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import AddPhotos from './AddPhotos.svelte';
   import { queuePosition, summary } from './batch';
   import type { BatchPhoto } from './batch.svelte';
@@ -17,6 +18,7 @@
     saver,
     onselect,
     onfiles,
+    notice,
   }: {
     lang: Lang;
     items: BatchPhoto[];
@@ -28,6 +30,8 @@
     saver: Saver;
     onselect: (id: number) => void;
     onfiles: (files: FileList) => void;
+    // "¿Guardar la calidad?": App la manda solo a una vista (ADR 0023).
+    notice?: Snippet;
   } = $props();
   const messages = $derived(t(lang));
   const uid = $props.id();
@@ -86,6 +90,7 @@
     </div>
   {/if}
   <AddPhotos {lang} {onfiles} />
+  {@render notice?.()}
 </aside>
 
 <style>

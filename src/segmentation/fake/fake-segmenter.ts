@@ -16,6 +16,8 @@ export const FAKE_MARKER = 'contour-fake-segmenter';
 export interface FakeOptions {
   // `slow` deja ver la pantalla de procesando en los tests.
   pace: 'fast' | 'slow';
+  // `?fake=empty`: toda máscara sale vacía (ADR 0024).
+  empty?: boolean;
 }
 
 const SIZE = 320;
@@ -27,9 +29,10 @@ const DELAYS = {
 };
 
 export function readFakeOptions(search: string): FakeOptions {
-  return new URLSearchParams(search).get('fake') === 'slow'
-    ? { pace: 'slow' }
-    : { pace: 'fast' };
+  const fake = new URLSearchParams(search).get('fake');
+  if (fake === 'slow') return { pace: 'slow' };
+  if (fake === 'empty') return { pace: 'fast', empty: true };
+  return { pace: 'fast' };
 }
 
 // Espera `ms` o hasta que se aborte. Devuelve false si se abortó.
@@ -108,8 +111,11 @@ export function createFakeSegmenter(
     },
     async segment(_image, _quality, signal) {
       if (!(await wait(delays.segment, signal))) return aborted;
+      if (options.empty) return { ok: false, error: { kind: 'no-subject' } };
       return { ok: true, value: ellipseMask() };
     },
+    // El fake no guarda nada: la respuesta no cambia lo que hace.
+    keepStored() {},
     release(quality) {
       if (status(quality) === 'ready') states.set(quality, 'stored');
     },
