@@ -8,6 +8,8 @@ interface FakeConfig {
   prepareMs?: number;
   segmentMs?: number;
   crashOnSegment?: boolean;
+  // `prepare` responde con este error (por ejemplo, ORT no pudo iniciar).
+  prepareError?: 'unexpected' | 'out-of-memory';
 }
 
 const config = JSON.parse(self.name || '{}') as FakeConfig;
@@ -30,6 +32,15 @@ self.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
       progress: { phase: 'download', loaded: 1, total: 2 },
     });
     await wait(config.prepareMs ?? 20);
+    if (config.prepareError) {
+      post({ type: 'state', quality: data.quality, state: 'failed' });
+      post({
+        type: 'done',
+        id: data.id,
+        result: { ok: false, error: { kind: config.prepareError } },
+      });
+      return;
+    }
     post({ type: 'state', quality: data.quality, state: 'ready' });
     post({ type: 'done', id: data.id, result: { ok: true, value: null } });
   } else if (data.type === 'segment') {

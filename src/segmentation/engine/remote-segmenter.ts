@@ -60,6 +60,13 @@ export async function createRemoteSegmenter(
   }
 
   // Si el worker se cae, todo lo pendiente falla y el próximo uso crea otro.
+  // Cierra el worker sin tocar lo pendiente: el próximo uso crea otro.
+  function reset() {
+    current?.worker.terminate();
+    current = null;
+    states.clear();
+  }
+
   function crash() {
     current?.worker.terminate();
     current = null;
@@ -96,8 +103,14 @@ export async function createRemoteSegmenter(
     return ready;
   }
 
-  function send(message: EngineRequest, transfer: Transferable[] = []) {
-    current?.worker.postMessage(message, transfer);
+  // Devuelve false si no hay worker (no cargó o se cayó).
+  function send(
+    message: EngineRequest,
+    transfer: Transferable[] = [],
+  ): boolean {
+    if (!current) return false;
+    current.worker.postMessage(message, transfer);
+    return true;
   }
 
   // Un pedido con id. Si `signal` se aborta, resuelve `aborted` de inmediato
@@ -111,7 +124,8 @@ export async function createRemoteSegmenter(
     const result = new Promise<Done>((resolve) => {
       pending.set(id, { resolve, onProgress });
       const [message, transfer] = build(id);
-      send(message, transfer);
+      // Sin worker, nadie respondería: falla en vez de quedar colgado.
+      if (!send(message, transfer)) settle(id, UNEXPECTED);
     });
     signal.addEventListener(
       'abort',
@@ -180,6 +194,15 @@ export async function createRemoteSegmenter(
       });
       entry.listeners.delete(onProgress);
       if (result.ok) return { ok: true, value: undefined };
+      // Si ORT no pudo iniciar, el worker puede quedar inservible: el próximo
+      // intento usa uno nuevo. Los errores de red y de integridad no lo tocan.
+      if (
+        (result.error.kind === 'unexpected' ||
+          result.error.kind === 'out-of-memory') &&
+        preparing.size === 0
+      ) {
+        reset();
+      }
       return { ok: false, error: result.error };
     },
 

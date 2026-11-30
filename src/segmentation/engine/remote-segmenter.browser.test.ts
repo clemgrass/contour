@@ -5,15 +5,15 @@ import { createRemoteSegmenter } from './remote-segmenter';
 // El Segmenter remoto contra un worker falso que habla el protocolo sin ORT
 // (test-engine.worker.ts).
 
-function fakeWorkers(config: object = {}) {
+function fakeWorkers(config: object = {}, url = './test-engine.worker.ts') {
   const sent: EngineRequest[] = [];
   let created = 0;
   const make = () => {
     created++;
-    const worker = new Worker(
-      new URL('./test-engine.worker.ts', import.meta.url),
-      { type: 'module', name: JSON.stringify(config) },
-    );
+    const worker = new Worker(new URL(url, import.meta.url), {
+      type: 'module',
+      name: JSON.stringify(config),
+    });
     const post = worker.postMessage.bind(worker) as (
       message: unknown,
       transfer?: Transferable[],
@@ -142,5 +142,32 @@ describe('remote segmenter', () => {
       ok: false,
       error: { kind: 'unexpected' },
     });
+  });
+
+  // Revisión final: un worker que no carga (chunk que ya no existe tras un
+  // deploy) no puede dejar la foto colgada.
+  it('fails instead of hanging when the worker does not load', async () => {
+    const broken = fakeWorkers({}, './no-existe.worker.ts');
+    const pending = createRemoteSegmenter(broken.make).then((segmenter) =>
+      segmenter.prepare('fast', () => {}, signal()),
+    );
+    const timeout = new Promise((done) =>
+      setTimeout(() => done('colgado'), 3000),
+    );
+    expect(await Promise.race([pending, timeout])).toEqual({
+      ok: false,
+      error: { kind: 'unexpected' },
+    });
+  });
+
+  // Si ORT no pudo iniciar, el worker queda inservible: el siguiente intento
+  // usa uno nuevo.
+  it('replaces the worker after a failed prepare', async () => {
+    const workers = fakeWorkers({ prepareError: 'unexpected' });
+    const segmenter = await createRemoteSegmenter(workers.make);
+    const first = await segmenter.prepare('fast', () => {}, signal());
+    expect(first).toEqual({ ok: false, error: { kind: 'unexpected' } });
+    await segmenter.prepare('fast', () => {}, signal());
+    expect(workers.created()).toBe(2);
   });
 });
