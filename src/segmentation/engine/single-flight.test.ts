@@ -65,4 +65,28 @@ describe('createSingleFlight', () => {
     expect(() => flights.leave(99)).not.toThrow();
     expect(flights.ids('fast')).toEqual([]);
   });
+
+  // Revisión final del #51: tampoco dos armados de calidades distintas a la
+  // vez. Una sola sesión grande en memoria (ADR 0014).
+  it('runs one key after another', async () => {
+    const flights = createSingleFlight<string, string>();
+    const first = deferred<string>();
+    const order: string[] = [];
+    void flights.join('normal', 1, () => {
+      order.push('empieza normal');
+      return first.promise.then(
+        (value) => (order.push('termina normal'), value),
+      );
+    });
+    const second = flights.join('fast', 2, () => {
+      order.push('empieza fast');
+      return Promise.resolve('lista');
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(order).toEqual(['empieza normal']);
+    first.resolve('lista');
+    expect(await second).toBe('lista');
+    expect(order).toEqual(['empieza normal', 'termina normal', 'empieza fast']);
+  });
 });

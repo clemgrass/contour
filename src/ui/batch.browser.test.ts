@@ -696,4 +696,27 @@ describe('createBatch: empty masks and saving the quality', () => {
     progress?.({ phase: 'download', loaded: 1, total: 10 });
     await vi.waitFor(() => expect(batch.downloadingQuality).toBe('detail'));
   });
+
+  // Revisión final: otra pestaña pudo responder "Guardar" después de que
+  // esta leyó la respuesta. Al cargar el motor se lee de nuevo.
+  it('reads the saved answer again when loading the engine', async () => {
+    localStorage.setItem('contour:save-model', 'yes');
+    try {
+      const segment = controlledSegmenter();
+      const options: unknown[] = [];
+      const batch = createBatch({
+        readPhoto: readsByName(),
+        loadSegmenter: (given) => {
+          options.push(given);
+          return Promise.resolve(segment.segmenter);
+        },
+        createComposer: instantComposer,
+      });
+      batch.setSaveModel(null);
+      batch.add([file('a.png')], 'normal');
+      await vi.waitFor(() => expect(options).toEqual([{ keep: true }]));
+    } finally {
+      localStorage.removeItem('contour:save-model');
+    }
+  });
 });

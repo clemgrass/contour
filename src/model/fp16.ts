@@ -50,7 +50,8 @@ export function fp16ToFp32(bytes: Uint8Array): Float32Array {
     }
   ).Float16Array;
   if (!Float16 || bytes.byteOffset % 2 !== 0) return fp16ToFp32Js(bytes);
-  return Float32Array.from(
+  // Convierte directo, sin pasar por un iterador de 44,6 millones de números.
+  return new Float32Array(
     new Float16(bytes.buffer, bytes.byteOffset, bytes.length / 2),
   );
 }

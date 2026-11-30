@@ -44,6 +44,7 @@ Preguntar una vez (decidido por el usuario el 2026-11-30):
 - **Quien no guarda baja el modelo en cada visita:** ~61 s para Normal a 10 Mbps, y unos 6 minutos en 4G lenta (ADR 0016).
 - **Sin conexión (#53)** funciona solo para quien eligió guardar.
 - **Memoria:** los trozos comprimidos de la visita, hasta ~97 MB, viven en el worker además de la sesión de ORT.
+- **Lo que dejó el #50 en el caché HTTP** (los trozos con `immutable`) no se puede borrar desde la página: haría falta la cabecera `Clear-Site-Data`. Como sin "Guardar" todo se pide con `no-store`, esas copias no se leen, y el navegador las saca con el tiempo. Lo que dejó en OPFS sí se borra al iniciar.
 - **La sección de privacidad (#30)** explica qué se guarda, que el navegador puede borrarlo y cómo borrarlo a mano en los navegadores comunes de computador, iPhone y Android.
 
 ## Cómo se verifica

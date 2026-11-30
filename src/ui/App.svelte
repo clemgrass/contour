@@ -34,12 +34,17 @@
   // aparece con la primera descarga y se queda hasta que la persona responde.
   let saveAnswer = $state<boolean | null>(null);
   let promptQuality = $state<Quality | null>(null);
+  // Nombra la calidad que se está bajando; si ya no baja nada, la última.
   $effect(() => {
     const downloading = batch.downloadingQuality;
-    if (saveAnswer === null && promptQuality === null && downloading) {
-      promptQuality = downloading;
-    }
+    if (saveAnswer === null && downloading) promptQuality = downloading;
   });
+  // Otra pestaña respondió: esta no vuelve a preguntar y el motor lo sabe.
+  function storageChanged(event: StorageEvent) {
+    if (event.key !== 'contour:save-model') return;
+    saveAnswer = readSaveModel();
+    batch.setSaveModel(saveAnswer);
+  }
   function answerSave(keep: boolean) {
     saveAnswer = keep;
     writeSaveModel(keep);
@@ -194,6 +199,7 @@
 </script>
 
 <svelte:window
+  onstorage={storageChanged}
   onbeforeunload={beforeunload}
   onpopstate={popstate}
   ondragenter={dragenter}

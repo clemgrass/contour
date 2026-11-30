@@ -152,8 +152,11 @@ async function build(quality: Quality, signal: AbortSignal): Promise<Done> {
       );
     } else {
       const graph = bytes.get(quality === 'normal' ? 'graph512' : 'graph1024')!;
-      // La copia fp32 (178 MB) vive solo mientras se crea la sesión.
-      const weights = fp16ToFp32(bytes.get('weights')!);
+      // Los pesos fp16 (89 MB) se sueltan antes de convertir, y la copia
+      // fp32 (178 MB) vive solo mientras se crea la sesión.
+      const half = bytes.get('weights')!;
+      bytes.delete('weights');
+      const weights = fp16ToFp32(half);
       session = await module.InferenceSession.create(graph, {
         ...options,
         externalData: [
@@ -316,7 +319,10 @@ async function init(keep: boolean | null) {
 async function setKeep(keep: boolean) {
   await store.setKeep(keep);
   for (const quality of await storedQualities()) {
-    if (current?.quality !== quality) setState(quality, 'stored');
+    // La que está en memoria o armándose ya tiene su estado.
+    const busy =
+      current?.quality === quality || flights.ids(quality).length > 0;
+    if (!busy) setState(quality, 'stored');
   }
 }
 

@@ -23,6 +23,7 @@ import {
   type Step,
 } from './photo-state';
 import { SECONDS } from './quality';
+import { readSaveModel } from './save-model';
 
 // El lote (docs/specs/2026-11-30-lote.md): fotos en el orden en que llegaron,
 // procesadas de a una, y un fondo para todas. Los errores esperados llegan
@@ -236,8 +237,9 @@ export function createBatch(
 
     let ticker: ReturnType<typeof setInterval> | undefined;
     try {
+      // Sin respuesta, se lee de nuevo: otra pestaña pudo responder.
       const engine = await (segmenter ??= deps.loadSegmenter({
-        keep: saveModel,
+        keep: saveModel ?? readSaveModel(),
       }));
       if (signal.aborted) return;
       if (engine === null) return fail(photo, { kind: 'unexpected' });
