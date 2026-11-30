@@ -1,0 +1,39 @@
+BiRefNet_lite — MIT
+Pesos / weights: https://huggingface.co/ZhengPeng7/BiRefNet_lite
+ONNX de origen / source ONNX:
+- https://huggingface.co/studioludens/birefnet-lite-512 (commit 962e67969ec6acec9c19fab76acee4f5e22e990c)
+- https://huggingface.co/onnx-community/BiRefNet_lite-ONNX (commit de15b22ba131738a16dff04aab8bdf8dc32e3ac1)
+
+Modificaciones (Contour, scripts/model/build-model.py):
+- se quitaron los nodos Identity que repiten pesos;
+- las 20 convoluciones deformables pasaron al operador DeformConv (opset 19);
+- los pesos se guardan aparte, redondeados a fp16, con byte shuffle y gzip.
+
+Modifications (Contour, scripts/model/build-model.py):
+- removed the Identity nodes that duplicate weights;
+- replaced the 20 deformable convolutions with the DeformConv operator (opset 19);
+- stored the weights separately, rounded to fp16, byte-shuffled and gzipped.
+
+--------------------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2024 ZhengPeng
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

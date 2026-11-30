@@ -1,0 +1,76 @@
+{
+  "files": {
+    "weights": {
+      "dir": "c94f9646",
+      "sha256": "c94f9646cff89a3a63d19905e3f3970e84a3520800177b979a4e2273bb126b7c",
+      "bytes": 89236116,
+      "encoding": "gzip-shuffle16",
+      "chunks": [
+        {
+          "name": "09287ff093c28aae.bin",
+          "sha256": "09287ff093c28aaeead7589b61fac4a100a6e05172a9d03e8704c72a4964afaa",
+          "bytes": 25165824
+        },
+        {
+          "name": "9131e3ebdc7a3c71.bin",
+          "sha256": "9131e3ebdc7a3c7130fc4c55c963130897347264f623c7d63db33602d46632f5",
+          "bytes": 25165824
+        },
+        {
+          "name": "5a2838298f863150.bin",
+          "sha256": "5a2838298f863150b4e306cf4b3ee49fd9d9796f10a52e12f3147b1cb3ebfb10",
+          "bytes": 25165824
+        },
+        {
+          "name": "8d4f40da2972dad9.bin",
+          "sha256": "8d4f40da2972dad9aa6e0dcfa91ee0a52a2d5e22ecbd704b64a8e6aa2726fb02",
+          "bytes": 579824
+        }
+      ]
+    },
+    "graph512": {
+      "dir": "0dd14f42",
+      "sha256": "0dd14f4296336fadd984ced71df8a3c7178d77001f0620c06e1dd5c4adbaf10e",
+      "bytes": 2237337,
+      "encoding": "gzip",
+      "chunks": [
+        {
+          "name": "ed377dc97ca54add.bin",
+          "sha256": "ed377dc97ca54addbabadbec595a5f9b77de323e67099dd11f19a071437aeb9d",
+          "bytes": 237360
+        }
+      ]
+    },
+    "graph1024": {
+      "dir": "d29aa1ad",
+      "sha256": "d29aa1ad0ba40159073242eee5807022a21fd9145df9b2fc6a2bb095105453b5",
+      "bytes": 2662107,
+      "encoding": "gzip",
+      "chunks": [
+        {
+          "name": "63decec63fccad86.bin",
+          "sha256": "63decec63fccad86f95913f947f2e28e4cfe0cf9b5de13af93412415d79f9231",
+          "bytes": 237667
+        }
+      ]
+    },
+    "modnet": {
+      "dir": "07c308cf",
+      "sha256": "07c308cf0fc7e6e8b2065a12ed7fc07e1de8febb7dc7839d7b7f15dd66584df9",
+      "bytes": 25888640,
+      "encoding": "gzip",
+      "chunks": [
+        {
+          "name": "de911148a7de6850.bin",
+          "sha256": "de911148a7de68506fcc9d7915e73deb786b79791808d9b9d148e28e471dcdff",
+          "bytes": 23957537
+        }
+      ]
+    }
+  },
+  "qualities": {
+    "fast": ["modnet"],
+    "normal": ["graph512", "weights"],
+    "detail": ["graph1024", "weights"]
+  }
+}

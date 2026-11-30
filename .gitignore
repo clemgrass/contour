@@ -8,3 +8,6 @@ playwright-report/
 
 # Maquetas de la skill de brainstorming
 .superpowers/
+
+# Fuentes del modelo que baja scripts/model/build-model.py
+.cache/
