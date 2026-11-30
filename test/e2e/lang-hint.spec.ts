@@ -1,27 +1,11 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { layoutShift } from './layout-shift.ts';
 
 // Chip de idioma y aviso de la otra versión (ADR 0019).
 
 const HINT_EN = 'This page is also in English';
 const HINT_ES = 'Esta página también está en español';
-
-// Suma de los saltos de layout desde que cargó la página.
-function layoutShift(page: Page): Promise<number> {
-  return page.evaluate(
-    () =>
-      new Promise<number>((resolve) => {
-        let total = 0;
-        new PerformanceObserver((list) => {
-          for (const entry of list.getEntries()) {
-            total += (entry as PerformanceEntry & { value: number }).value;
-          }
-        }).observe({ type: 'layout-shift', buffered: true });
-        setTimeout(() => resolve(total), 300);
-      }),
-  );
-}
 
 test.describe('English browser', () => {
   test.use({ locale: 'en-US' });

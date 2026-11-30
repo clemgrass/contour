@@ -1,0 +1,215 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { t, type Lang } from './i18n';
+  import {
+    aboutSeconds,
+    defaultQuality,
+    QUALITIES,
+    SECONDS,
+    type Quality,
+  } from './quality';
+
+  let { lang }: { lang: Lang } = $props();
+  const messages = $derived(t(lang));
+
+  // El prerender marca Normal; en el navegador se aplica la regla del equipo
+  // (spec de la app, "Calidad"). `onMount` no corre en el servidor.
+  let selected = $state<Quality>('normal');
+  let recommended = $state<Quality>('normal');
+  onMount(() => {
+    const { deviceMemory } = navigator as Navigator & {
+      deviceMemory?: number;
+    };
+    recommended = defaultQuality({
+      deviceMemory,
+      coarsePointer: matchMedia('(pointer: coarse)').matches,
+    });
+    selected = recommended;
+  });
+
+  const names = $derived<Record<Quality, string>>({
+    fast: messages.fastName,
+    normal: messages.normalName,
+    detail: messages.detailName,
+  });
+  const descriptions = $derived<Record<Quality, string>>({
+    fast: messages.fastDesc,
+    normal: messages.normalDesc,
+    detail: messages.detailDesc,
+  });
+</script>
+
+<div class="q">
+  <div class="q-label">
+    <span id="quality-label">{messages.qualityLegend}</span>
+    <span class="q-hint">{messages.qualityHint}</span>
+  </div>
+  <div class="q-list" role="radiogroup" aria-labelledby="quality-label">
+    {#each QUALITIES as quality (quality)}
+      <label class="q-opt">
+        <input
+          type="radio"
+          name="quality"
+          value={quality}
+          bind:group={selected}
+        />
+        <span class="q-text">
+          <span class="q-name">
+            {names[quality]}
+            <!-- Siempre presente y solo visible en la recomendada: así su
+            espacio está reservado y la lista no salta al cambiarla. -->
+            <span class="tag" class:off={quality !== recommended}>
+              {messages.qualityRecommended}
+            </span>
+          </span>
+          <span class="q-desc">{descriptions[quality]}</span>
+        </span>
+        <span class="q-time">{aboutSeconds(SECONDS[quality], lang)}</span>
+      </label>
+    {/each}
+  </div>
+  <!-- Alto reservado: el aviso aparece sin mover la página (CLS). -->
+  <p class="q-note" aria-live="polite">
+    {#if recommended === 'fast'}{messages.qualityDetailWarning}{/if}
+  </p>
+</div>
+
+<style>
+  .q-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+    margin: 0 4px var(--space-2);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .q-hint {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+  }
+
+  .q-list {
+    overflow: hidden;
+    border-radius: var(--r);
+    background: var(--surface);
+  }
+
+  .q-opt {
+    display: grid;
+    grid-template-columns: 18px 1fr auto;
+    gap: 10px;
+    align-items: start;
+    padding: 11px 14px;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+
+  .q-opt + .q-opt {
+    border-top: 1px solid var(--line);
+  }
+
+  .q-opt:hover {
+    background: color-mix(in srgb, var(--fg) 4%, transparent);
+  }
+
+  /* El radio nativo, con el aspecto del tablero: el punto es una sombra
+     interior, que sí se puede animar. */
+  input {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    margin: 1px 0 0;
+    border: 1.5px solid var(--control);
+    border-radius: var(--r-pill);
+    background: transparent;
+    transition:
+      border-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-base) var(--ease-out);
+  }
+
+  input:checked {
+    border-color: var(--accent);
+    background: var(--accent);
+    box-shadow: inset 0 0 0 4px var(--surface);
+  }
+
+  .q-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+  }
+
+  .tag {
+    padding: 1px 7px;
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--link) 12%, transparent);
+    color: var(--link);
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .tag.off {
+    visibility: hidden;
+  }
+
+  .q-desc {
+    display: block;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .q-time {
+    padding-top: 1px;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .q-note {
+    min-height: 2.8em;
+    margin: var(--space-2) 4px 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.4;
+  }
+
+  /* Escritorio: tres tarjetas lado a lado (spec visual, "Calidad"). */
+  @media (min-width: 768px) {
+    .q-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      overflow: visible;
+      background: none;
+    }
+
+    .q-opt {
+      grid-template-columns: 18px 1fr;
+      border: 1.5px solid transparent;
+      border-radius: var(--r);
+      background: var(--surface);
+      transition:
+        border-color var(--dur-fast) var(--ease-out),
+        background-color var(--dur-fast) var(--ease-out);
+    }
+
+    .q-opt + .q-opt {
+      border-top: 1.5px solid transparent;
+    }
+
+    .q-opt:has(input:checked) {
+      border-color: var(--accent);
+    }
+
+    .q-time {
+      grid-column: 2;
+    }
+  }
+</style>
