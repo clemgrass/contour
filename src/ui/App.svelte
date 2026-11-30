@@ -81,7 +81,9 @@
     gap: var(--space-5);
     max-width: 640px;
     margin: var(--space-4) auto 0;
-    padding: 0 var(--gutter) var(--space-12);
+    /* Abajo deja lugar para el aviso de idioma, que va fijo (50 px más su
+       margen): la línea de privacidad nunca queda tapada. */
+    padding: 0 var(--gutter) calc(var(--space-12) + 56px);
   }
 
   .privacy {

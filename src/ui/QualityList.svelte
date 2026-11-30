@@ -52,15 +52,21 @@
           name="quality"
           value={quality}
           bind:group={selected}
+          aria-describedby={quality === 'detail' && recommended === 'fast'
+            ? 'quality-note'
+            : undefined}
         />
         <span class="q-text">
           <span class="q-name">
             {names[quality]}
-            <!-- Siempre presente y solo visible en la recomendada: así su
-            espacio está reservado y la lista no salta al cambiarla. -->
-            <span class="tag" class:off={quality !== recommended}>
-              {messages.qualityRecommended}
-            </span>
+            <!-- En Rápido y Normal, siempre presente y visible solo en la
+            recomendada: así su espacio está reservado y la lista no salta al
+            cambiarla. Máximo detalle nunca es la recomendada. -->
+            {#if quality !== 'detail'}
+              <span class="tag" class:off={quality !== recommended}>
+                {messages.qualityRecommended}
+              </span>
+            {/if}
           </span>
           <span class="q-desc">{descriptions[quality]}</span>
         </span>
@@ -69,7 +75,9 @@
     {/each}
   </div>
   <!-- Alto reservado: el aviso aparece sin mover la página (CLS). -->
-  <p class="q-note" aria-live="polite">
+  <!-- Sin aria-live: no cambia después de cargar. El radio de Máximo detalle
+  lo lleva como descripción (spec de la app, "Calidad"). -->
+  <p class="q-note" id="quality-note">
     {#if recommended === 'fast'}{messages.qualityDetailWarning}{/if}
   </p>
 </div>
@@ -111,8 +119,13 @@
     border-top: 1px solid var(--line);
   }
 
-  .q-opt:hover {
-    background: color-mix(in srgb, var(--fg) 4%, transparent);
+  /* Mezclado con --surface y no con transparente: en las tarjetas de
+     escritorio, transparente deja ver el fondo de la página. Solo con un
+     puntero que hace hover, para que no quede marcado tras un toque. */
+  @media (hover: hover) {
+    .q-opt:hover {
+      background: color-mix(in srgb, var(--fg) 4%, var(--surface));
+    }
   }
 
   /* El radio nativo, con el aspecto del tablero: el punto es una sombra
