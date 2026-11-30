@@ -1,0 +1,536 @@
+import { describe, expect, it, vi } from 'vitest';
+import type {
+  Background,
+  Composed,
+  Composer,
+  InputError,
+  Photo,
+} from '../image';
+import type { Mask, Result, Segmenter, SegmentError } from '../segmentation';
+import { createBatch } from './batch.svelte';
+
+// El lote en Chromium real (ADR 0009, docs/specs/2026-11-30-lote.md): cola,
+// fondo común, memoria y errores, con dobles propios de readPhoto, Segmenter
+// y Composer. Un ImageBitmap cerrado mide 0 × 0.
+
+function bitmap(): ImageBitmap {
+  const canvas = new OffscreenCanvas(60, 40);
+  canvas.getContext('2d')?.fillRect(0, 0, 60, 40);
+  return canvas.transferToImageBitmap();
+}
+
+const file = (name: string) => new File([new Uint8Array(4)], name);
+const MASK: Mask = { width: 1, height: 1, alpha: new Uint8ClampedArray(1) };
+const WHITE = { kind: 'color', color: '#ffffff' } as const;
+const BLACK = { kind: 'color', color: '#000000' } as const;
+
+// Un segmenter listo que termina cada foto cuando el test lo decide. Anota
+// el nombre del archivo de cada pedido, en orden.
+function controlledSegmenter() {
+  const pending: ((result: Result<Mask, SegmentError>) => void)[] = [];
+  const started: number[] = [];
+  const segmenter: Segmenter = {
+    prepare: () => Promise.resolve({ ok: true, value: undefined }),
+    segment: (photo) =>
+      new Promise((resolve) => {
+        started.push(photo.width);
+        pending.push(resolve);
+      }),
+    status: () => 'ready',
+    release: () => {},
+    clearStored: () => Promise.resolve(),
+  };
+  return {
+    segmenter,
+    started,
+    finish: (result: Result<Mask, SegmentError> = { ok: true, value: MASK }) =>
+      pending.shift()?.(result),
+  };
+}
+
+// Cada foto se lee como un bitmap de ancho distinto, para saber cuál llegó
+// al segmenter: a.png mide 61, b.png 62…
+function readsByName(bitmaps: Map<string, ImageBitmap> = new Map()) {
+  return (f: File): Promise<Result<Photo, InputError>> => {
+    const width = 60 + f.name.charCodeAt(0) - 96;
+    const canvas = new OffscreenCanvas(width, 40);
+    canvas.getContext('2d')?.fillRect(0, 0, width, 40);
+    const photo = canvas.transferToImageBitmap();
+    bitmaps.set(f.name, photo);
+    return Promise.resolve({
+      ok: true,
+      value: { bitmap: photo, width, height: 40, name: f.name },
+    });
+  };
+}
+
+// Un composer que responde cuando el test lo decide. Anota cada pedido y
+// cuántos hay en curso a la vez.
+function controlledComposer() {
+  const calls: { name: string; background: Background }[] = [];
+  const waiting: ((value: Composed) => void)[] = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const composer: Composer = {
+    compose: (f, _mask, background) => {
+      calls.push({ name: f.name, background: structuredClone(background) });
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      return new Promise((resolve) => {
+        waiting.push((value) => {
+          inFlight -= 1;
+          resolve({ ok: true, value });
+        });
+      });
+    },
+    dispose: () => {},
+  };
+  const answer = () => {
+    const preview = bitmap();
+    waiting.shift()?.({
+      png: new Blob(['png'], { type: 'image/png' }),
+      preview,
+      width: 60,
+      height: 40,
+    });
+    return preview;
+  };
+  return {
+    composer,
+    calls,
+    answer,
+    get maxInFlight() {
+      return maxInFlight;
+    },
+  };
+}
+
+// Responde enseguida: para los tests que no miran la composición.
+const instantComposer = (): Composer => ({
+  compose: () =>
+    Promise.resolve({
+      ok: true,
+      value: {
+        png: new Blob(['png']),
+        preview: bitmap(),
+        width: 60,
+        height: 40,
+      },
+    }),
+  dispose: () => {},
+});
+
+function setup(composer: () => Composer = instantComposer) {
+  const segment = controlledSegmenter();
+  const bitmaps = new Map<string, ImageBitmap>();
+  const batch = createBatch({
+    readPhoto: readsByName(bitmaps),
+    loadSegmenter: () => Promise.resolve(segment.segmenter),
+    createComposer: composer,
+  });
+  const status = (name: string) =>
+    batch.items.find((photo) => photo.name === name)?.status;
+  const idOf = (name: string) => {
+    const photo = batch.items.find((item) => item.name === name);
+    if (!photo) throw new Error(`No está ${name}`);
+    return photo.id;
+  };
+  return { batch, segment, bitmaps, status, idOf };
+}
+
+// Lleva las fotos a `done` con un composer controlado.
+async function finishAll(
+  ctx: ReturnType<typeof setup>,
+  compose: ReturnType<typeof controlledComposer>,
+  names: string[],
+) {
+  for (const name of names) {
+    await vi.waitFor(() => expect(ctx.status(name)).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(compose.calls.at(-1)?.name).toBe(name));
+    compose.answer();
+    await vi.waitFor(() => expect(ctx.status(name)).toBe('done'));
+  }
+}
+
+describe('createBatch: queue', () => {
+  it('processes photos one at a time in arrival order', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png'), file('b.png'), file('c.png')], 'normal');
+    expect(ctx.batch.items.map((photo) => photo.name)).toEqual([
+      'a.png',
+      'b.png',
+      'c.png',
+    ]);
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect(ctx.status('b.png')).toBe('queued');
+    expect(ctx.segment.started).toEqual([61]);
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    expect(ctx.status('a.png')).toBe('done');
+    expect(ctx.status('c.png')).toBe('queued');
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('c.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('c.png')).toBe('done'));
+    expect(ctx.segment.started).toEqual([61, 62, 63]);
+  });
+
+  it('removing the photo in progress aborts it and moves on', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.remove(ctx.idOf('a.png'));
+    expect(ctx.batch.items.map((photo) => photo.name)).toEqual(['b.png']);
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+  });
+
+  it('a read error fails only that photo', async () => {
+    const segment = controlledSegmenter();
+    const read = readsByName();
+    const batch = createBatch({
+      readPhoto: (f) =>
+        f.name === 'a.png'
+          ? Promise.resolve({
+              ok: false,
+              error: { kind: 'unsupported-type', heic: false },
+            })
+          : read(f),
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: instantComposer,
+    });
+    batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(batch.items[1]?.status).toBe('processing'));
+    expect(batch.items[0]?.status).toBe('failed');
+    expect(batch.items[0]?.error).toEqual({
+      kind: 'unsupported-type',
+      heic: false,
+    });
+  });
+
+  it('an unexpected read error fails only that photo', async () => {
+    const segment = controlledSegmenter();
+    const read = readsByName();
+    const batch = createBatch({
+      readPhoto: (f) =>
+        f.name === 'a.png'
+          ? Promise.reject(new DOMException('gone', 'NotReadableError'))
+          : read(f),
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: instantComposer,
+    });
+    batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(batch.items[1]?.status).toBe('processing'));
+    expect(batch.items[0]?.error).toEqual({ kind: 'unexpected' });
+  });
+
+  it('a removed photo that finishes late is discarded', async () => {
+    const compose = controlledComposer();
+    const ctx = setup(() => compose.composer);
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(1));
+    // Se quita justo cuando el worker ya está componiendo su resultado.
+    ctx.batch.remove(ctx.idOf('a.png'));
+    const late = compose.answer();
+    await vi.waitFor(() => expect(late.width).toBe(0));
+    expect(ctx.batch.items.map((photo) => photo.name)).toEqual(['b.png']);
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+  });
+
+  it('retry puts an unexpected failure back at the end of the queue', async () => {
+    const segment = controlledSegmenter();
+    const read = readsByName();
+    let broken = true;
+    const batch = createBatch({
+      readPhoto: (f) =>
+        f.name === 'a.png' && broken
+          ? Promise.reject(new Error('falló'))
+          : read(f),
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: instantComposer,
+    });
+    batch.add([file('a.png'), file('b.png'), file('c.png')], 'normal');
+    await vi.waitFor(() => expect(batch.items[1]?.status).toBe('processing'));
+    broken = false;
+    const failed = batch.items[0];
+    if (!failed) throw new Error('Sin foto');
+    batch.retry(failed.id);
+    expect(batch.items.map((photo) => [photo.name, photo.status])).toEqual([
+      ['b.png', 'processing'],
+      ['c.png', 'queued'],
+      ['a.png', 'queued'],
+    ]);
+    segment.finish();
+    await vi.waitFor(() => expect(batch.items[1]?.status).toBe('processing'));
+    segment.finish();
+    await vi.waitFor(() => expect(batch.items[2]?.status).toBe('processing'));
+    expect(segment.started).toEqual([62, 63, 61]);
+  });
+
+  it('retry does nothing for a photo that did not fail unexpectedly', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.retry(ctx.idOf('b.png'));
+    ctx.batch.retry(ctx.idOf('a.png'));
+    expect(ctx.batch.items.map((photo) => photo.status)).toEqual([
+      'processing',
+      'queued',
+    ]);
+  });
+});
+
+describe('createBatch: memory', () => {
+  it('closes the full photo before composing, once', async () => {
+    const compose = controlledComposer();
+    const ctx = setup(() => compose.composer);
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    const full = ctx.bitmaps.get('a.png');
+    const close = vi.spyOn(full as ImageBitmap, 'close');
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(1));
+    expect(close).toHaveBeenCalledTimes(1);
+    compose.answer();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes a small thumbnail from the preview', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.batch.items[0]?.thumb).toBeTruthy());
+    const { thumb, preview } = ctx.batch.items[0] ?? {};
+    expect(Math.max(thumb?.width ?? 0, thumb?.height ?? 0)).toBeLessThanOrEqual(
+      80,
+    );
+    expect(preview?.width).toBeGreaterThan(0);
+  });
+
+  it('does not decode queued photos', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png'), file('b.png'), file('c.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect([...ctx.bitmaps.keys()]).toEqual(['a.png']);
+    expect(ctx.batch.items[1]?.preview).toBeNull();
+    expect(ctx.batch.items[1]?.thumb).toBeNull();
+  });
+
+  it('removing the last photo empties the batch and frees its bitmaps', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png')], 'normal');
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    const { thumb, preview, result } = ctx.batch.items[0] ?? {};
+    ctx.batch.setBackground(WHITE);
+    ctx.batch.remove(ctx.idOf('a.png'));
+    expect(ctx.batch.items).toEqual([]);
+    expect(ctx.batch.selectedId).toBeNull();
+    expect([thumb?.width, preview?.width, result?.preview.width]).toEqual([
+      0, 0, 0,
+    ]);
+    // Un lote nuevo parte con fondo transparente.
+    expect(ctx.batch.background).toEqual({ kind: 'transparent' });
+  });
+
+  it('stops the progress ticker when the engine throws', async () => {
+    const clear = vi.spyOn(globalThis, 'clearInterval');
+    const segmenter: Segmenter = {
+      ...controlledSegmenter().segmenter,
+      segment: () => {
+        throw new Error('el motor se cayó');
+      },
+    };
+    const batch = createBatch({
+      readPhoto: readsByName(),
+      loadSegmenter: () => Promise.resolve(segmenter),
+      createComposer: instantComposer,
+    });
+    batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(batch.items[0]?.status).toBe('failed'));
+    expect(clear).toHaveBeenCalled();
+    clear.mockRestore();
+  });
+});
+
+describe('createBatch: background', () => {
+  it('composes a finishing photo with the batch background', async () => {
+    const compose = controlledComposer();
+    const ctx = setup(() => compose.composer);
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(1));
+    expect(compose.calls[0]?.background).toEqual({ kind: 'transparent' });
+    expect(ctx.status('a.png')).toBe('processing');
+    compose.answer();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    expect(ctx.batch.items[0]?.result?.png.type).toBe('image/png');
+  });
+
+  it('recomposes every ready photo, the open one first, one at a time', async () => {
+    const compose = controlledComposer();
+    const ctx = setup(() => compose.composer);
+    ctx.batch.add([file('a.png'), file('b.png'), file('c.png')], 'normal');
+    await finishAll(ctx, compose, ['a.png', 'b.png', 'c.png']);
+    ctx.batch.select(ctx.idOf('b.png'));
+    const before = ctx.batch.items.map((photo) => photo.result?.preview);
+
+    ctx.batch.setBackground(WHITE);
+    expect(ctx.batch.items.every((photo) => photo.composing)).toBe(true);
+    for (const name of ['b.png', 'a.png', 'c.png']) {
+      await vi.waitFor(() => expect(compose.calls.at(-1)?.name).toBe(name));
+      expect(compose.calls.at(-1)?.background).toEqual(WHITE);
+      compose.answer();
+    }
+    await vi.waitFor(() =>
+      expect(ctx.batch.items.some((photo) => photo.composing)).toBe(false),
+    );
+    expect(compose.calls).toHaveLength(6);
+    expect(compose.maxInFlight).toBe(1);
+    // Los resultados anteriores se liberan.
+    expect(before.map((preview) => preview?.width)).toEqual([0, 0, 0]);
+  });
+
+  it('two quick background changes compose only the last one', async () => {
+    const compose = controlledComposer();
+    const ctx = setup(() => compose.composer);
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await finishAll(ctx, compose, ['a.png', 'b.png']);
+
+    ctx.batch.setBackground(WHITE);
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(3));
+    ctx.batch.setBackground(BLACK);
+    // El blanco en curso llega tarde: se descarta.
+    const stale = compose.answer();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(4));
+    compose.answer();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(5));
+    compose.answer();
+    await vi.waitFor(() =>
+      expect(ctx.batch.items.some((photo) => photo.composing)).toBe(false),
+    );
+    expect(compose.calls.slice(3).map((call) => call.background)).toEqual([
+      BLACK,
+      BLACK,
+    ]);
+    expect(stale.width).toBe(0);
+  });
+
+  it('a photo that finishes during a recompose uses the current background', async () => {
+    const compose = controlledComposer();
+    const ctx = setup(() => compose.composer);
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await finishAll(ctx, compose, ['a.png']);
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+
+    ctx.batch.setBackground(WHITE);
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(2));
+    ctx.segment.finish();
+    compose.answer();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(3));
+    expect(compose.calls[2]).toEqual({ name: 'b.png', background: WHITE });
+    compose.answer();
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('done'));
+    expect(compose.maxInFlight).toBe(1);
+  });
+
+  it('a photo added during a recompose is processed with the current background', async () => {
+    const compose = controlledComposer();
+    const ctx = setup(() => compose.composer);
+    ctx.batch.add([file('a.png')], 'normal');
+    await finishAll(ctx, compose, ['a.png']);
+
+    ctx.batch.setBackground(WHITE);
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(2));
+    ctx.batch.add([file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    ctx.segment.finish();
+    compose.answer();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(3));
+    expect(compose.calls[2]).toEqual({ name: 'b.png', background: WHITE });
+    compose.answer();
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('done'));
+  });
+
+  it('keeps the previous result when a new background fails', async () => {
+    let fail = false;
+    const composer: Composer = {
+      compose: () =>
+        Promise.resolve(
+          fail
+            ? { ok: false, error: { kind: 'unexpected' } }
+            : {
+                ok: true,
+                value: {
+                  png: new Blob(['png']),
+                  preview: bitmap(),
+                  width: 60,
+                  height: 40,
+                },
+              },
+        ),
+      dispose: () => {},
+    };
+    const ctx = setup(() => composer);
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    const before = ctx.batch.items[0]?.result;
+    fail = true;
+    ctx.batch.setBackground(WHITE);
+    await vi.waitFor(() => expect(ctx.batch.items[0]?.composing).toBe(false));
+    expect(ctx.status('a.png')).toBe('done');
+    expect(ctx.batch.items[0]?.result).toBe(before);
+  });
+});
+
+describe('createBatch: leaving the page', () => {
+  it('hasUnsaved while photos are queued or ready but not downloaded', async () => {
+    const ctx = setup();
+    expect(ctx.batch.hasUnsaved).toBe(false);
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    expect(ctx.batch.hasUnsaved).toBe(true);
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('done'));
+    ctx.batch.markDownloaded(ctx.idOf('a.png'));
+    expect(ctx.batch.hasUnsaved).toBe(true);
+    ctx.batch.markDownloaded(ctx.idOf('b.png'));
+    expect(ctx.batch.hasUnsaved).toBe(false);
+    // Otro fondo es otro PNG: vuelven a quedar sin descargar.
+    ctx.batch.setBackground(WHITE);
+    expect(ctx.batch.hasUnsaved).toBe(true);
+  });
+
+  it('failed photos do not count as unsaved', async () => {
+    const batch = createBatch({
+      readPhoto: () => Promise.reject(new Error('falló')),
+      loadSegmenter: () => Promise.resolve(null),
+      createComposer: instantComposer,
+    });
+    batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(batch.items[0]?.status).toBe('failed'));
+    expect(batch.hasUnsaved).toBe(false);
+  });
+});
+
+describe('createBatch: selection', () => {
+  it('selects a photo and forgets it when removed', () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    ctx.batch.select(ctx.idOf('b.png'));
+    expect(ctx.batch.selectedId).toBe(ctx.idOf('b.png'));
+    ctx.batch.remove(ctx.idOf('b.png'));
+    expect(ctx.batch.selectedId).toBeNull();
+    ctx.batch.select(999);
+    expect(ctx.batch.selectedId).toBeNull();
+  });
+});
