@@ -1,0 +1,113 @@
+<script lang="ts">
+  import { onMount } from 'svelte';
+  import { t, type Lang } from './i18n';
+  import { suggestedLang } from './i18n/suggest';
+  import { readPref, writePref } from './prefs';
+  import { pagePath } from './seo';
+
+  let { lang }: { lang: Lang } = $props();
+
+  // Se decide en el navegador, después de hidratar: el prerender es igual
+  // para todos (ADR 0019 y 0020). `onMount` no corre en el servidor, donde
+  // no existe `navigator`.
+  let other = $state<Lang | null>(null);
+  onMount(() => {
+    other = suggestedLang(lang, navigator.languages, readPref('contour:lang'));
+  });
+
+  function close() {
+    writePref('contour:lang', lang);
+    other = null;
+  }
+</script>
+
+<!-- Fijo abajo: aparecer no mueve el resto de la página (CLS). -->
+{#if other}
+  <aside class="hint" lang={other} aria-label={t(other).langHint}>
+    <a
+      href={pagePath(other)}
+      hreflang={other}
+      onclick={() => other && writePref('contour:lang', other)}
+    >
+      {t(other).langHint}
+    </a>
+    <button type="button" aria-label={t(other).langHintClose} onclick={close}>
+      <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        aria-hidden="true"
+      >
+        <path d="M6 6l12 12M18 6L6 18" />
+      </svg>
+    </button>
+  </aside>
+{/if}
+
+<style>
+  .hint {
+    position: fixed;
+    right: var(--gutter);
+    bottom: var(--gutter);
+    left: var(--gutter);
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    max-width: 420px;
+    margin: 0 auto;
+    padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--r);
+    background: var(--surface);
+    font-size: 13px;
+    animation: hint-in var(--dur-base) var(--ease-out);
+  }
+
+  a {
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  a:hover {
+    text-decoration: underline;
+  }
+
+  button {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    border-radius: var(--r-pill);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease-out);
+  }
+
+  /* Área táctil de 44 px sin agrandar el botón (spec visual, "Botones"). */
+  button::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
+  }
+
+  button:hover {
+    background: var(--surface-2);
+  }
+
+  @keyframes hint-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+</style>

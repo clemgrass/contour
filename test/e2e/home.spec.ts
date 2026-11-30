@@ -27,7 +27,10 @@ test('serves the headers from _headers', async ({ page, request }) => {
   expectHeaders('/', response?.headers() ?? {});
 
   // Un asset con hash, que lleva su propio Cache-Control.
-  const script = await page.locator('script[src]').first().getAttribute('src');
+  const script = await page
+    .locator('script[type="module"][src]')
+    .first()
+    .getAttribute('src');
   expect(script, 'index.html carga un script').toMatch(/^\/assets\//);
   const asset = await request.get(script ?? '');
   expectHeaders(script ?? '', asset.headers());

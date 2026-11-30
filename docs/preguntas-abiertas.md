@@ -14,6 +14,14 @@ Lo decidido está en las ADR 0014, 0015 y 0016, y en `docs/investigacion/2026-11
 
 - **Fotos de producto listas para publicar.** Amazon y Mercado Libre piden la foto cuadrada, con el producto llenando el cuadro. Eso es encuadre y queda fuera del alcance ("no edita la foto"). El usuario decidió (2026-11-29) mantener el alcance; un interruptor "Cuadrado con margen" pediría cambiar los requisitos y una ADR. Detalle en `docs/investigacion/2026-11-29-usos.md`.
 
+- **Titular con una foto dentro de las letras.** El usuario lo probó (2026-11-29) con una foto CC0 y lo dejó para más adelante, a la espera de la foto correcta. Lo que se aprendió:
+  - **La técnica:** `background-clip: text` sobre el bloque del titular y la bajada da una sola foto continua entre las dos líneas, en CSS y sin JS.
+  - **El contraste:**
+    - oscurecer la foto un 38 % en el tema claro y aclararla un 35 % en el oscuro hizo pasar el 3:1 en el 100 % de los píxeles de las letras, medido con capturas;
+    - la bajada tiene que ir en 19 px o más, en negrita, para contar como texto grande.
+  - **La foto:** tiene que tener detalles grandes y contrastados. Uno chico (un bote) se vuelve una mancha dentro de una letra.
+  - **Requisitos:** CC0, alojada en el sitio, de pocos KB, y con un color de respaldo para que el titular nunca quede invisible mientras carga. Cambiaría la spec visual: hoy el titular va en `--fg`.
+
 ## Otras
 - **De dónde salen los trozos del modelo en el build.** Son ~100 MB bajo `/modelo/<sha>/`, sin Git LFS. Opciones: versionarlos en git, o que el build los genere bajando los pesos y corriendo el script de transformación (ADR 0014). Se decide antes del paso 4 de la spec de la app; puede pedir una ADR.
 - **`sessionStorage` tras una caída de la pestaña.** La spec de la app lo usa para avisar que la pestaña se cayó. Falta comprobar que sobrevive a la caída en Chrome Android y Safari iOS. Si no, la marca va en `localStorage`.

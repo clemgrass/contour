@@ -1,0 +1,93 @@
+/* Tokens de docs/specs/2026-11-29-diseno-visual.md. El tema oscuro se aplica
+   con `data-theme="dark"` (lo pone theme.js o el botón) o, sin elección, con
+   el tema del sistema. */
+
+:root {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --surface: #f5f5f7;
+  --surface-2: #e8e8ed;
+  --fg: #1d1d1f;
+  --muted: #636366;
+  --line: rgb(0 0 0 / 9%);
+  --control: #86868b;
+  --accent: #0a66d8;
+  --accent-fg: #ffffff;
+  --link: #0a5cc4;
+  --ok: #1a8f3c;
+  --danger: #d70015;
+  --check-a: #ffffff;
+  --check-b: #ebebef;
+
+  --font:
+    Figtree, 'Figtree Fallback Arial', 'Figtree Fallback Roboto', sans-serif;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --gutter: 16px;
+  --content-max: 1200px;
+
+  --r-sm: 9px;
+  --r-md: 12px;
+  --r: 18px;
+  --r-pill: 999px;
+
+  --dur-press: 120ms;
+  --dur-fast: 150ms;
+  --dur-base: 200ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* La misma paleta oscura en dos selectores: no hay forma estándar de
+   compartirla sin duplicar. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    color-scheme: dark;
+
+    --bg: #000000;
+    --surface: #1c1c1e;
+    --surface-2: #2c2c2e;
+    --fg: #f5f5f7;
+    --muted: #a1a1a6;
+    --line: rgb(255 255 255 / 12%);
+    --control: #8e8e93;
+    --link: #4c9dff;
+    --ok: #32d15d;
+    --danger: #ff6961;
+    --check-a: #1c1c1e;
+    --check-b: #2a2a2d;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #000000;
+  --surface: #1c1c1e;
+  --surface-2: #2c2c2e;
+  --fg: #f5f5f7;
+  --muted: #a1a1a6;
+  --line: rgb(255 255 255 / 12%);
+  --control: #8e8e93;
+  --link: #4c9dff;
+  --ok: #32d15d;
+  --danger: #ff6961;
+  --check-a: #1c1c1e;
+  --check-b: #2a2a2d;
+}
+
+/* Sin animaciones si la persona lo pidió (spec visual, "Movimiento"). */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-press: 0ms;
+    --dur-fast: 0ms;
+    --dur-base: 0ms;
+  }
+}
