@@ -4,14 +4,11 @@ import { layoutShift } from './layout-shift.ts';
 
 // Pantalla vacía (docs/specs/2026-11-29-pantalla-vacia.md).
 
-test('shows the drop zone with the button disabled for now', async ({
-  page,
-}) => {
+test('shows the drop zone and the privacy line', async ({ page }) => {
   await page.goto('/');
   await expect(
     page.getByRole('button', { name: 'Elegir fotos' }),
-  ).toBeDisabled();
-  await expect(page.getByText('Muy pronto')).toBeVisible();
+  ).toBeVisible();
   await expect(
     page.getByText('o arrástralas aquí · JPEG, PNG o WebP'),
   ).toBeVisible();

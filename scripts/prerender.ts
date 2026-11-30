@@ -6,7 +6,7 @@ import { build } from 'vite';
 // Build de la página (ADR 0020): compila el cliente, compila la entrada de
 // servidor y escribe un HTML por idioma (ADR 0019), más robots.txt y
 // sitemap.xml (docs/specs/2026-11-29-seo.md).
-// Uso: node scripts/prerender.ts [--mode <modo>]
+// Uso: node scripts/prerender.ts [--mode e2e]
 
 // El puerto de `vite preview` en Playwright: así el canonical local apunta a
 // la página que se está probando.
@@ -20,7 +20,14 @@ export const PREVIEW_SITE_URL = 'https://contour.invalid';
 // La rama que despliega a producción (ADR 0001).
 const PRODUCTION_BRANCH = 'main';
 
-const DIST = 'dist';
+// Producción va a dist/. El build de pruebas (`--mode e2e`, con
+// FakeSegmenter) va aparte, dentro de node_modules/: git, Prettier y eslint ya
+// lo ignoran. Lo sirve `vite preview --outDir` para Playwright.
+export function outDirFor(mode: string | undefined): string {
+  if (mode === undefined || mode === 'production') return 'dist';
+  if (mode === 'e2e') return 'node_modules/.contour-e2e';
+  throw new Error(`Modo desconocido: "${mode}". Se espera production o e2e.`);
+}
 // Dentro de node_modules: git, prettier y eslint ya lo ignoran.
 const SSR_DIR = 'node_modules/.contour-ssr';
 const SSR_ENTRY = 'src/ui/entry-server.ts';
@@ -171,7 +178,8 @@ if (import.meta.main) {
         `Aviso: sin SITE_URL en esta rama. El canonical usa ${PREVIEW_SITE_URL} (preview con noindex).`,
       );
     }
-    await build({ mode });
+    const outDir = outDirFor(mode);
+    await build({ mode, build: { outDir } });
     await build({
       mode,
       build: {
@@ -182,18 +190,18 @@ if (import.meta.main) {
       },
     });
     const server = await loadServerModule();
-    const template = readFileSync(join(DIST, 'index.html'), 'utf8');
+    const template = readFileSync(join(outDir, 'index.html'), 'utf8');
     for (const lang of server.LANGS) {
       const html = fillTemplate(
         template,
         lang,
         server.renderPage(lang, origin),
       );
-      write(join(DIST, server.pagePath(lang), 'index.html'), html);
+      write(join(outDir, server.pagePath(lang), 'index.html'), html);
     }
-    write(join(DIST, 'robots.txt'), robotsTxt(origin));
+    write(join(outDir, 'robots.txt'), robotsTxt(origin));
     write(
-      join(DIST, 'sitemap.xml'),
+      join(outDir, 'sitemap.xml'),
       sitemapXml(server.LANGS.map((lang) => origin + server.pagePath(lang))),
     );
     console.log(`Prerender listo con el origen ${origin}`);

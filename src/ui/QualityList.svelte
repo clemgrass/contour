@@ -1,31 +1,16 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { t, type Lang } from './i18n';
-  import {
-    aboutSeconds,
-    defaultQuality,
-    QUALITIES,
-    SECONDS,
-    type Quality,
-  } from './quality';
+  import { aboutSeconds, QUALITIES, SECONDS, type Quality } from './quality';
 
-  let { lang }: { lang: Lang } = $props();
+  // La calidad elegida sube a App con `bind:selected`: es la que se usa al
+  // procesar. La recomendada la calcula App una vez por carga de página, así
+  // volver a esta pantalla no pisa lo que la persona eligió.
+  let {
+    lang,
+    recommended = 'normal',
+    selected = $bindable('normal'),
+  }: { lang: Lang; recommended?: Quality; selected?: Quality } = $props();
   const messages = $derived(t(lang));
-
-  // El prerender marca Normal; en el navegador se aplica la regla del equipo
-  // (spec de la app, "Calidad"). `onMount` no corre en el servidor.
-  let selected = $state<Quality>('normal');
-  let recommended = $state<Quality>('normal');
-  onMount(() => {
-    const { deviceMemory } = navigator as Navigator & {
-      deviceMemory?: number;
-    };
-    recommended = defaultQuality({
-      deviceMemory,
-      coarsePointer: matchMedia('(pointer: coarse)').matches,
-    });
-    selected = recommended;
-  });
 
   const names = $derived<Record<Quality, string>>({
     fast: messages.fastName,

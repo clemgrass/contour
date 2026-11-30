@@ -1,0 +1,12 @@
+// API pública de la zona image (ADR 0005): la interfaz solo importa desde
+// aquí.
+export { readDimensions, type Dimensions } from './dimensions';
+export { sniffType, type PhotoType } from './sniff';
+export {
+  checkHeader,
+  MAX_BYTES,
+  MAX_PIXELS,
+  readPhoto,
+  type InputError,
+  type Photo,
+} from './read-photo';

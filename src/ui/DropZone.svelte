@@ -1,9 +1,32 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { PICKING_ENABLED } from './features';
   import { t, type Lang } from './i18n';
 
-  let { lang }: { lang: Lang } = $props();
+  // `focusOnMount`: App la pide al volver de la vista de la foto, para que el
+  // foco con teclado siga en "Elegir fotos" y no en el principio de la página.
+  let {
+    lang,
+    onfiles,
+    focusOnMount = false,
+  }: {
+    lang: Lang;
+    onfiles: (files: FileList) => void;
+    focusOnMount?: boolean;
+  } = $props();
   const messages = $derived(t(lang));
+  let input = $state<HTMLInputElement>();
+  let button = $state<HTMLButtonElement>();
+
+  onMount(() => {
+    if (focusOnMount) button?.focus();
+  });
+
+  function chosen() {
+    if (input?.files?.length) onfiles(input.files);
+    // Así se puede volver a elegir la misma foto.
+    if (input) input.value = '';
+  }
 </script>
 
 <section class="drop">
@@ -25,9 +48,27 @@
   </span>
   <!-- Nunca un botón que parezca funcionar y no haga nada: desactivado y con
   "Muy pronto" hasta que exista el motor (spec de la app). -->
-  <button class="btn primary" type="button" disabled={!PICKING_ENABLED}>
+  <button
+    bind:this={button}
+    class="btn primary"
+    type="button"
+    disabled={!PICKING_ENABLED}
+    onclick={() => input?.click()}
+  >
     {messages.pickPhotos}
   </button>
+  {#if PICKING_ENABLED}
+    <!-- El tipo real se revisa por los bytes (ADR 0010): `accept` solo
+    ordena el selector del sistema. -->
+    <input
+      bind:this={input}
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      multiple
+      hidden
+      onchange={chosen}
+    />
+  {/if}
   {#if !PICKING_ENABLED}
     <span class="tag">{messages.soon}</span>
   {/if}
