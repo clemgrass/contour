@@ -71,8 +71,16 @@ export function createSession(
   let composer: Composer | null = null;
   // El original y la máscara, para recomponer con otro fondo.
   let source: { file: File; mask: MaskData } | null = null;
-  // Cada composición lleva un número: solo vale la última.
+  // Cada composición lleva un número: limpiar invalida la que esté en curso.
   let composition = 0;
+  // Una composición a la vez y solo el último fondo esperando: arrastrar en
+  // el selector de color no lanza decenas de composiciones de 50 MP en
+  // paralelo (celular de 4 GB, ADR 0011).
+  let inFlight = false;
+  let waiting: Background | null = null;
+  // El fondo del resultado que se muestra: si otro fondo falla, se vuelve a
+  // este y se conserva el PNG anterior.
+  let shown: Background = { kind: 'transparent' };
 
   const getComposer = () => (composer ??= deps.createComposer());
 
@@ -85,6 +93,8 @@ export function createSession(
     controller?.abort();
     controller = null;
     composition += 1;
+    inFlight = false;
+    waiting = null;
     preview?.close();
     preview = null;
     setResult(null);
@@ -134,6 +144,11 @@ export function createSession(
     }
     if (!read.ok) return fail(current, read.error);
     const { bitmap } = read.value;
+    let open = true;
+    const release = () => {
+      if (open) bitmap.close();
+      open = false;
+    };
 
     let ticker: ReturnType<typeof setInterval> | undefined;
     try {
@@ -184,6 +199,8 @@ export function createSession(
       }, 100);
       const mask = await engine.segment(bitmap, quality, signal);
       clearInterval(ticker);
+      // El worker decodifica su propia copia: esta ya no hace falta.
+      release();
       if (signal.aborted) return;
       if (!mask.ok) return fail(current, { kind: 'unexpected' });
 
@@ -201,6 +218,7 @@ export function createSession(
       }
       if (!composed.ok) return fail(current, { kind: 'unexpected' });
       setResult(composed.value);
+      shown = $state.snapshot(current.background);
 
       current.status = nextStatus(current.status, 'finish');
       move(current, 'ready', 1);
@@ -209,28 +227,44 @@ export function createSession(
     } finally {
       // También si el motor lanza: el intervalo nunca queda corriendo.
       clearInterval(ticker);
-      bitmap.close();
+      release();
     }
   }
 
   async function recompose(current: CurrentPhoto, from: typeof source) {
     if (!from) return;
-    const mine = ++composition;
+    inFlight = true;
     current.composing = true;
-    const composed = await getComposer().compose(
-      from.file,
-      from.mask,
-      current.background,
-      PREVIEW_MAX,
-    );
-    // Llegó otro fondo, o se limpió: esta composición ya no vale.
-    if (mine !== composition) {
+    let background = $state.snapshot(current.background);
+    let composed: Awaited<ReturnType<Composer['compose']>>;
+    for (;;) {
+      const mine = ++composition;
+      composed = await getComposer().compose(
+        from.file,
+        from.mask,
+        background,
+        PREVIEW_MAX,
+      );
+      // Se limpió mientras tanto: esta composición ya no vale.
+      if (mine !== composition) {
+        if (composed.ok) composed.value.preview.close();
+        return;
+      }
+      // Llegó otro fondo: se descarta esta y se compone solo el último.
+      if (!waiting) break;
       if (composed.ok) composed.value.preview.close();
+      background = waiting;
+      waiting = null;
+    }
+    inFlight = false;
+    current.composing = false;
+    if (!composed.ok) {
+      // Se conserva el resultado anterior y su fondo.
+      current.background = shown;
       return;
     }
-    current.composing = false;
-    if (!composed.ok) return fail(current, { kind: 'unexpected' });
     setResult(composed.value);
+    shown = background;
   }
 
   return {
@@ -252,6 +286,10 @@ export function createSession(
       photo.background = background;
       // Otro fondo es otro PNG: hay que volver a descargarlo.
       photo.downloaded = false;
+      if (inFlight) {
+        waiting = $state.snapshot(background);
+        return;
+      }
       void recompose(photo, source);
     },
     markDownloaded() {

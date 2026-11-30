@@ -42,7 +42,10 @@
   // Aviso del navegador al salir con una foto en proceso o sin descargar
   // (spec de la app, "Salir de la página").
   function beforeunload(event: BeforeUnloadEvent) {
-    if (session.hasUnsaved) event.preventDefault();
+    if (!session.hasUnsaved) return;
+    event.preventDefault();
+    // Navegadores más antiguos (Safari) piden además `returnValue`.
+    event.returnValue = '';
   }
 
   function clear() {

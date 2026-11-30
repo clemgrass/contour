@@ -187,3 +187,17 @@ describe('createComposer', () => {
     expect(result).toEqual({ ok: false, error: { kind: 'unexpected' } });
   });
 });
+
+describe('createComposer, when it stops', () => {
+  it('answers pending requests as unexpected on dispose', async () => {
+    const composer = createComposer();
+    const pending = composer.compose(
+      new File([await jpegWithExif(1)], 'a.jpg'),
+      mask(),
+      { kind: 'transparent' },
+      50,
+    );
+    composer.dispose();
+    expect(await pending).toEqual({ ok: false, error: { kind: 'unexpected' } });
+  });
+});

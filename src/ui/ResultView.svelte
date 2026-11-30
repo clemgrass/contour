@@ -68,7 +68,15 @@
 </script>
 
 <div class="result">
-  <div class="compare">
+  <!-- Con la proporción de la foto y como mucho el 70 % del alto de la
+  ventana: el antes y el después nunca deja franjas a los lados. -->
+  <div
+    class="compare"
+    style:aspect-ratio={before ? `${before.width} / ${before.height}` : null}
+    style:width={before
+      ? `min(100%, calc(70vh * ${before.width} / ${before.height}))`
+      : null}
+  >
     <canvas bind:this={beforeCanvas} class="layer" aria-hidden="true"></canvas>
     <div
       class="layer after"
@@ -120,6 +128,7 @@
 
   .compare {
     position: relative;
+    justify-self: center;
     display: grid;
     overflow: hidden;
     border-radius: var(--r);
@@ -134,9 +143,7 @@
   canvas {
     display: block;
     width: 100%;
-    height: auto;
-    max-height: 70vh;
-    object-fit: contain;
+    height: 100%;
   }
 
   .after {

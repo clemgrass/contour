@@ -17,17 +17,25 @@
     { id: '#000000', label: messages.bgBlack },
     { id: '#f5f5f7', label: messages.bgLight },
   ]);
-  const current = $derived(
-    value.kind === 'transparent'
-      ? 'transparent'
-      : presets.some((preset) => preset.id === value.color)
-        ? value.color
-        : 'custom',
-  );
-  let custom = $state('#0a66d8');
+
+  // El color que la persona eligió en el selector del sistema. Recién
+  // entonces aparece como una muestra más: recorrer las muestras con las
+  // flechas nunca abre el selector ni aplica un color que nadie eligió.
+  let custom = $state<string | null>(null);
   let picker = $state<HTMLInputElement>();
 
-  // "Otro color" abre el selector del sistema: un solo control a la vista.
+  const current = $derived(
+    value.kind === 'transparent' ? 'transparent' : value.color,
+  );
+
+  function pick(id: string) {
+    onchange(
+      id === 'transparent'
+        ? { kind: 'transparent' }
+        : { kind: 'color', color: id },
+    );
+  }
+
   function openPicker() {
     if (!picker) return;
     try {
@@ -37,62 +45,78 @@
     }
   }
 
-  function pick(id: string) {
-    onchange(
-      id === 'transparent'
-        ? { kind: 'transparent' }
-        : { kind: 'color', color: id === 'custom' ? custom : id },
-    );
+  // `change` llega al cerrar el selector, no en cada paso del arrastre.
+  function chosen() {
+    if (!picker) return;
+    custom = picker.value;
+    pick(custom);
   }
 </script>
 
-<div class="swatches" role="radiogroup" aria-labelledby="background-label">
-  <span id="background-label" class="legend">{messages.backgroundLegend}</span>
-  {#each presets as preset (preset.id)}
-    <label class="swatch" title={preset.label}>
-      <input
-        type="radio"
-        name="background"
-        value={preset.id}
-        checked={current === preset.id}
-        onchange={() => pick(preset.id)}
-      />
-      <span
-        class="dot"
-        class:checker={preset.id === 'transparent'}
-        style:background-color={preset.id === 'transparent' ? null : preset.id}
-      ></span>
-      <span class="sr-only">{preset.label}</span>
-    </label>
-  {/each}
-  <!-- "Otro color" abre el selector nativo (spec visual, "Layout"). -->
-  <label class="swatch custom" title={messages.bgCustom}>
-    <input
-      type="radio"
-      name="background"
-      value="custom"
-      checked={current === 'custom'}
-      onchange={() => pick('custom')}
-      onclick={openPicker}
-    />
+<div class="swatches">
+  <div class="group" role="radiogroup" aria-labelledby="background-label">
+    <span id="background-label" class="legend">
+      {messages.backgroundLegend}
+    </span>
+    {#each presets as preset (preset.id)}
+      <label class="swatch" title={preset.label}>
+        <input
+          type="radio"
+          name="background"
+          value={preset.id}
+          checked={current === preset.id}
+          onchange={() => pick(preset.id)}
+        />
+        <span
+          class="dot"
+          class:checker={preset.id === 'transparent'}
+          style:background-color={preset.id === 'transparent'
+            ? null
+            : preset.id}
+        ></span>
+        <span class="sr-only">{preset.label}</span>
+      </label>
+    {/each}
+    {#if custom}
+      <label class="swatch" title="{messages.bgCustom}: {custom}">
+        <input
+          type="radio"
+          name="background"
+          value={custom}
+          checked={current === custom}
+          onchange={() => custom && pick(custom)}
+        />
+        <span class="dot" style:background-color={custom}></span>
+        <span class="sr-only">{messages.bgCustom}: {custom}</span>
+      </label>
+    {/if}
+  </div>
+  <!-- "Otro color" abre el selector del sistema (spec visual, "Layout"). -->
+  <button class="swatch more" type="button" onclick={openPicker}>
     <span class="dot rainbow"></span>
     <span class="sr-only">{messages.bgCustom}</span>
-  </label>
-  <!-- El selector nativo no se ve: lo abre la muestra de "Otro color". -->
+  </button>
   <input
     bind:this={picker}
     class="picker"
     type="color"
     tabindex="-1"
     aria-hidden="true"
-    bind:value={custom}
-    oninput={() => pick('custom')}
+    value={custom ?? '#0a66d8'}
+    onchange={chosen}
   />
 </div>
 
 <style>
   .swatches {
     position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .group {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -111,6 +135,9 @@
     place-items: center;
     width: 44px;
     height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
     cursor: pointer;
   }
 
@@ -123,7 +150,7 @@
     cursor: pointer;
   }
 
-  /* Solo se ve: el clic lo recibe el radio de abajo. */
+  /* Solo se ve: el clic lo recibe el radio o el botón. */
   .dot {
     pointer-events: none;
     width: 28px;
@@ -145,7 +172,8 @@
       0 0 0 4px var(--link);
   }
 
-  .swatch input:focus-visible + .dot {
+  .swatch input:focus-visible + .dot,
+  .more:focus-visible .dot {
     outline: 2px solid var(--link);
     outline-offset: 4px;
   }

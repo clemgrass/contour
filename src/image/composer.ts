@@ -56,11 +56,14 @@ export function createComposer(): Composer {
         : UNEXPECTED,
     );
   };
-  // Un error que el worker no atrapó: todos los pedidos fallan.
-  worker.onerror = () => {
+  // Un error que el worker no atrapó, o un mensaje que no se pudo leer:
+  // todos los pedidos fallan y nadie se queda esperando.
+  const failAll = () => {
     for (const resolve of pending.values()) resolve(UNEXPECTED);
     pending.clear();
   };
+  worker.onerror = failAll;
+  worker.onmessageerror = failAll;
 
   return {
     compose(file, mask, background, previewMax) {

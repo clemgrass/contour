@@ -46,17 +46,75 @@ test('changes the background', async ({ page }) => {
   await expect(after).toHaveAttribute('data-background', '#ffffff');
 });
 
-test('chooses another color from a single swatch', async ({ page }) => {
+test('chooses another color and shows it on its swatch', async ({ page }) => {
   await ready(page);
-  // Un solo control para "Otro color": el selector nativo no se ve aparte.
+  // Un solo control a la vista para "Otro color": el selector nativo, oculto.
+  await expect(page.getByRole('button', { name: 'Otro color' })).toBeVisible();
   const picker = await page.locator('input[type="color"]').boundingBox();
   expect(picker?.width ?? 0).toBeLessThanOrEqual(1);
   await page.locator('input[type="color"]').fill('#ff8800');
-  await expect(page.getByRole('radio', { name: 'Otro color' })).toBeChecked();
+  const chosen = page.getByRole('radio', { name: 'Otro color: #ff8800' });
+  await expect(chosen).toBeChecked();
   await expect(page.locator('[data-background]')).toHaveAttribute(
     'data-background',
     '#ff8800',
   );
+  // La muestra se ve del color elegido.
+  await expect(chosen.locator('xpath=following-sibling::span[1]')).toHaveCSS(
+    'background-color',
+    'rgb(255, 136, 0)',
+  );
+});
+
+test('does not pick a color when arrowing through the swatches', async ({
+  page,
+}) => {
+  await ready(page);
+  await page.getByRole('radio', { name: 'Gris claro' }).check();
+  await page.getByRole('radio', { name: 'Gris claro' }).focus();
+  await page.keyboard.press('ArrowRight');
+  // Sin un color elegido antes, la flecha vuelve al principio del grupo.
+  await expect(page.getByRole('radio', { name: 'Transparente' })).toBeChecked();
+  await expect(page.locator('[data-background]')).toHaveAttribute(
+    'data-background',
+    'transparent',
+  );
+});
+
+test('fits the comparison to a portrait photo', async ({ page }) => {
+  await page.goto('/');
+  // Una foto vertical de 300 × 400, hecha en la página.
+  const bytes = await page.evaluate(async () => {
+    const canvas = new OffscreenCanvas(300, 400);
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('Sin canvas 2D');
+    context.fillStyle = '#2c3e50';
+    context.fillRect(0, 0, 300, 400);
+    const blob = await canvas.convertToBlob({ type: 'image/png' });
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  });
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'vertical.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from(bytes),
+  });
+  await expect(
+    page.getByRole('button', { name: 'Descargar PNG' }),
+  ).toBeEnabled();
+  // El ancho que de verdad ocupa la imagen dibujada (con `object-fit` el
+  // elemento puede ser más ancho que ella) contra el de la capa del después.
+  const widths = await page.locator('[data-background]').evaluate((layer) => {
+    const canvas = layer.querySelector('canvas');
+    if (!canvas) throw new Error('Sin canvas');
+    const box = canvas.getBoundingClientRect();
+    const drawn = Math.min(
+      box.width,
+      box.height * (canvas.width / canvas.height),
+    );
+    return { layer: layer.getBoundingClientRect().width, drawn };
+  });
+  // Sin franjas: la capa mide lo mismo que la foto.
+  expect(Math.abs(widths.layer - widths.drawn)).toBeLessThan(2);
 });
 
 test('downloads the PNG, twice', async ({ page }) => {

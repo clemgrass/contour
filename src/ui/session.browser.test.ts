@@ -234,9 +234,11 @@ describe('createSession', () => {
     session.setBackground(black);
     expect(session.photo?.background).toEqual(black);
     expect(session.photo?.composing).toBe(true);
-    await vi.waitFor(() => expect(compose.calls).toHaveLength(3));
-    // Responde primero el pedido viejo (blanco): se descarta.
+    // Uno en curso (blanco) y el último esperando (negro).
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(2));
+    // Termina el blanco: se descarta porque ya hay otro fondo.
     const stale = compose.answer();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(3));
     const last = compose.answer();
     await vi.waitFor(() => expect(session.photo?.composing).toBe(false));
     expect(session.result?.preview).toBe(last);
@@ -280,5 +282,94 @@ describe('createSession', () => {
     session.clear();
     expect(session.result).toBeNull();
     expect(preview?.width).toBe(0);
+  });
+
+  it('closes the full photo before composing', async () => {
+    const photo = bitmap();
+    const close = vi.spyOn(photo, 'close');
+    const segment = controlledSegmenter();
+    const compose = controlledComposer();
+    const session = createSession({
+      readPhoto: readsAs(photo),
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: () => compose.composer,
+    });
+    session.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(session.photo?.status).toBe('processing'));
+    segment.finish();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(1));
+    // El worker decodifica su copia: la del hilo principal ya no hace falta.
+    expect(close).toHaveBeenCalledTimes(1);
+    compose.answer();
+    await vi.waitFor(() => expect(session.photo?.status).toBe('done'));
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps one composition in flight and only the latest waiting', async () => {
+    const segment = controlledSegmenter();
+    const compose = controlledComposer();
+    const session = createSession({
+      readPhoto: readsAs(bitmap()),
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: () => compose.composer,
+    });
+    session.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(session.photo?.status).toBe('processing'));
+    segment.finish();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(1));
+    compose.answer();
+    await vi.waitFor(() => expect(session.photo?.status).toBe('done'));
+
+    // Como arrastrar en el selector de color: muchos cambios seguidos.
+    for (const color of ['#111111', '#222222', '#333333', '#444444']) {
+      session.setBackground({ kind: 'color', color });
+    }
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(2));
+    compose.answer();
+    // Solo el último espera: un pedido más, con el último color.
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(3));
+    expect(compose.calls[2]).toEqual({ kind: 'color', color: '#444444' });
+    const last = compose.answer();
+    await vi.waitFor(() => expect(session.photo?.composing).toBe(false));
+    expect(session.result?.preview).toBe(last);
+    expect(compose.calls).toHaveLength(3);
+  });
+
+  it('keeps the previous result when a new background fails', async () => {
+    const segment = controlledSegmenter();
+    let fail = false;
+    const composer: Composer = {
+      compose: () =>
+        Promise.resolve(
+          fail
+            ? { ok: false, error: { kind: 'unexpected' } }
+            : {
+                ok: true,
+                value: {
+                  png: new Blob(['png']),
+                  preview: bitmap(),
+                  width: 60,
+                  height: 40,
+                },
+              },
+        ),
+      dispose: () => {},
+    };
+    const session = createSession({
+      readPhoto: readsAs(bitmap()),
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: () => composer,
+    });
+    session.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(session.photo?.status).toBe('processing'));
+    segment.finish();
+    await vi.waitFor(() => expect(session.photo?.status).toBe('done'));
+    const before = session.result;
+    fail = true;
+    session.setBackground({ kind: 'color', color: '#ffffff' });
+    await vi.waitFor(() => expect(session.photo?.composing).toBe(false));
+    expect(session.photo?.status).toBe('done');
+    expect(session.result).toBe(before);
+    expect(session.photo?.background).toEqual({ kind: 'transparent' });
   });
 });
