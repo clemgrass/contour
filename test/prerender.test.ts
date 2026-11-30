@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   describeError,
   fillTemplate,
+  outDirFor,
   PREVIEW_SITE_URL,
   resolveSiteUrl,
   robotsTxt,
@@ -153,5 +154,17 @@ describe('describeError', () => {
 
   it('prints what was thrown when it is not an Error', () => {
     expect(describeError('texto')).toBe('texto');
+  });
+});
+
+describe('outDirFor', () => {
+  it('writes production to dist and e2e apart', () => {
+    expect(outDirFor(undefined)).toBe('dist');
+    expect(outDirFor('production')).toBe('dist');
+    expect(outDirFor('e2e')).toBe('node_modules/.contour-e2e');
+  });
+
+  it('rejects an unknown mode', () => {
+    expect(() => outDirFor('staging')).toThrow(/staging/);
   });
 });

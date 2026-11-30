@@ -14,12 +14,15 @@ Quita el fondo de tus fotos en el navegador. Las fotos nunca salen del equipo. G
 pnpm install --frozen-lockfile   # instala lo que fija el lockfile
 pnpm dev                         # servidor de desarrollo
 pnpm build                       # compila el sitio en dist/
+pnpm build:e2e                   # build de pruebas con FakeSegmenter, para Playwright
 pnpm preview                     # sirve dist/ en local
 pnpm check                       # chequeo rápido: formato, lint, tipos, zonas y tests en Node
 pnpm verify                      # chequeo completo: check, audit, licencias, tamaño, Chromium, Playwright y Lighthouse
 pnpm format                      # formatea el código con Prettier
 pnpm test                        # todos los tests de Vitest, en Node y en Chromium
 ```
+
+Playwright corre contra el build de pruebas (`pnpm build:e2e`, en `node_modules/.contour-e2e/`), donde "Elegir fotos" funciona con `FakeSegmenter`. Lighthouse CI mide el de producción, en `dist/`.
 
 `pnpm install` activa el hook `.githooks/pre-push`, que corre `pnpm verify` antes de cada push.
 

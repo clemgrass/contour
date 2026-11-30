@@ -7,12 +7,13 @@
   "scripts": {
     "dev": "vite",
     "build": "node scripts/prerender.ts",
+    "build:e2e": "node scripts/prerender.ts --mode e2e",
     "preview": "vite preview",
     "smoke": "node scripts/smoke.ts",
     "format": "prettier --write .",
     "test": "vitest run",
     "check": "prettier --check . && eslint . && svelte-check --tsconfig ./tsconfig.app.json --fail-on-warnings && tsc -p tsconfig.node.json && depcruise --config .dependency-cruiser.js src && vitest run --project node",
-    "verify": "pnpm check && pnpm audit --audit-level high && pnpm build && node scripts/check-licenses.ts && node scripts/check-size.ts && vitest run --project browser && playwright test && lhci collect && lhci assert",
+    "verify": "pnpm check && pnpm audit --audit-level high && pnpm build && pnpm build:e2e && node scripts/check-licenses.ts && node scripts/check-size.ts && vitest run --project browser && playwright test && lhci collect && lhci assert",
     "prepare": "git rev-parse --git-dir >/dev/null 2>&1 || exit 0; git config core.hooksPath .githooks"
   },
   "dependencies": {

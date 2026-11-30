@@ -1,8 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // Nivel 3 de la ADR 0009: la página compilada, servida con las cabeceras de
-// `_headers` por `vite preview`. `pnpm verify` compila antes; aquí no se
-// recompila.
+// `_headers` por `vite preview`. `pnpm verify` compila antes los dos builds;
+// aquí no se recompila.
 export default defineConfig({
   testDir: 'test/e2e',
   // Un test inestable se arregla, no se reintenta (ADR 0009).
@@ -15,7 +15,10 @@ export default defineConfig({
   reporter: 'list',
   use: { baseURL: 'http://localhost:4173' },
   webServer: {
-    command: 'pnpm exec vite preview --port 4173 --strictPort',
+    // El build de pruebas, con FakeSegmenter (`pnpm build:e2e`). Lighthouse
+    // CI mide el de producción, en dist/ (decisión del usuario, issue 27).
+    command:
+      'pnpm exec vite preview --outDir node_modules/.contour-e2e --port 4173 --strictPort',
     url: 'http://localhost:4173',
     // Nunca reusar un servidor que ya estaba: podría ser `vite dev` o un build viejo.
     reuseExistingServer: false,
