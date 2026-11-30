@@ -39,6 +39,7 @@ function controlledSegmenter() {
     status: () => 'ready',
     release: () => {},
     clearStored: () => Promise.resolve(),
+    keepStored: () => {},
   };
   return {
     segmenter,

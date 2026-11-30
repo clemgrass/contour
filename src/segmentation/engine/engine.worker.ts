@@ -1,14 +1,18 @@
-import { MANIFEST, type ModelFileId } from '../../model';
-import type { ModelState, PrepareProgress, Quality } from '../types';
+import { fp16ToFp32, MANIFEST, type ModelFileId } from '../../model';
+import type { Mask, ModelState, PrepareProgress, Quality } from '../types';
+import { BIREFNET_SIZE, logitsToMask, toBirefnetTensor } from './birefnet';
+import { isEmptyMask } from './coverage';
 import { createModelStore } from './model-store';
 import { toInputTensor, toMask } from './modnet';
 import type { EngineRequest, EngineResponse } from './protocol';
 import { createSingleFlight } from './single-flight';
 import { installDefaultPolicy } from './trusted-default';
 
-// Worker del motor (ADR 0005, 0015, 0016; docs/specs/2026-11-30-motor-rapido.md).
-// Baja, verifica, guarda en OPFS y arma el modelo, y corre ORT. Hasta el #51
-// solo hay Rápido (MODNet).
+// Worker del motor (ADR 0005, 0014, 0015, 0016, 0023, 0024;
+// docs/specs/2026-11-30-motor-rapido.md y 2026-11-30-normal-y-detalle.md).
+// Baja, verifica y arma el modelo, lo guarda en OPFS solo si la persona lo
+// pidió, y corre ORT. Rápido es MODNet; Normal y Máximo detalle son
+// BiRefNet_lite a 512 y 1024, con los mismos pesos. Una sola sesión a la vez.
 
 // Antes de cargar ORT: sus hilos se crean con `new Worker(url)` sin política.
 installDefaultPolicy();
@@ -39,7 +43,10 @@ const store = createModelStore(MANIFEST, {
   online: () => navigator.onLine,
 });
 
-const sessions = new Map<Quality, Session>();
+// Una sola sesión en memoria, de cualquier calidad (ADR 0014).
+let current: { quality: Quality; session: Session } | null = null;
+const sessionOf = (quality: Quality) =>
+  current?.quality === quality ? current.session : null;
 const controllers = new Map<number, AbortController>();
 let ort: Promise<Ort> | undefined;
 
@@ -76,9 +83,7 @@ const flights = createSingleFlight<Quality, Done>();
 
 async function prepare(id: number, quality: Quality) {
   let result: Done;
-  if (quality !== 'fast') {
-    result = { ok: false, error: { kind: 'unexpected' } };
-  } else if (sessions.has(quality)) {
+  if (sessionOf(quality)) {
     result = { ok: true, value: null };
   } else {
     result = await flights.join(quality, id, (signal) =>
@@ -88,58 +93,81 @@ async function prepare(id: number, quality: Quality) {
   post({ type: 'done', id, result });
 }
 
+// Pesos de BiRefNet: el grafo los pide como `pesos.bin`, en fp32.
+const WEIGHTS_PATH = 'pesos.bin';
+
 async function build(quality: Quality, signal: AbortSignal): Promise<Done> {
   // Lo pudo dejar listo el armado anterior, mientras este esperaba.
-  if (sessions.has(quality)) return { ok: true, value: null };
+  if (sessionOf(quality)) return { ok: true, value: null };
   const progress = (value: PrepareProgress) => {
     for (const id of flights.ids(quality)) {
       post({ type: 'progress', id, progress: value });
     }
   };
+  const files = filesOf(quality);
   const wasStored = (await storedQualities()).includes(quality);
   try {
-    const [file] = filesOf(quality);
-    if (!file) return { ok: false, error: { kind: 'unexpected' } };
-    const total = await store.missingBytes(file);
+    let total = 0;
+    for (const file of files) total += await store.missingBytes(file);
     let loaded = 0;
-    setState(quality, wasStored ? 'assembling' : 'downloading');
-    const bytes = await store.load(
-      file,
-      (n) => {
-        loaded += n;
-        progress({
-          phase: 'download',
-          loaded,
-          total: Math.max(total, loaded),
-        });
-      },
-      signal,
-    );
-    if (!bytes.ok) {
-      const aborted = bytes.error.kind === 'aborted';
-      setState(
-        quality,
-        aborted
-          ? (await storedQualities()).includes(quality)
-            ? 'stored'
-            : 'absent'
-          : 'failed',
+    setState(quality, total === 0 ? 'assembling' : 'downloading');
+    const bytes = new Map<ModelFileId, Uint8Array>();
+    for (const file of files) {
+      const result = await store.load(
+        file,
+        (n) => {
+          loaded += n;
+          progress({
+            phase: 'download',
+            loaded,
+            total: Math.max(total, loaded),
+          });
+        },
+        signal,
       );
-      return bytes;
+      if (!result.ok) {
+        const aborted = result.error.kind === 'aborted';
+        setState(
+          quality,
+          aborted ? (wasStored ? 'stored' : 'absent') : 'failed',
+        );
+        return result;
+      }
+      bytes.set(file, result.value);
     }
     setState(quality, 'assembling');
     progress({ phase: 'assemble' });
+    // Antes de crear otra, se suelta la sesión que haya (ADR 0014).
+    await releaseCurrent();
     const module = await loadOrt();
-    const session = await module.InferenceSession.create(bytes.value, {
+    const options = {
       executionProviders: ['wasm'],
-      graphOptimizationLevel: 'all',
-    });
+      graphOptimizationLevel: 'all' as const,
+    };
+    let session: Session;
+    if (quality === 'fast') {
+      session = await module.InferenceSession.create(
+        bytes.get('modnet')!,
+        options,
+      );
+    } else {
+      const graph = bytes.get(quality === 'normal' ? 'graph512' : 'graph1024')!;
+      // La copia fp32 (178 MB) vive solo mientras se crea la sesión.
+      const weights = fp16ToFp32(bytes.get('weights')!);
+      session = await module.InferenceSession.create(graph, {
+        ...options,
+        externalData: [
+          { path: WEIGHTS_PATH, data: new Uint8Array(weights.buffer) },
+        ],
+      });
+    }
+    bytes.clear();
     if (signal.aborted) {
       await session.release();
-      setState(quality, 'stored');
+      setState(quality, wasStored ? 'stored' : 'absent');
       return { ok: false, error: { kind: 'aborted' } };
     }
-    sessions.set(quality, session);
+    current = { quality, session };
     setState(quality, 'ready');
     return { ok: true, value: null };
   } catch (error) {
@@ -151,12 +179,54 @@ async function build(quality: Quality, signal: AbortSignal): Promise<Done> {
   }
 }
 
+// La máscara de la foto, ya del tamaño de entrada del modelo.
+async function infer(
+  quality: Quality,
+  session: Session,
+  rgba: Uint8ClampedArray,
+  width: number,
+  height: number,
+): Promise<Mask> {
+  const module = await loadOrt();
+  if (quality === 'fast') {
+    const input = new module.Tensor(
+      'float32',
+      toInputTensor(rgba, width, height),
+      [1, 3, height, width],
+    );
+    const { output } = await session.run({ input });
+    if (!output) throw new Error('MODNet no devolvió `output`.');
+    const mask = toMask(output.data as Float32Array, width, height);
+    output.dispose();
+    return mask;
+  }
+  const size = BIREFNET_SIZE[quality];
+  if (width !== size || height !== size) {
+    throw new Error(
+      `BiRefNet espera ${size}×${size} y llegó ${width}×${height}.`,
+    );
+  }
+  const input = new module.Tensor('float32', toBirefnetTensor(rgba, size), [
+    1,
+    3,
+    size,
+    size,
+  ]);
+  const outputs = await session.run({ input_image: input });
+  const output = outputs.output_image;
+  if (!output) throw new Error('BiRefNet no devolvió `output_image`.');
+  const mask = logitsToMask(output.data as Float32Array, size);
+  output.dispose();
+  return mask;
+}
+
 async function segment(id: number, quality: Quality, image: ImageBitmap) {
   const controller = new AbortController();
   controllers.set(id, controller);
   try {
-    const session = sessions.get(quality);
+    const session = sessionOf(quality);
     if (!session) {
+      image.close();
       return post({
         type: 'done',
         id,
@@ -170,23 +240,21 @@ async function segment(id: number, quality: Quality, image: ImageBitmap) {
     context.drawImage(image, 0, 0);
     image.close();
     const rgba = context.getImageData(0, 0, width, height).data;
-    const module = await loadOrt();
-    const input = new module.Tensor(
-      'float32',
-      toInputTensor(rgba, width, height),
-      [1, 3, height, width],
-    );
-    const outputs = await session.run({ input });
-    const output = outputs.output;
-    if (!output) throw new Error('MODNet no devolvió `output`.');
-    const mask = toMask(output.data as Float32Array, width, height);
-    output.dispose();
+    const mask = await infer(quality, session, rgba, width, height);
     // ORT no se puede cortar a mitad: si se abortó, el resultado se descarta.
     if (controller.signal.aborted) {
       return post({
         type: 'done',
         id,
         result: { ok: false, error: { kind: 'aborted' } },
+      });
+    }
+    // Sin sujeto claro: se sugiere otra calidad (ADR 0024).
+    if (isEmptyMask(mask)) {
+      return post({
+        type: 'done',
+        id,
+        result: { ok: false, error: { kind: 'no-subject' } },
       });
     }
     post({ type: 'done', id, result: { ok: true, value: mask } }, [
@@ -207,10 +275,10 @@ async function segment(id: number, quality: Quality, image: ImageBitmap) {
   }
 }
 
-async function release(quality: Quality) {
-  const session = sessions.get(quality);
-  if (!session) return;
-  sessions.delete(quality);
+async function releaseCurrent() {
+  if (!current) return;
+  const { quality, session } = current;
+  current = null;
   await session.release();
   setState(
     quality,
@@ -218,8 +286,12 @@ async function release(quality: Quality) {
   );
 }
 
+async function release(quality: Quality) {
+  if (current?.quality === quality) await releaseCurrent();
+}
+
 async function clear(id: number) {
-  for (const quality of [...sessions.keys()]) await release(quality);
+  await releaseCurrent();
   await store.clear();
   for (const quality of Object.keys(MANIFEST.qualities) as Quality[]) {
     setState(quality, 'absent');
@@ -227,8 +299,31 @@ async function clear(id: number) {
   post({ type: 'done', id, result: { ok: true, value: null } });
 }
 
+// "¿Guardar la calidad?" (ADR 0023). Sin "Guardar", lo que quedó en OPFS
+// (del #50, cuando se guardaba sin preguntar) se borra.
+async function init(keep: boolean | null) {
+  await store.setKeep(keep);
+  if (keep === true) await store.prune().catch(() => {});
+  else await store.clear();
+  post({
+    type: 'hello',
+    stored: await storedQualities().catch(() => []),
+    threads,
+    isolated: crossOriginIsolated,
+  });
+}
+
+async function setKeep(keep: boolean) {
+  await store.setKeep(keep);
+  for (const quality of await storedQualities()) {
+    if (current?.quality !== quality) setState(quality, 'stored');
+  }
+}
+
 scope.onmessage = ({ data }) => {
-  if (data.type === 'prepare') void prepare(data.id, data.quality);
+  if (data.type === 'init') void init(data.keep);
+  else if (data.type === 'keep') void setKeep(data.keep);
+  else if (data.type === 'prepare') void prepare(data.id, data.quality);
   else if (data.type === 'segment')
     void segment(data.id, data.quality, data.image);
   else if (data.type === 'abort') {
@@ -237,14 +332,3 @@ scope.onmessage = ({ data }) => {
   } else if (data.type === 'release') void release(data.quality);
   else void clear(data.id);
 };
-
-// Al iniciar: borra versiones viejas del modelo y avisa qué está guardado.
-void (async () => {
-  await store.prune().catch(() => {});
-  post({
-    type: 'hello',
-    stored: await storedQualities().catch(() => []),
-    threads,
-    isolated: crossOriginIsolated,
-  });
-})();

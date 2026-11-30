@@ -11,18 +11,29 @@ export type {
   Segmenter,
 } from './types';
 export { QUALITIES } from './types';
+import { MANIFEST } from '../model';
+import type { Quality } from './types';
+
+// Lo que baja una calidad, en bytes, según el manifiesto: para la pregunta
+// de guardar (ADR 0023).
+export function downloadBytes(quality: Quality): number {
+  return MANIFEST.qualities[quality]
+    .flatMap((id) => MANIFEST.files[id].chunks)
+    .reduce((sum, chunk) => sum + chunk.bytes, 0);
+}
 
 // El motor de quitar fondos. En el build de pruebas es FakeSegmenter; en
 // producción, el worker del motor con ORT (#50). Los dos se cargan con
 // import() al primer uso: nunca entran al bundle inicial (ADR 0011).
-export async function loadSegmenter(): Promise<
-  import('./types').Segmenter | null
-> {
+// `keep` es la respuesta guardada a "¿Guardar la calidad?" (ADR 0023).
+export async function loadSegmenter(
+  options: { keep: boolean | null } = { keep: null },
+): Promise<import('./types').Segmenter | null> {
   if (import.meta.env.MODE === 'e2e') {
     const { createFakeSegmenter, readFakeOptions } =
       await import('./fake/fake-segmenter');
     return createFakeSegmenter(readFakeOptions(location.search));
   }
   const { createRemoteSegmenter } = await import('./engine/remote-segmenter');
-  return createRemoteSegmenter();
+  return createRemoteSegmenter({ keep: options.keep });
 }

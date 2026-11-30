@@ -96,6 +96,21 @@ describe('readFakeOptions', () => {
   it('reads the pace from the URL', () => {
     expect(readFakeOptions('?fake=slow')).toEqual({ pace: 'slow' });
     expect(readFakeOptions('')).toEqual({ pace: 'fast' });
+    expect(readFakeOptions('?fake=empty')).toEqual({
+      pace: 'fast',
+      empty: true,
+    });
     expect(readFakeOptions('?fake=otro')).toEqual({ pace: 'fast' });
+  });
+});
+
+describe('empty masks', () => {
+  it('returns no-subject with ?fake=empty', async () => {
+    const segmenter = createFakeSegmenter(readFakeOptions('?fake=empty'));
+    const signal = new AbortController().signal;
+    const image = { width: 10, height: 10 } as ImageBitmap;
+    const result = segmenter.segment(image, 'fast', signal);
+    await vi.runAllTimersAsync();
+    expect(await result).toEqual({ ok: false, error: { kind: 'no-subject' } });
   });
 });

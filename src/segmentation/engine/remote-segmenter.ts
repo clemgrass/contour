@@ -11,6 +11,7 @@ import {
   type Segmenter,
 } from '../types';
 import engineUrl from './engine.worker.ts?worker&url';
+import { BIREFNET_SIZE } from './birefnet';
 import { modnetInputSize } from './modnet';
 import type { EngineRequest, EngineResponse } from './protocol';
 
@@ -36,15 +37,28 @@ interface Pending {
 
 const ABORTED = { ok: false, error: { kind: 'aborted' } } as const;
 const UNEXPECTED = { ok: false, error: { kind: 'unexpected' } } as const;
-// Hasta el #51 solo hay MODNet.
-const AVAILABLE: readonly Quality[] = ['fast'];
+// El tamaño en que entra la foto: MODNet con su proporción, BiRefNet
+// cuadrada (informe del modelo, "Preprocesamiento").
+export function inputSize(
+  quality: Quality,
+  width: number,
+  height: number,
+): { width: number; height: number } {
+  if (quality === 'fast') return modnetInputSize(width, height);
+  const size = BIREFNET_SIZE[quality];
+  return { width: size, height: size };
+}
 
 const defaultWorker = () =>
   new Worker(trustedWorkerUrl(engineUrl), { type: 'module' });
 
-export async function createRemoteSegmenter(
-  makeWorker: () => Worker = defaultWorker,
-): Promise<Segmenter & { threads: number; isolated: boolean }> {
+export async function createRemoteSegmenter(options: {
+  // La respuesta guardada a "¿Guardar la calidad?" (ADR 0023).
+  keep: boolean | null;
+  makeWorker?: () => Worker;
+}): Promise<Segmenter & { threads: number; isolated: boolean }> {
+  const makeWorker = options.makeWorker ?? defaultWorker;
+  let keep = options.keep;
   const states = new Map<Quality, ModelState>();
   const pending = new Map<number, Pending>();
   // Un prepare por calidad a la vez: los demás se suman a ese.
@@ -100,6 +114,8 @@ export async function createRemoteSegmenter(
     };
     worker.onmessageerror = () => crash();
     current = { worker, ready };
+    // Lo primero que recibe el worker; también uno nuevo tras una caída.
+    send({ type: 'init', keep });
     return ready;
   }
 
@@ -151,7 +167,6 @@ export async function createRemoteSegmenter(
     status: (quality) => states.get(quality) ?? 'absent',
 
     async prepare(quality, onProgress, signal) {
-      if (!AVAILABLE.includes(quality)) return UNEXPECTED;
       if (signal.aborted) return ABORTED;
       await start();
       if (states.get(quality) === 'ready')
@@ -203,16 +218,15 @@ export async function createRemoteSegmenter(
       ) {
         reset();
       }
-      return { ok: false, error: result.error };
+      return { ok: false, error: result.error as ModelError };
     },
 
     async segment(image, quality, signal) {
-      if (!AVAILABLE.includes(quality)) return UNEXPECTED;
       if (signal.aborted) return ABORTED;
       await start();
       // La foto se achica aquí, fuera del hilo principal según el navegador;
       // al worker solo viaja la copia chica.
-      const size = modnetInputSize(image.width, image.height);
+      const size = inputSize(quality, image.width, image.height);
       const small = await createImageBitmap(image, {
         resizeWidth: size.width,
         resizeHeight: size.height,
@@ -229,6 +243,11 @@ export async function createRemoteSegmenter(
       const done = await result;
       if (!done.ok) return done as Result<Mask, SegmentError>;
       return done.value ? { ok: true, value: done.value } : UNEXPECTED;
+    },
+
+    keepStored(value) {
+      keep = value;
+      send({ type: 'keep', keep: value });
     },
 
     release(quality) {
