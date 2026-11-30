@@ -211,15 +211,21 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
     const file = files[id];
     if (!file) return { ok: false, error: { kind: 'unexpected' } };
     try {
-      const folder = keep === true ? await folderOf(file, true) : null;
       const chunks: Uint8Array[] = [];
       for (const chunk of file.chunks) {
         if (signal.aborted) throw new LoadError('aborted');
         const key = keyOf(file, chunk);
-        let data = memory.get(key) ?? (await readStored(folder, chunk));
+        let data =
+          memory.get(key) ??
+          (keep === true
+            ? await readStored(await folderOf(file, false), chunk)
+            : null);
         if (!data) {
           data = await fetchChunk(file, chunk, onBytes, signal);
-          // Sin espacio u OPFS roto: se sigue desde la memoria.
+          // La carpeta se busca recién ahora: la persona pudo tocar
+          // "Guardar" mientras el trozo bajaba. Sin espacio u OPFS roto, se
+          // sigue desde la memoria.
+          const folder = keep === true ? await folderOf(file, true) : null;
           if (folder) await writeFile(folder, chunk.name, data).catch(() => {});
         }
         memory.set(key, data);

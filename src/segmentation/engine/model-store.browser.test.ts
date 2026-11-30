@@ -89,10 +89,13 @@ async function setup(options: { opfs?: boolean; keep?: boolean | null } = {}) {
   const caches: (RequestCache | undefined)[] = [];
   // Respuestas a pedido: la próxima llamada a esa URL devuelve esto.
   const overrides = new Map<string, Array<Uint8Array | 'reject'>>();
+  // Una URL con compuerta responde recién cuando el test la abre.
+  const gates = new Map<string, Promise<void>>();
   let online = true;
-  const fakeFetch: StoreDeps['fetch'] = (url, init) => {
+  const fakeFetch: StoreDeps['fetch'] = async (url, init) => {
     calls.set(url, (calls.get(url) ?? 0) + 1);
     caches.push(init.cache);
+    await gates.get(url);
     if (init.signal.aborted) {
       return Promise.reject(new DOMException('aborted', 'AbortError'));
     }
@@ -132,6 +135,7 @@ async function setup(options: { opfs?: boolean; keep?: boolean | null } = {}) {
     calls,
     caches,
     overrides,
+    gates,
     urlOf,
     goOffline: () => (online = false),
   };
@@ -334,5 +338,19 @@ describe('model store', () => {
     calls.clear();
     expect((await run(await reopen(null))).ok).toBe(true);
     expect(calls.size).toBeGreaterThan(0);
+  });
+
+  // Revisión de la verificación: "Guardar" mientras un trozo todavía baja.
+  it('stores a chunk that arrives after keep turns true', async () => {
+    const { store, root, modnet, gates, urlOf } = await setup({ keep: null });
+    let open!: () => void;
+    gates.set(urlOf(0), new Promise<void>((done) => (open = done)));
+    const loading = run(store);
+    await store.setKeep(true);
+    open();
+    expect((await loading).ok).toBe(true);
+    expect(await storedNames(root, modnet.dir)).toEqual(
+      modnet.chunks.map((chunk) => chunk.name).sort(),
+    );
   });
 });
