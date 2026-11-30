@@ -2,6 +2,9 @@
   import { onMount } from 'svelte';
   import type { Background } from '../image';
   import type { Quality } from '../segmentation';
+  import { queuePosition } from './batch';
+  import { createBatch } from './batch.svelte';
+  import BatchList from './BatchList.svelte';
   import DropOverlay from './DropOverlay.svelte';
   import DropZone from './DropZone.svelte';
   import { PICKING_ENABLED } from './features';
@@ -10,7 +13,6 @@
   import LangHint from './LangHint.svelte';
   import PhotoView from './PhotoView.svelte';
   import QualityList from './QualityList.svelte';
-  import { createSession } from './session.svelte';
   import TopBar from './TopBar.svelte';
 
   // El idioma llega como prop para que el HTML del prerender y el del
@@ -18,10 +20,13 @@
   let { lang }: { lang: Lang } = $props();
   const messages = $derived(t(lang));
 
-  const session = createSession();
+  const batch = createBatch();
   let quality = $state<Quality>('normal');
   let recommended = $state<Quality>('normal');
   let returning = $state(false);
+  // Desde 1024 px el lote es una columna al lado de la foto
+  // (docs/specs/2026-11-30-lote.md, "Pantallas").
+  let wide = $state(false);
 
   // La regla del equipo se aplica una vez por carga de página (spec de la
   // app, "Calidad"). `onMount` no corre en el servidor.
@@ -34,23 +39,94 @@
       coarsePointer: matchMedia('(pointer: coarse)').matches,
     });
     quality = recommended;
+
+    const media = matchMedia('(min-width: 1024px)');
+    wide = media.matches;
+    const change = (event: MediaQueryListEvent) => (wide = event.matches);
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
   });
 
-  const add = (files: FileList) => session.add(files, quality);
+  const count = $derived(batch.items.length);
+  // La foto que se ve en grande. En escritorio, si la persona no eligió
+  // ninguna, la primera. En el celular, ninguna: se ve la lista.
+  const shown = $derived.by(() => {
+    const { items } = batch;
+    if (items.length <= 1) return items[0] ?? null;
+    const selected = items.find((photo) => photo.id === batch.selectedId);
+    return selected ?? (wide ? (items[0] ?? null) : null);
+  });
+  const showList = $derived(count > 1 && (wide || shown === null));
 
-  // Al volver a la pantalla vacía, el foco va a "Elegir fotos".
-  // Aviso del navegador al salir con una foto en proceso o sin descargar
-  // (spec de la app, "Salir de la página").
+  // En el celular, abrir una foto agrega un paso al historial y "atrás"
+  // vuelve a la lista (spec de la app, "Lote").
+  // Cada paso lleva la carga de la página que lo creó: los ids vuelven a
+  // empezar al recargar, y un paso viejo nunca abre otra foto.
+  const KEY = 'contourPhoto';
+  const LOAD = Math.random().toString(36).slice(2);
+  function photoIn(state: unknown): number | null {
+    const entry = (state as Record<string, unknown> | null)?.[KEY] as
+      { id?: unknown; load?: unknown } | undefined;
+    return entry?.load === LOAD && typeof entry.id === 'number'
+      ? entry.id
+      : null;
+  }
+  const pushPhoto = (id: number) =>
+    history.pushState({ [KEY]: { id, load: LOAD } }, '');
+  const openInHistory = () => photoIn(history.state) !== null;
+  // La fila de la foto que estaba abierta recibe el foco al volver.
+  let focusId = $state<number | null>(null);
+  // Elegir en la columna no mueve el foco fuera de la lista.
+  let focusView = $state(true);
+
+  function open(id: number) {
+    focusView = !wide;
+    if (!wide) pushPhoto(id);
+    batch.select(id);
+  }
+
+  function back() {
+    focusId = shown?.id ?? null;
+    if (openInHistory()) history.back();
+    else batch.select(null);
+  }
+
+  function popstate(event: PopStateEvent) {
+    const id = photoIn(event.state);
+    const known = batch.items.some((photo) => photo.id === id);
+    if (!known) focusId = shown?.id ?? null;
+    batch.select(known ? id : null);
+  }
+
+  function add(files: FileList) {
+    const before = batch.items;
+    batch.add(files, quality);
+    focusView = true;
+    // Si en el celular se miraba la única foto y llega otra, esa foto sigue
+    // abierta y "atrás" lleva a la lista.
+    const [first] = before;
+    if (before.length === 1 && first && !wide && batch.selectedId === null) {
+      pushPhoto(first.id);
+      batch.select(first.id);
+    }
+  }
+
+  function remove(id: number) {
+    const wasOpen = shown?.id === id;
+    batch.remove(id);
+    // Al volver a la pantalla vacía, el foco va a "Elegir fotos".
+    if (batch.items.length === 0) returning = true;
+    // El paso del historial de esa foto ya no lleva a nada.
+    if (wasOpen && openInHistory()) history.back();
+  }
+
+  // Aviso del navegador al salir con fotos en cola, en proceso o sin
+  // descargar (spec de la app, "Salir de la página").
   function beforeunload(event: BeforeUnloadEvent) {
-    if (!session.hasUnsaved) return;
+    if (!batch.hasUnsaved) return;
     event.preventDefault();
     // Navegadores más antiguos (Safari) piden además `returnValue`.
     event.returnValue = '';
-  }
-
-  function clear() {
-    session.clear();
-    returning = true;
   }
 
   // Toda la página recibe lo que se suelta. Lo que no son archivos (texto,
@@ -97,6 +173,7 @@
 
 <svelte:window
   onbeforeunload={beforeunload}
+  onpopstate={popstate}
   ondragenter={dragenter}
   ondragleave={dragleave}
   ondragover={dragover}
@@ -107,16 +184,39 @@
   <TopBar {lang} />
 
   <main>
-    {#if session.photo}
-      <PhotoView
-        {lang}
-        photo={session.photo}
-        preview={session.preview}
-        result={session.result}
-        onbackground={(next: Background) => session.setBackground(next)}
-        ondownload={() => session.markDownloaded()}
-        onclear={clear}
-      />
+    {#if count > 0}
+      <div class="work" class:columns={showList && wide}>
+        {#if shown}
+          {#key shown.id}
+            <PhotoView
+              {lang}
+              photo={shown}
+              background={batch.background}
+              inBatch={count > 1}
+              position={queuePosition(batch.items, shown.id)}
+              autofocus={focusView}
+              onbackground={(next: Background) => batch.setBackground(next)}
+              ondownload={() => shown && batch.markDownloaded(shown.id)}
+              onremove={() => shown && remove(shown.id)}
+              onretry={() => shown && batch.retry(shown.id)}
+              onback={count > 1 && !wide ? back : undefined}
+              onadd={count === 1 ? add : undefined}
+            />
+          {/key}
+        {/if}
+        {#if showList}
+          <div class="list">
+            <BatchList
+              {lang}
+              items={batch.items}
+              selectedId={wide ? (shown?.id ?? null) : null}
+              {focusId}
+              onselect={open}
+              onfiles={add}
+            />
+          </div>
+        {/if}
+      </div>
     {:else}
       <header class="hero">
         <h1>{messages.heroTitle}</h1>
@@ -182,6 +282,12 @@
     text-wrap: balance;
   }
 
+  .list {
+    max-width: 640px;
+    margin: var(--space-4) auto 0;
+    padding: 0 var(--gutter) calc(var(--space-12) + 56px);
+  }
+
   .empty {
     display: grid;
     gap: var(--space-5);
@@ -219,6 +325,24 @@
 
     .empty {
       margin-top: var(--space-8);
+    }
+  }
+
+  /* Escritorio con lote: la foto a la izquierda y la columna de 260 px a la
+     derecha (spec visual, "Layout"). */
+  @media (min-width: 1024px) {
+    .columns {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 260px;
+      gap: var(--space-4);
+      align-items: start;
+      padding: 0 var(--gutter);
+    }
+
+    .columns .list {
+      max-width: none;
+      margin: var(--space-4) 0 0;
+      padding: 0 0 var(--space-12);
     }
   }
 </style>

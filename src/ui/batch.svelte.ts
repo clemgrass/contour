@@ -1,0 +1,468 @@
+import {
+  createComposer,
+  readPhoto,
+  type Background,
+  type Composed,
+  type Composer,
+  type InputError,
+  type MaskData,
+  type Photo,
+} from '../image';
+import {
+  loadSegmenter,
+  type Quality,
+  type Result,
+  type Segmenter,
+} from '../segmentation';
+import { nextQueued, recomposeOrder } from './batch';
+import {
+  nextStatus,
+  overallProgress,
+  stepsFor,
+  type PhotoStatus,
+  type Step,
+} from './photo-state';
+import { SECONDS } from './quality';
+
+// El lote (docs/specs/2026-11-30-lote.md): fotos en el orden en que llegaron,
+// procesadas de a una, y un fondo para todas. Los errores esperados llegan
+// como resultado con tipo; los inesperados se atrapan aquí, en el borde
+// (ADR 0005).
+//
+// Memoria (celular de 4 GB):
+// - una foto en cola es su `File`: se decodifica cuando le toca;
+// - hay un solo carril de composición, con una foto completa a la vez.
+
+export type PhotoError = InputError | { kind: 'unexpected' };
+
+export interface BatchPhoto {
+  id: number;
+  name: string;
+  status: PhotoStatus;
+  error?: PhotoError;
+  quality: Quality;
+  steps: Step[];
+  step: Step;
+  fraction: number;
+  progress: number;
+  download?: { loaded: number; total: number };
+  // Vista previa de ≤ 1024 px y miniatura de ≤ 80 px: nunca el original.
+  thumb: ImageBitmap | null;
+  preview: ImageBitmap | null;
+  // El PNG ya codificado: se codifica al quedar lista, no al descargar.
+  result: Composed | null;
+  // El fondo con que se compuso `result`.
+  composedWith: Background | null;
+  // Hay un PNG con otro fondo en camino.
+  composing: boolean;
+  downloaded: boolean;
+}
+
+export interface SessionDeps {
+  readPhoto: (file: File) => Promise<Result<Photo, InputError>>;
+  loadSegmenter: () => Promise<Segmenter | null>;
+  createComposer: () => Composer;
+}
+
+// La vista previa mide como máximo esto por lado (spec de la app, "Salida" >
+// "Memoria"). La miniatura, 80 px: 40 px CSS en pantallas de alta densidad.
+const PREVIEW_MAX = 1024;
+const THUMB_MAX = 80;
+
+const TRANSPARENT: Background = { kind: 'transparent' };
+const keyOf = (background: Background | null) =>
+  background === null
+    ? ''
+    : background.kind === 'color'
+      ? background.color
+      : 'transparent';
+const plain = (background: Background): Background =>
+  background.kind === 'color'
+    ? { kind: 'color', color: background.color }
+    : { kind: 'transparent' };
+
+function resized(source: ImageBitmap, max: number): Promise<ImageBitmap> {
+  const scale = Math.min(1, max / Math.max(source.width, source.height));
+  return createImageBitmap(source, {
+    resizeWidth: Math.max(1, Math.round(source.width * scale)),
+    resizeHeight: Math.max(1, Math.round(source.height * scale)),
+    resizeQuality: 'medium',
+  });
+}
+
+export function createBatch(
+  deps: SessionDeps = { readPhoto, loadSegmenter, createComposer },
+) {
+  let items = $state<BatchPhoto[]>([]);
+  let selectedId = $state<number | null>(null);
+  let background = $state<Background>(TRANSPARENT);
+  let nextId = 0;
+
+  // Fuera del estado a propósito: lo que no se dibuja no necesita ser
+  // reactivo.
+  /* eslint-disable svelte/prefer-svelte-reactivity */
+  const files = new Map<number, File>();
+  const masks = new Map<number, MaskData>();
+  const controllers = new Map<number, AbortController>();
+  // Las composiciones que fallaron con un fondo: no se reintentan en bucle.
+  const failedWith = new Map<number, string>();
+  /* eslint-enable svelte/prefer-svelte-reactivity */
+
+  let segmenter: Promise<Segmenter | null> | null = null;
+  let composer: Composer | null = null;
+  const getComposer = () => (composer ??= deps.createComposer());
+
+  // Un solo carril: cada composición espera a que termine la anterior.
+  let lane: Promise<unknown> = Promise.resolve();
+  function inLane<T>(job: () => Promise<T>): Promise<T> {
+    const run = lane.then(job);
+    lane = run.catch(() => undefined);
+    return run;
+  }
+
+  const find = (id: number) => items.find((photo) => photo.id === id);
+
+  function closeAll(photo: BatchPhoto) {
+    photo.thumb?.close();
+    photo.preview?.close();
+    photo.result?.preview.close();
+  }
+
+  function setResult(photo: BatchPhoto, composed: Composed, used: Background) {
+    photo.result?.preview.close();
+    photo.result = composed;
+    // Un fondo que falló antes y ahora se compuso vuelve a valer.
+    failedWith.delete(photo.id);
+    photo.composedWith = used;
+    photo.composing = keyOf(used) !== keyOf(background);
+    // Otro PNG: hay que volver a descargarlo.
+    photo.downloaded = false;
+  }
+
+  function move(photo: BatchPhoto, step: Step, fraction: number) {
+    photo.step = step;
+    photo.fraction = fraction;
+    photo.progress = overallProgress(photo.steps, { step, fraction });
+  }
+
+  function fail(photo: BatchPhoto, error: PhotoError) {
+    photo.status = nextStatus(photo.status, 'fail');
+    photo.error = error;
+  }
+
+  // Compone en el carril con el fondo vigente al momento de empezar. Si la
+  // foto se quitó mientras esperaba, no compone nada.
+  function compose(id: number, signal?: AbortSignal) {
+    return inLane(async () => {
+      const file = files.get(id);
+      const mask = masks.get(id);
+      if (signal?.aborted || !file || !mask || !find(id)) return null;
+      const used = plain(background);
+      const composed = await getComposer().compose(
+        file,
+        mask,
+        used,
+        PREVIEW_MAX,
+      );
+      return { composed, used };
+    });
+  }
+
+  async function process(id: number) {
+    const photo = find(id);
+    const file = files.get(id);
+    if (!photo || !file) return;
+    const controller = new AbortController();
+    controllers.set(id, controller);
+    const { signal } = controller;
+
+    // Decodificar es lo que más memoria pide: nunca dos a la vez, tampoco
+    // si se quitó la foto en curso y su decodificación sigue (`decoding`).
+    let bitmap: ImageBitmap;
+    decoding += 1;
+    try {
+      let read: Awaited<ReturnType<SessionDeps['readPhoto']>>;
+      try {
+        read = await deps.readPhoto(file);
+      } catch {
+        // Inesperado: se atrapa en el borde y se explica (ADR 0005).
+        if (!signal.aborted) fail(photo, { kind: 'unexpected' });
+        return;
+      }
+      if (signal.aborted) {
+        if (read.ok) read.value.bitmap.close();
+        return;
+      }
+      if (!read.ok) return fail(photo, read.error);
+      bitmap = read.value.bitmap;
+      try {
+        const preview = await resized(bitmap, PREVIEW_MAX);
+        if (signal.aborted) {
+          preview.close();
+          bitmap.close();
+          return;
+        }
+        photo.preview?.close();
+        photo.preview = preview;
+        const thumb = await resized(preview, THUMB_MAX);
+        if (signal.aborted) {
+          thumb.close();
+          bitmap.close();
+          return;
+        }
+        photo.thumb?.close();
+        photo.thumb = thumb;
+      } catch {
+        bitmap.close();
+        if (!signal.aborted) fail(photo, { kind: 'unexpected' });
+        return;
+      }
+    } finally {
+      decoding -= 1;
+      pump();
+    }
+    let open = true;
+    const release = () => {
+      if (open) bitmap.close();
+      open = false;
+    };
+
+    let ticker: ReturnType<typeof setInterval> | undefined;
+    try {
+      const engine = await (segmenter ??= deps.loadSegmenter());
+      if (signal.aborted) return;
+      if (engine === null) return fail(photo, { kind: 'unexpected' });
+
+      const { quality } = photo;
+      photo.steps = stepsFor(engine.status(quality));
+      if (engine.status(quality) !== 'ready') {
+        photo.status = nextStatus(photo.status, 'model-needed');
+        move(photo, photo.steps[0] ?? 'prepare', 0);
+        const prepared = await engine.prepare(
+          quality,
+          (progress) => {
+            if (progress.phase === 'download') {
+              photo.download = progress;
+              move(photo, 'download', progress.loaded / progress.total);
+            } else {
+              move(photo, 'prepare', 0.5);
+            }
+          },
+          signal,
+        );
+        if (signal.aborted) return;
+        if (!prepared.ok) return fail(photo, { kind: 'unexpected' });
+      }
+
+      photo.status = nextStatus(photo.status, 'start');
+      move(photo, 'segment', 0);
+      // La inferencia no informa avance: se estima con el tiempo esperado de
+      // la calidad y nunca llega al final antes de terminar.
+      const started = performance.now();
+      ticker = setInterval(() => {
+        const elapsed = (performance.now() - started) / 1000;
+        move(photo, 'segment', Math.min(0.95, elapsed / SECONDS[quality]));
+      }, 100);
+      const mask = await engine.segment(bitmap, quality, signal);
+      clearInterval(ticker);
+      // El worker decodifica su propia copia: esta ya no hace falta.
+      release();
+      if (signal.aborted) return;
+      if (!mask.ok) return fail(photo, { kind: 'unexpected' });
+
+      // Compone y codifica antes de marcarla lista.
+      masks.set(id, mask.value);
+      const done = await compose(id, signal);
+      if (signal.aborted || done === null) {
+        if (done?.composed.ok) done.composed.value.preview.close();
+        return;
+      }
+      if (!done.composed.ok) return fail(photo, { kind: 'unexpected' });
+      setResult(photo, done.composed.value, done.used);
+      photo.status = nextStatus(photo.status, 'finish');
+      move(photo, 'ready', 1);
+      // Si el fondo cambió mientras componía, se pone al día.
+      void recomposeAll();
+    } catch {
+      if (!signal.aborted) fail(photo, { kind: 'unexpected' });
+    } finally {
+      // También si el motor lanza: el intervalo nunca queda corriendo.
+      clearInterval(ticker);
+      release();
+      controllers.delete(id);
+    }
+  }
+
+  // Una foto a la vez (ADR 0005): al terminar una, sigue la siguiente.
+  // Quitar la que está en curso libera su turno de inmediato, aunque el
+  // motor tarde en enterarse: `turn` invalida el `finally` de la anterior.
+  let runningId: number | null = null;
+  let turn = 0;
+  let decoding = 0;
+  function pump() {
+    if (runningId !== null || decoding > 0) return;
+    const id = nextQueued(items);
+    if (id === null) return;
+    runningId = id;
+    const mine = ++turn;
+    void process(id).finally(() => {
+      if (mine !== turn) return;
+      runningId = null;
+      pump();
+    });
+  }
+
+  // Pone al día las fotos listas con el fondo del lote, de a una: primero la
+  // abierta. Una composición que llega con un fondo viejo se descarta.
+  let recomposing = false;
+  async function recomposeAll() {
+    if (recomposing) return;
+    recomposing = true;
+    try {
+      for (;;) {
+        const target = keyOf(background);
+        const order = recomposeOrder(
+          items.map((photo) => ({
+            id: photo.id,
+            status: photo.status,
+            background:
+              failedWith.get(photo.id) === target
+                ? target
+                : keyOf(photo.composedWith),
+          })),
+          target,
+          selectedId,
+        );
+        const id = order[0];
+        if (id === undefined) break;
+        const done = await compose(id);
+        const photo = find(id);
+        if (done === null) continue;
+        const { composed, used } = done;
+        // Se quitó, o el fondo cambió mientras componía: no vale.
+        if (!photo || keyOf(used) !== keyOf(background)) {
+          if (composed.ok) composed.value.preview.close();
+          continue;
+        }
+        if (!composed.ok) {
+          // Se conserva el resultado anterior.
+          failedWith.set(id, keyOf(used));
+          photo.composing = false;
+          continue;
+        }
+        setResult(photo, composed.value, used);
+      }
+    } finally {
+      recomposing = false;
+    }
+  }
+
+  function reset() {
+    composer?.dispose();
+    composer = null;
+    background = TRANSPARENT;
+    selectedId = null;
+  }
+
+  return {
+    get items() {
+      return items;
+    },
+    get selectedId() {
+      return selectedId;
+    },
+    select(id: number | null) {
+      if (id === null || find(id)) selectedId = id;
+    },
+    get background() {
+      return background;
+    },
+    // El fondo vale para todo el lote: cambiarlo recompone las listas sin
+    // volver a quitar el fondo (spec de la app, "Fondo").
+    setBackground(next: Background) {
+      background = plain(next);
+      const target = keyOf(background);
+      for (const photo of items) {
+        if (photo.status !== 'done') continue;
+        photo.downloaded = false;
+        photo.composing =
+          keyOf(photo.composedWith) !== target &&
+          failedWith.get(photo.id) !== target;
+      }
+      void recomposeAll();
+    },
+    add(list: FileList | File[], quality: Quality) {
+      for (const file of Array.from(list)) {
+        const id = ++nextId;
+        files.set(id, file);
+        items.push({
+          id,
+          name: file.name,
+          status: 'queued',
+          quality,
+          steps: [],
+          step: 'segment',
+          fraction: 0,
+          progress: 0,
+          thumb: null,
+          preview: null,
+          result: null,
+          composedWith: null,
+          composing: false,
+          downloaded: false,
+        });
+      }
+      pump();
+    },
+    // Quitar o cancelar: la interfaz responde de inmediato y el resultado
+    // tardío se descarta (spec de la app, "Cancelar o quitar").
+    remove(id: number) {
+      const photo = find(id);
+      if (!photo) return;
+      controllers.get(id)?.abort();
+      closeAll(photo);
+      items = items.filter((item) => item.id !== id);
+      files.delete(id);
+      masks.delete(id);
+      failedWith.delete(id);
+      if (selectedId === id) selectedId = null;
+      if (items.length === 0) reset();
+      if (runningId === id) {
+        runningId = null;
+        turn += 1;
+        pump();
+      }
+    },
+    // Solo un error inesperado se reintenta: vuelve al final de la cola.
+    retry(id: number) {
+      const photo = find(id);
+      if (photo?.status !== 'failed' || photo.error?.kind !== 'unexpected') {
+        return;
+      }
+      photo.status = nextStatus(photo.status, 'retry');
+      // Se vuelve a decodificar en su turno: lo anterior se libera ya.
+      photo.preview?.close();
+      photo.preview = null;
+      photo.thumb?.close();
+      photo.thumb = null;
+      delete photo.error;
+      photo.steps = [];
+      move(photo, 'segment', 0);
+      items = [...items.filter((item) => item.id !== id), photo];
+      pump();
+    },
+    markDownloaded(id: number) {
+      const photo = find(id);
+      if (photo) photo.downloaded = true;
+    },
+    // Hay que avisar al salir: fotos en cola o en proceso, o listas sin
+    // descargar (spec de la app, "Salir de la página").
+    get hasUnsaved() {
+      return items.some((photo) =>
+        photo.status === 'done' ? !photo.downloaded : photo.status !== 'failed',
+      );
+    },
+  };
+}
+
+export type Batch = ReturnType<typeof createBatch>;

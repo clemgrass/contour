@@ -55,6 +55,15 @@ export const es = {
   bgCustom: 'Otro color',
   download: 'Descargar PNG',
   resultSuffix: 'sin-fondo',
+  batchTitle: 'Lote',
+  batchSummary: '{done} de {total} listas',
+  addPhotos: 'Agregar fotos',
+  statusQueued: 'En cola',
+  statusQueuedAt: 'En cola · {n}',
+  statusWaiting: 'Esperando la calidad…',
+  statusProcessing: 'Quitando el fondo…',
+  statusDone: 'Lista',
+  retry: 'Reintentar',
 };
 
 export type Messages = Record<keyof typeof es, string>;

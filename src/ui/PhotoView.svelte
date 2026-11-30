@@ -1,28 +1,43 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import type { Background, Composed } from '../image';
-  import { inputErrorMessage } from './errors';
+  import type { Background } from '../image';
+  import AddPhotos from './AddPhotos.svelte';
+  import type { BatchPhoto } from './batch.svelte';
+  import { photoErrorMessage } from './errors';
   import ResultView from './ResultView.svelte';
   import { t, type Lang } from './i18n';
   import type { Step } from './photo-state';
-  import type { CurrentPhoto } from './session.svelte';
 
+  // `inBatch`: la foto es parte de un lote. Entonces "Empezar de nuevo" pasa
+  // a ser "Quitar", y una foto en cola muestra su posición.
+  // `onback`: en el celular, el enlace "Lote" vuelve a la lista.
   let {
     lang,
     photo,
-    preview,
-    result,
+    background,
+    inBatch = false,
+    position = null,
+    autofocus = true,
     onbackground,
     ondownload,
-    onclear,
+    onremove,
+    onretry,
+    onback,
+    onadd,
   }: {
     lang: Lang;
-    photo: CurrentPhoto;
-    preview: ImageBitmap | null;
-    result: Composed | null;
+    photo: BatchPhoto;
+    background: Background;
+    inBatch?: boolean;
+    position?: number | null;
+    autofocus?: boolean;
     onbackground: (next: Background) => void;
     ondownload: () => void;
-    onclear: () => void;
+    onremove: () => void;
+    onretry: () => void;
+    onback?: () => void;
+    // Con una sola foto: sumar más sin volver al inicio.
+    onadd?: (files: FileList) => void;
   } = $props();
   const messages = $derived(t(lang));
 
@@ -30,7 +45,8 @@
   // "Memoria": nunca el original completo).
   let canvas = $state<HTMLCanvasElement>();
   $effect(() => {
-    if (!canvas || !preview) return;
+    const preview = photo.preview;
+    if (!canvas || !preview || preview.width === 0) return;
     canvas.width = preview.width;
     canvas.height = preview.height;
     canvas.getContext('2d')?.drawImage(preview, 0, 0);
@@ -51,7 +67,9 @@
   // Al entrar a la vista, el foco va a su título: con teclado o lector de
   // pantalla se sigue desde aquí y no desde el principio de la página.
   let heading = $state<HTMLHeadingElement>();
-  onMount(() => heading?.focus());
+  onMount(() => {
+    if (autofocus) heading?.focus();
+  });
 
   const megabytes = (bytes: number) => String(Math.round(bytes / 1_000_000));
 
@@ -87,6 +105,24 @@
 </script>
 
 <section class="view">
+  {#if onback}
+    <button class="back" type="button" onclick={onback}>
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M15 5l-7 7 7 7" />
+      </svg>
+      {messages.batchTitle}
+    </button>
+  {/if}
   <h1 class="sr-only" tabindex="-1" bind:this={heading}>{photo.name}</h1>
   <!-- Sin vista previa (la foto no se pudo leer) no hay marco vacío. Lista,
   la reemplaza el antes y el después. -->
@@ -94,15 +130,16 @@
     <ResultView
       {lang}
       name={photo.name}
-      before={preview}
-      {result}
-      background={photo.background}
+      before={photo.preview}
+      result={photo.result}
+      {background}
       composing={photo.composing}
+      clearLabel={inBatch ? messages.remove : messages.startOver}
       {onbackground}
       {ondownload}
-      {onclear}
+      onclear={onremove}
     />
-  {:else if preview}
+  {:else if photo.preview}
     <div class="frame" class:working>
       <canvas bind:this={canvas} aria-hidden="true"></canvas>
       {#if working}<span class="sweep" aria-hidden="true"></span>{/if}
@@ -111,12 +148,27 @@
 
   {#if photo.status === 'failed' && photo.error}
     <div class="error">
-      <p role="alert">
-        {photo.error.kind === 'unexpected'
-          ? messages.errorUnexpected
-          : inputErrorMessage(photo.error, messages)}
+      <p role="alert">{photoErrorMessage(photo.error, messages)}</p>
+      <div class="actions">
+        {#if photo.error.kind === 'unexpected'}
+          <button class="btn secondary" type="button" onclick={onretry}>
+            {messages.retry}
+          </button>
+        {/if}
+        <button class="btn secondary" type="button" onclick={onremove}>
+          {messages.remove}
+        </button>
+      </div>
+    </div>
+  {:else if inBatch && photo.status === 'queued' && !photo.preview}
+    <!-- En cola: todavía no se decodifica (docs/specs/2026-11-30-lote.md). -->
+    <div class="waiting">
+      <p>
+        {position === null
+          ? messages.statusQueued
+          : messages.statusQueuedAt.replace('{n}', String(position))}
       </p>
-      <button class="btn secondary" type="button" onclick={onclear}>
+      <button class="btn secondary" type="button" onclick={onremove}>
         {messages.remove}
       </button>
     </div>
@@ -144,9 +196,13 @@
       {/each}
     </ol>
 
-    <button class="btn secondary" type="button" onclick={onclear}>
+    <button class="btn secondary" type="button" onclick={onremove}>
       {messages.cancel}
     </button>
+  {/if}
+
+  {#if onadd}
+    <div class="add"><AddPhotos {lang} onfiles={onadd} /></div>
   {/if}
 </section>
 
@@ -288,6 +344,39 @@
   .error p {
     color: var(--danger);
     font-weight: 600;
+  }
+
+  .actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  .add {
+    justify-self: start;
+  }
+
+  .waiting {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    color: var(--muted);
+  }
+
+  .back {
+    justify-self: start;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    min-height: 44px;
+    padding: 0 8px 0 0;
+    border: 0;
+    background: transparent;
+    color: var(--link);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
   }
 
   .btn {

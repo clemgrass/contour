@@ -55,4 +55,13 @@ export const en: Messages = {
   bgCustom: 'Other color',
   download: 'Download PNG',
   resultSuffix: 'no-background',
+  batchTitle: 'Batch',
+  batchSummary: '{done} of {total} ready',
+  addPhotos: 'Add photos',
+  statusQueued: 'Queued',
+  statusQueuedAt: 'Queued · {n}',
+  statusWaiting: 'Waiting for the quality…',
+  statusProcessing: 'Removing the background…',
+  statusDone: 'Ready',
+  retry: 'Retry',
 };
