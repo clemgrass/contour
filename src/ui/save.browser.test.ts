@@ -203,3 +203,119 @@ describe('createSaver', () => {
     expect(saver.enabled).toBe(false);
   });
 });
+
+describe('createSaver: final review', () => {
+  // Un composer que responde al instante hasta que se cierra la compuerta;
+  // después, cada composición espera a `release`.
+  function gatedComposer() {
+    let gated = false;
+    const waiting: (() => void)[] = [];
+    const make = (): Composer => ({
+      compose: (file) => {
+        const value = {
+          png: new Blob([file.name], { type: 'image/png' }),
+          preview: bitmap(),
+          width: 6,
+          height: 4,
+          crc: 0,
+        };
+        if (!gated) return Promise.resolve({ ok: true, value });
+        return new Promise((resolve) =>
+          waiting.push(() => resolve({ ok: true, value })),
+        );
+      },
+      dispose: () => {},
+    });
+    return {
+      make,
+      gate: () => (gated = true),
+      // Las recomposiciones van de a una: espera a que haya una pedida.
+      release: async () => {
+        await vi.waitFor(() => expect(waiting.length).toBeGreaterThan(0));
+        waiting.shift()?.();
+      },
+    };
+  }
+
+  async function batchWith(make: () => Composer, count: number) {
+    const batch = createBatch({
+      readPhoto,
+      loadSegmenter: () => Promise.resolve(segmenter),
+      createComposer: make,
+    });
+    batch.add(
+      names(count).map((name) => new File([new Uint8Array(4)], name)),
+      'normal',
+    );
+    await vi.waitFor(() =>
+      expect(batch.items.every((photo) => photo.status === 'done')).toBe(true),
+    );
+    return batch;
+  }
+
+  it('waits for every recomposition before saving', async () => {
+    const composer = gatedComposer();
+    const batch = await batchWith(composer.make, 3);
+    const saver = createSaver(batch, () => 'es', fakeDeps(false).deps);
+    composer.gate();
+    batch.setBackground(WHITE);
+    await composer.release();
+    await vi.waitFor(() =>
+      expect(batch.items.filter((photo) => !photo.composing)).toHaveLength(1),
+    );
+    // Dos siguen recomponiéndose: guardar ahora dejaría fuera esas dos.
+    expect(saver.enabled).toBe(false);
+    await composer.release();
+    await composer.release();
+    await vi.waitFor(() => expect(saver.enabled).toBe(true));
+  });
+
+  it('the ZIP fallback still works after the sequence changed', async () => {
+    const batch = await readyBatch(names(3));
+    const fake = fakeDeps(true);
+    const saver = createSaver(batch, () => 'es', fake.deps);
+    fake.failNext('NotAllowedError');
+    await saver.save();
+    expect(saver.error).toBe('share-failed');
+    const last = batch.items.at(-1);
+    if (!last) throw new Error('Sin foto');
+    batch.remove(last.id);
+    saver.downloadZip();
+    expect(fake.downloads).toHaveLength(1);
+    const entries = readZip(
+      new Uint8Array(await fake.downloads[0]!.blob.arrayBuffer()),
+    );
+    expect(entries).toHaveLength(2);
+  });
+
+  it('does not mark a photo saved if its PNG changed while sharing', async () => {
+    const batch = await readyBatch(names(2));
+    let finish: () => void = () => {};
+    const fake = fakeDeps(true);
+    fake.deps.share = () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      });
+    const saver = createSaver(batch, () => 'es', fake.deps);
+    const saving = saver.save();
+    batch.setBackground(WHITE);
+    await vi.waitFor(() =>
+      expect(batch.items.some((photo) => photo.composing)).toBe(false),
+    );
+    finish();
+    await saving;
+    expect(batch.items.some((photo) => photo.downloaded)).toBe(false);
+    expect(batch.hasUnsaved).toBe(true);
+  });
+
+  it('catches an unexpected error at the edge', async () => {
+    const batch = await readyBatch(names(2));
+    const fake = fakeDeps(true);
+    fake.deps.canShare = () => {
+      throw new TypeError('sin soporte');
+    };
+    const saver = createSaver(batch, () => 'es', fake.deps);
+    await expect(saver.save()).resolves.toBeUndefined();
+    expect(saver.error).toBe('unexpected');
+  });
+});

@@ -68,7 +68,11 @@
   >
     {saver.label}
   </button>
-  {#if saver.error === 'share-failed'}
+  {#if saver.error === 'unexpected'}
+    <div class="failed">
+      <p role="alert">{messages.errorUnexpected}</p>
+    </div>
+  {:else if saver.error === 'share-failed'}
     <div class="failed">
       <p role="alert">{messages.shareFailed}</p>
       <button

@@ -13,8 +13,10 @@ const TABLE = (() => {
 
 export function crc32(bytes: Uint8Array, previous = 0): number {
   let crc = ~previous >>> 0;
-  for (const byte of bytes) {
-    crc = (TABLE[(crc ^ byte) & 0xff] ?? 0) ^ (crc >>> 8);
+  // Bucle con índice: con for…of y `?? 0` es unas 3,5 veces más lento, y
+  // corre sobre PNG de hasta ~100 MB (revisión final, #45).
+  for (let i = 0, n = bytes.length; i < n; i++) {
+    crc = TABLE[(crc ^ bytes[i]!) & 0xff]! ^ (crc >>> 8);
   }
   return ~crc >>> 0;
 }

@@ -60,7 +60,7 @@ export function createSaver(
   deps: SaverDeps = browserDeps,
 ) {
   let sequence = $state.raw<Sequence | null>(null);
-  let error = $state<'share-failed' | null>(null);
+  let error = $state<'share-failed' | 'unexpected' | null>(null);
   let busy = false;
 
   const find = (id: number) => batch.items.find((photo) => photo.id === id);
@@ -78,7 +78,7 @@ export function createSaver(
     return sequence;
   });
 
-  function begin(): Sequence | null {
+  function begin(mode: 'auto' | 'zip' = 'auto'): Sequence | null {
     const ready = batch.items.filter(savable);
     if (ready.length === 0) return null;
     const names = uniqueNames(
@@ -89,15 +89,21 @@ export function createSaver(
       name: names[index] ?? '',
       size: photo.result?.png.size ?? 0,
     }));
+    const share = mode === 'auto' && deps.canShare();
     return {
       background: keyOf(batch.background),
       // La secuencia se reemplaza entera ($state.raw), nunca se modifica.
       // eslint-disable-next-line svelte/prefer-svelte-reactivity
       names: new Map(items.map((item) => [item.id, item.name])),
-      steps: deps.canShare() ? planShare(items) : planZip(items),
+      steps: share ? planShare(items) : planZip(items),
       index: 0,
     };
   }
+
+  // Mientras alguna foto lista se recompone con otro fondo, guardar dejaría
+  // fuera esa foto: se espera.
+  const recomposing = () =>
+    batch.items.some((photo) => photo.status === 'done' && photo.composing);
 
   function advance(from: Sequence) {
     const index = from.index + 1;
@@ -142,6 +148,10 @@ export function createSaver(
           ? [new File([png], name, { type: 'image/png' })]
           : [];
       });
+      // Lo que se comparte es este PNG: si el fondo cambia mientras el menú
+      // está abierto, la foto nueva no queda como guardada.
+      // eslint-disable-next-line svelte/prefer-svelte-reactivity -- local, no se dibuja
+      const sent = new Map(step.ids.map((id) => [id, find(id)?.result]));
       try {
         await deps.share(files);
       } catch (cause) {
@@ -152,7 +162,10 @@ export function createSaver(
         error = 'share-failed';
         return;
       }
-      for (const id of step.ids) batch.markDownloaded(id);
+      for (const id of step.ids) {
+        const result = find(id)?.result;
+        if (result && result === sent.get(id)) batch.markDownloaded(id);
+      }
     }
     advance(from);
   }
@@ -166,6 +179,7 @@ export function createSaver(
         .replace('{total}', String(current.steps.length));
     },
     get enabled() {
+      if (recomposing()) return false;
       if (current) return true;
       return batch.items.some(savable);
     },
@@ -173,29 +187,37 @@ export function createSaver(
       return error;
     },
     async save() {
-      if (busy) return;
+      if (busy || recomposing()) return;
       busy = true;
       try {
         error = null;
         const from = current ?? begin();
         sequence = from;
         if (from) await run(from);
+      } catch {
+        // Inesperado: se atrapa en el borde y se explica (ADR 0005).
+        error = 'unexpected';
       } finally {
         busy = false;
       }
     },
-    // Si compartir falló: todas las fotos de la secuencia en ZIP.
+    // Si compartir falló: las fotos de la secuencia en ZIP. Si la secuencia
+    // ya no vale (otro fondo, una foto quitada), las listas de ahora.
     downloadZip() {
-      const from = current;
       error = null;
-      if (!from) return;
-      const items: SaveItem[] = [...from.names].flatMap(([id, name]) => {
-        const png = pngOf(id);
-        return png ? [{ id, name, size: png.size }] : [];
-      });
-      const zip: Sequence = { ...from, steps: planZip(items), index: 0 };
-      sequence = zip;
-      void run(zip);
+      try {
+        const from = current ?? begin('zip');
+        if (!from) return;
+        const items: SaveItem[] = [...from.names].flatMap(([id, name]) => {
+          const png = pngOf(id);
+          return png ? [{ id, name, size: png.size }] : [];
+        });
+        const zip: Sequence = { ...from, steps: planZip(items), index: 0 };
+        sequence = zip;
+        void run(zip);
+      } catch {
+        error = 'unexpected';
+      }
     },
   };
 }
