@@ -3,23 +3,44 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures.ts';
 
 // El motor real contra el build de producción (dist/, puerto 4174): ORT con
-// hilos, MODNet desde /modelo/ y OPFS (spec del #50; ADR 0015, 0016, 0018).
-// Cada test tiene su propio contexto de navegador, así que OPFS empieza
-// vacío. La revisión final de CSP (global-teardown.ts) cubre los workers.
+// hilos, los modelos desde /modelo/ y OPFS (specs del #50 y el #51; ADR 0015,
+// 0016, 0023 y 0024). Cada test tiene su propio contexto de navegador, así
+// que OPFS y localStorage empiezan vacíos. La revisión final de CSP
+// (global-teardown.ts) cubre los workers.
+//
+// De a uno: Normal usa ~1,3 GB, y la suite corre con un límite de memoria.
+// Máximo detalle (~2,6 GB) no entra en la suite: se prueba a mano.
+test.describe.configure({ mode: 'serial', timeout: 150_000 });
 
-const figure = {
-  name: 'figura.png',
+const photo = (name: string, file: string) => ({
+  name,
   mimeType: 'image/png',
-  buffer: readFileSync('test/fixtures/photos/figure.png'),
-};
-const DONE = { timeout: 60_000 };
+  buffer: readFileSync(`test/fixtures/photos/${file}`),
+});
+const figure = photo('figura.png', 'figure.png');
+const empty = photo('degradado.png', 'empty.png');
+const DONE = { timeout: 120_000 };
 
-async function removeBackground(page: Page) {
-  await page.locator('main input[type="file"]').first().setInputFiles(figure);
+type QualityName = 'Rápido' | 'Normal';
+
+async function choose(page: Page, quality: QualityName) {
+  await page.getByRole('radio', { name: new RegExp(`^${quality}`) }).check();
+}
+
+async function pick(page: Page, file = figure) {
+  await page.locator('main input[type="file"]').first().setInputFiles(file);
+}
+
+async function removeBackground(page: Page, quality: QualityName) {
+  await choose(page, quality);
+  await pick(page);
   await expect(page.getByRole('button', { name: 'Descargar PNG' })).toBeVisible(
     DONE,
   );
 }
+
+const question = (page: Page) =>
+  page.getByRole('region', { name: 'Guardar la calidad' });
 
 function modelRequests(page: Page): string[] {
   const urls: string[] = [];
@@ -60,44 +81,85 @@ test('runs MODNet with 4 threads, isolated', async ({ page }) => {
   page.on('worker', (worker) => workers.push(worker.url()));
   await page.goto('/');
   expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
-  await removeBackground(page);
+  await removeBackground(page, 'Rápido');
   // El worker del motor es un hilo; ORT crea los otros 3 desde su chunk.
   expect(workers.filter((url) => /\/assets\/ort\.wasm/.test(url))).toHaveLength(
     3,
   );
 });
 
-test('removes the background of a photo with the real model', async ({
-  page,
-}) => {
+test('removes the background with Normal', async ({ page }) => {
   const requests = modelRequests(page);
   await page.goto('/');
-  // Producción abre con Rápido (decisión del usuario, 2026-11-30).
-  await expect(page.getByRole('radio', { name: /Rápido/ })).toBeChecked();
-  await removeBackground(page);
+  // En el computador, Normal viene elegida (spec de la app, "Calidad").
+  await expect(page.getByRole('radio', { name: /^Normal/ })).toBeChecked();
+  await removeBackground(page, 'Normal');
   expect(requests.length).toBeGreaterThan(0);
 });
 
-test('reuses the model stored in OPFS', async ({ page }) => {
+test('an image without a subject shows no-subject', async ({ page }) => {
   await page.goto('/');
-  await removeBackground(page);
-  expect(await storedChunks(page)).not.toEqual([]);
+  await choose(page, 'Normal');
+  await pick(page, empty);
+  await expect(
+    page.getByText(
+      'No encontramos un sujeto claro en esta foto. Prueba con otra calidad.',
+    ),
+  ).toBeVisible(DONE);
+});
+
+test('Guardar keeps the quality for the next visit', async ({ page }) => {
+  await page.goto('/');
+  await choose(page, 'Rápido');
+  await pick(page);
+  await question(page)
+    .getByRole('button', { name: 'Guardar', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Descargar PNG' })).toBeVisible(
+    DONE,
+  );
+  await expect.poll(() => storedChunks(page)).not.toEqual([]);
   await page.reload();
   const requests = modelRequests(page);
-  await removeBackground(page);
+  await removeBackground(page, 'Rápido');
   expect(requests).toEqual([]);
+});
+
+test('No guardar leaves nothing stored', async ({ page }) => {
+  await page.goto('/');
+  await choose(page, 'Rápido');
+  await pick(page);
+  await question(page).getByRole('button', { name: 'No guardar' }).click();
+  await expect(page.getByRole('button', { name: 'Descargar PNG' })).toBeVisible(
+    DONE,
+  );
+  expect(await storedChunks(page)).toEqual([]);
+  await page.reload();
+  const requests = modelRequests(page);
+  await removeBackground(page, 'Rápido');
+  // La pregunta no vuelve, y el modelo se baja de nuevo.
+  await expect(question(page)).toHaveCount(0);
+  expect(requests.length).toBeGreaterThan(0);
+  expect(await storedChunks(page)).toEqual([]);
 });
 
 test('downloads again after OPFS is cleared', async ({ page }) => {
   await page.goto('/');
-  await removeBackground(page);
+  await choose(page, 'Rápido');
+  await pick(page);
+  await question(page)
+    .getByRole('button', { name: 'Guardar', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Descargar PNG' })).toBeVisible(
+    DONE,
+  );
   await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
     await root.removeEntry('modelo', { recursive: true });
   });
   await page.reload();
   const requests = modelRequests(page);
-  await removeBackground(page);
+  await removeBackground(page, 'Rápido');
   expect(requests.length).toBeGreaterThan(0);
 });
 
@@ -109,7 +171,8 @@ test('rejects a damaged chunk', async ({ page }) => {
     await route.fulfill({ response, body });
   });
   await page.goto('/');
-  await page.locator('main input[type="file"]').first().setInputFiles(figure);
+  await choose(page, 'Rápido');
+  await pick(page);
   // Hasta el #52 todo error del motor dice "Algo salió mal.".
   await expect(page.getByText('Algo salió mal.').first()).toBeVisible(DONE);
   expect(await storedChunks(page)).toEqual([]);
