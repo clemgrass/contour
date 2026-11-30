@@ -190,8 +190,12 @@
       background: none;
     }
 
+    /* Las tarjetas se estiran al mismo alto y el tiempo queda abajo en las
+       tres. */
     .q-opt {
+      position: relative;
       grid-template-columns: 18px 1fr;
+      grid-template-rows: 1fr auto;
       border: 1.5px solid transparent;
       border-radius: var(--r);
       background: var(--surface);
@@ -210,6 +214,21 @@
 
     .q-time {
       grid-column: 2;
+    }
+
+    .q-list {
+      margin-top: 10px;
+    }
+
+    /* Insignia sobre el borde de la tarjeta: no ocupa lugar, así que no deja
+       huecos en las otras ni mueve nada al cambiar de recomendada. */
+    .tag {
+      position: absolute;
+      top: -10px;
+      left: 12px;
+      background: var(--bg);
+      box-shadow: inset 0 0 0 100px
+        color-mix(in srgb, var(--link) 12%, transparent);
     }
   }
 </style>
