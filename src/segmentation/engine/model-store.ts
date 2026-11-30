@@ -12,7 +12,7 @@ import type { ModelError, Result } from '../types';
 // - Un trozo dañado se baja una vez más; si vuelve a fallar,
 //   `integrity-failed`.
 // - OPFS es un caché: si falta o se llena, el modelo se usa desde la memoria.
-// - Nunca se llama a `navigator.storage.persist()` (ADR 0018).
+// - Nunca se pide almacenamiento persistente (ADR 0018).
 
 export interface StoreDeps {
   fetch: (url: string, init: { signal: AbortSignal }) => Promise<Response>;
