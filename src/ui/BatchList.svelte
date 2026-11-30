@@ -1,4 +1,5 @@
 <script lang="ts">
+  import AddPhotos from './AddPhotos.svelte';
   import { queuePosition, summary } from './batch';
   import type { BatchPhoto } from './batch.svelte';
   import BatchRow from './BatchRow.svelte';
@@ -25,13 +26,6 @@
   const uid = $props.id();
 
   const counts = $derived(summary(items));
-  let input = $state<HTMLInputElement>();
-
-  function chosen() {
-    if (input?.files?.length) onfiles(input.files);
-    // Así se puede volver a elegir la misma foto.
-    if (input) input.value = '';
-  }
 </script>
 
 <aside class="batch" aria-labelledby="{uid}-title">
@@ -57,19 +51,7 @@
     {/each}
   </ul>
 
-  <button class="btn ghost" type="button" onclick={() => input?.click()}>
-    {messages.addPhotos}
-  </button>
-  <!-- El tipo real se revisa por los bytes (ADR 0010): `accept` solo
-  ordena el selector del sistema. -->
-  <input
-    bind:this={input}
-    type="file"
-    accept="image/jpeg,image/png,image/webp"
-    multiple
-    hidden
-    onchange={chosen}
-  />
+  <AddPhotos {lang} {onfiles} />
 </aside>
 
 <style>
@@ -108,24 +90,6 @@
     margin: 0;
     padding: 0;
     list-style: none;
-  }
-
-  .btn {
-    min-height: 44px;
-    padding: 11px 20px;
-    border: 0;
-    border-radius: var(--r-pill);
-    background: transparent;
-    color: var(--link);
-    font: inherit;
-    font-size: 14.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform var(--dur-press) var(--ease-out);
-  }
-
-  .btn:active {
-    transform: scale(0.97);
   }
 
   @media (min-width: 1024px) {

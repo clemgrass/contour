@@ -18,6 +18,17 @@ const row = (page: Page, name: string) =>
     name: new RegExp(`^${name.replace('.', '\\.')}`),
   });
 
+// Procesar es real (composición y corrección del halo en el worker): cada
+// foto tarda hasta ~2 s con varios navegadores en paralelo. Con `?fake=slow`
+// la primera tarda además ~6 s (descarga simulada) y cada una ~3 s más. La
+// espera se calcula con eso, no con los 5 s por defecto.
+async function allReady(page: Page, total: number, slow = false) {
+  const perPhoto = slow ? 6_000 : 3_000;
+  await expect(
+    column(page).getByText(`${total} de ${total} listas`),
+  ).toBeVisible({ timeout: 5_000 + (slow ? 6_000 : 0) + total * perPhoto });
+}
+
 async function start(page: Page, path: string, ...names: string[]) {
   await page.goto(path);
   await emptyChooser(page)
@@ -37,14 +48,12 @@ test.describe('desktop', () => {
     await expect(row(page, 'b.png')).toContainText('En cola');
     await expect(row(page, 'b.png')).toContainText('1');
     await expect(row(page, 'c.png')).toContainText('2');
-    await expect(column(page).getByText('3 de 3 listas')).toBeVisible({
-      timeout: 20_000,
-    });
+    await allReady(page, 3, true);
   });
 
   test('opens another photo from the column', async ({ page }) => {
     await start(page, '/', 'a.png', 'b.png', 'c.png');
-    await expect(column(page).getByText('3 de 3 listas')).toBeVisible();
+    await allReady(page, 3);
     await expect(row(page, 'a.png')).toHaveAttribute('aria-current', 'true');
     await row(page, 'c.png').click();
     await expect(row(page, 'c.png')).toHaveAttribute('aria-current', 'true');
@@ -68,7 +77,7 @@ test.describe('desktop', () => {
 
   test('changes the background of every ready photo', async ({ page }) => {
     await start(page, '/', 'a.png', 'b.png');
-    await expect(column(page).getByText('2 de 2 listas')).toBeVisible();
+    await allReady(page, 2);
     await page.getByRole('radio', { name: 'Blanco' }).check();
     const after = page.locator('[data-background]');
     await expect(after).toHaveAttribute('data-background', '#ffffff');
@@ -85,10 +94,10 @@ test.describe('desktop', () => {
     page,
   }) => {
     await start(page, '/', 'a.png', 'b.png', 'c.png');
-    await expect(column(page).getByText('3 de 3 listas')).toBeVisible();
+    await allReady(page, 3);
     await page.getByRole('button', { name: 'Quitar' }).click();
     await expect(column(page).getByRole('listitem')).toHaveCount(2);
-    await expect(column(page).getByText('2 de 2 listas')).toBeVisible();
+    await allReady(page, 2);
     await expect(row(page, 'a.png')).toHaveCount(0);
     await page.getByRole('button', { name: 'Quitar' }).click();
     // Con una sola foto no hay columna y el botón vuelve a ser el de siempre.
@@ -116,4 +125,85 @@ test.describe('desktop', () => {
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });
+});
+
+test.describe('mobile', () => {
+  // Solo en el proyecto de celular (Pixel 7, 412 px).
+  test.skip(({ isMobile }) => !isMobile, 'Solo en celular');
+
+  const list = (page: Page) => page.getByRole('list');
+  const back = (page: Page) => page.getByRole('button', { name: 'Lote' });
+
+  test('shows the list first and opens a photo', async ({ page }) => {
+    await start(page, '/', 'a.png', 'b.png', 'c.png');
+    await allReady(page, 3);
+    await expect(page.getByRole('heading', { name: 'b.png' })).toHaveCount(0);
+    await row(page, 'b.png').click();
+    await expect(page.getByRole('heading', { name: 'b.png' })).toBeAttached();
+    await expect(column(page)).toHaveCount(0);
+    await expect(back(page)).toBeVisible();
+  });
+
+  test('back returns to the list', async ({ page }) => {
+    await start(page, '/', 'a.png', 'b.png');
+    await allReady(page, 2);
+    await row(page, 'b.png').click();
+    await page.goBack();
+    await expect(list(page)).toBeVisible();
+    await expect(row(page, 'b.png')).toBeFocused();
+    // El enlace "Lote" hace lo mismo.
+    await row(page, 'a.png').click();
+    await back(page).click();
+    await expect(list(page)).toBeVisible();
+    await expect(row(page, 'a.png')).toBeFocused();
+    expect(await page.evaluate(() => history.state as unknown)).toBeNull();
+  });
+
+  test('back after removing the open photo shows the list', async ({
+    page,
+  }) => {
+    await start(page, '/', 'a.png', 'b.png', 'c.png');
+    await allReady(page, 3);
+    await row(page, 'b.png').click();
+    await page.getByRole('button', { name: 'Quitar' }).click();
+    await expect(column(page).getByRole('listitem')).toHaveCount(2);
+    // No queda un paso del historial que lleve a una foto que ya no está.
+    await expect
+      .poll(() => page.evaluate(() => history.state as unknown))
+      .toBeNull();
+    await row(page, 'c.png').click();
+    await page.goBack();
+    await expect(column(page).getByRole('listitem')).toHaveCount(2);
+  });
+
+  test('the first photo stays open when a second one arrives', async ({
+    page,
+  }) => {
+    await start(page, '/', 'a.png');
+    await expect(
+      page.getByRole('button', { name: 'Descargar PNG' }),
+    ).toBeEnabled();
+    const chooser = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Agregar fotos' }).click();
+    await (await chooser).setFiles(photos('b.png'));
+    await expect(back(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'a.png' })).toBeAttached();
+    await page.goBack();
+    await expect(column(page).getByRole('listitem')).toHaveCount(2);
+  });
+});
+
+test('keeps the open photo when the window gets narrow', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Cambia el ancho de una ventana de escritorio');
+  await start(page, '/', 'a.png', 'b.png', 'c.png');
+  await allReady(page, 3);
+  await row(page, 'c.png').click();
+  await page.setViewportSize({ width: 800, height: 900 });
+  await expect(page.getByRole('heading', { name: 'c.png' })).toBeAttached();
+  await expect(column(page)).toHaveCount(0);
+  await page.getByRole('button', { name: 'Lote' }).click();
+  await expect(column(page).getByRole('listitem')).toHaveCount(3);
 });

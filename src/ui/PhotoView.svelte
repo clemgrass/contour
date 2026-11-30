@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { Background } from '../image';
+  import AddPhotos from './AddPhotos.svelte';
   import type { BatchPhoto } from './batch.svelte';
   import { photoErrorMessage } from './errors';
   import ResultView from './ResultView.svelte';
@@ -22,6 +23,7 @@
     onremove,
     onretry,
     onback,
+    onadd,
   }: {
     lang: Lang;
     photo: BatchPhoto;
@@ -34,6 +36,8 @@
     onremove: () => void;
     onretry: () => void;
     onback?: () => void;
+    // Con una sola foto: sumar más sin volver al inicio.
+    onadd?: (files: FileList) => void;
   } = $props();
   const messages = $derived(t(lang));
 
@@ -196,6 +200,10 @@
       {messages.cancel}
     </button>
   {/if}
+
+  {#if onadd}
+    <div class="add"><AddPhotos {lang} onfiles={onadd} /></div>
+  {/if}
 </section>
 
 <style>
@@ -342,6 +350,10 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+  }
+
+  .add {
+    justify-self: start;
   }
 
   .waiting {

@@ -190,6 +190,7 @@
               onremove={() => shown && remove(shown.id)}
               onretry={() => shown && batch.retry(shown.id)}
               onback={count > 1 && !wide ? back : undefined}
+              onadd={count === 1 ? add : undefined}
             />
           {/key}
         {/if}
