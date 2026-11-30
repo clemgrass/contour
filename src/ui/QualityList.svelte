@@ -9,12 +9,16 @@
     type Quality,
   } from './quality';
 
-  let { lang }: { lang: Lang } = $props();
+  // La calidad elegida sube a App con `bind:selected`: es la que se usa al
+  // procesar.
+  let {
+    lang,
+    selected = $bindable('normal'),
+  }: { lang: Lang; selected?: Quality } = $props();
   const messages = $derived(t(lang));
 
   // El prerender marca Normal; en el navegador se aplica la regla del equipo
   // (spec de la app, "Calidad"). `onMount` no corre en el servidor.
-  let selected = $state<Quality>('normal');
   let recommended = $state<Quality>('normal');
   onMount(() => {
     const { deviceMemory } = navigator as Navigator & {

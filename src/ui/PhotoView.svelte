@@ -1,0 +1,288 @@
+<script lang="ts">
+  import { inputErrorMessage } from './errors';
+  import { t, type Lang } from './i18n';
+  import type { Step } from './photo-state';
+  import type { CurrentPhoto } from './session.svelte';
+
+  let {
+    lang,
+    photo,
+    preview,
+    onclear,
+  }: {
+    lang: Lang;
+    photo: CurrentPhoto;
+    preview: ImageBitmap | null;
+    onclear: () => void;
+  } = $props();
+  const messages = $derived(t(lang));
+
+  // La vista previa reducida se dibuja en un canvas (spec de la app,
+  // "Memoria": nunca el original completo).
+  let canvas = $state<HTMLCanvasElement>();
+  $effect(() => {
+    if (!canvas || !preview) return;
+    canvas.width = preview.width;
+    canvas.height = preview.height;
+    canvas.getContext('2d')?.drawImage(preview, 0, 0);
+  });
+
+  const percent = $derived(Math.round(photo.progress * 100));
+  // Lectores de pantalla: cada 25 % y al terminar, no cada punto.
+  const announced = $derived(Math.floor(percent / 25) * 25);
+  const working = $derived(
+    photo.status === 'processing' || photo.status === 'waiting-model',
+  );
+  const names = $derived({
+    fast: messages.fastName,
+    normal: messages.normalName,
+    detail: messages.detailName,
+  });
+
+  const megabytes = (bytes: number) => String(Math.round(bytes / 1_000_000));
+
+  function label(step: Step): string {
+    switch (step) {
+      case 'download':
+        return messages.stepDownload
+          .replace('{quality}', names[photo.quality])
+          .replace('{loaded}', megabytes(photo.download?.loaded ?? 0))
+          .replace('{total}', megabytes(photo.download?.total ?? 0));
+      case 'prepare':
+        return messages.stepPrepare;
+      case 'segment':
+        return messages.stepSegment.replace('{name}', photo.name);
+      case 'ready':
+        return messages.stepReady;
+    }
+  }
+
+  function stepState(step: Step): 'done' | 'current' | 'pending' {
+    const at = photo.steps.indexOf(photo.step);
+    const index = photo.steps.indexOf(step);
+    if (photo.status === 'done' || index < at) return 'done';
+    return index === at ? 'current' : 'pending';
+  }
+</script>
+
+<section class="view">
+  <div class="frame" class:working>
+    <canvas bind:this={canvas} aria-hidden="true"></canvas>
+    {#if working}<span class="sweep" aria-hidden="true"></span>{/if}
+  </div>
+
+  {#if photo.status === 'failed' && photo.error}
+    <div class="error">
+      <p role="alert">
+        {photo.error.kind === 'unexpected'
+          ? messages.errorUnexpected
+          : inputErrorMessage(photo.error, messages)}
+      </p>
+      <button class="btn secondary" type="button" onclick={onclear}>
+        {messages.remove}
+      </button>
+    </div>
+  {:else}
+    <div class="progress">
+      <div
+        class="bar"
+        role="progressbar"
+        aria-label={messages.progressLabel}
+        aria-valuemin="0"
+        aria-valuemax="100"
+        aria-valuenow={percent}
+      >
+        <span class="fill" style:transform="scaleX({photo.progress})"></span>
+      </div>
+      <span class="percent">{percent} %</span>
+    </div>
+    <p class="sr-only" aria-live="polite">
+      {messages.progressAnnounce.replace('{percent}', String(announced))}
+    </p>
+
+    <ol class="steps">
+      {#each photo.steps as step (step)}
+        <li class={stepState(step)}>{label(step)}</li>
+      {/each}
+    </ol>
+
+    {#if photo.status === 'done'}
+      <button class="btn secondary" type="button" onclick={onclear}>
+        {messages.startOver}
+      </button>
+    {:else}
+      <button class="btn secondary" type="button" onclick={onclear}>
+        {messages.cancel}
+      </button>
+    {/if}
+  {/if}
+</section>
+
+<style>
+  .view {
+    display: grid;
+    gap: var(--space-4);
+    max-width: 640px;
+    margin: var(--space-4) auto 0;
+    padding: 0 var(--gutter) var(--space-12);
+  }
+
+  .frame {
+    position: relative;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    padding: var(--space-3);
+    border-radius: var(--r);
+    background: var(--surface);
+  }
+
+  canvas {
+    display: block;
+    max-width: 100%;
+    max-height: 60vh;
+    border-radius: var(--r-md);
+  }
+
+  /* Barrido vertical sobre la foto que se procesa (spec visual,
+     "Movimiento"). */
+  .sweep {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      color-mix(in srgb, var(--bg) 45%, transparent) 50%,
+      transparent 100%
+    );
+    transform: translateY(-100%);
+    animation: sweep 2.2s var(--ease-out) infinite;
+  }
+
+  @keyframes sweep {
+    to {
+      transform: translateY(100%);
+    }
+  }
+
+  .progress {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .bar {
+    flex: 1;
+    height: 6px;
+    overflow: hidden;
+    border-radius: var(--r-pill);
+    background: var(--surface-2);
+  }
+
+  .fill {
+    display: block;
+    height: 100%;
+    background: var(--accent);
+    transform-origin: left;
+    transition: transform var(--dur-base) var(--ease-out);
+  }
+
+  .percent {
+    min-width: 4ch;
+    color: var(--muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+
+  .steps {
+    display: grid;
+    gap: var(--space-2);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+  }
+
+  .steps li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+
+  .steps li::before {
+    content: '';
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--control);
+    border-radius: var(--r-pill);
+  }
+
+  .steps li.done {
+    color: var(--fg);
+  }
+
+  .steps li.done::before {
+    border-color: var(--ok);
+    background: var(--ok);
+  }
+
+  .steps li.current {
+    color: var(--fg);
+    font-weight: 600;
+  }
+
+  .steps li.current::before {
+    border-color: var(--accent);
+    background: var(--accent);
+    animation: pulse 1.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
+
+  .error {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+  }
+
+  .error p {
+    color: var(--danger);
+    font-weight: 600;
+  }
+
+  .btn {
+    justify-self: start;
+    min-height: 44px;
+    padding: 11px 20px;
+    border: 0;
+    border-radius: var(--r-pill);
+    font-size: 14.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform var(--dur-press) var(--ease-out);
+  }
+
+  .btn:active {
+    transform: scale(0.97);
+  }
+
+  .secondary {
+    background: var(--surface-2);
+    color: var(--fg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sweep,
+    .steps li.current::before {
+      animation: none;
+    }
+  }
+</style>

@@ -2,8 +2,16 @@
   import { PICKING_ENABLED } from './features';
   import { t, type Lang } from './i18n';
 
-  let { lang }: { lang: Lang } = $props();
+  let { lang, onfiles }: { lang: Lang; onfiles: (files: FileList) => void } =
+    $props();
   const messages = $derived(t(lang));
+  let input = $state<HTMLInputElement>();
+
+  function chosen() {
+    if (input?.files?.length) onfiles(input.files);
+    // Así se puede volver a elegir la misma foto.
+    if (input) input.value = '';
+  }
 </script>
 
 <section class="drop">
@@ -25,9 +33,26 @@
   </span>
   <!-- Nunca un botón que parezca funcionar y no haga nada: desactivado y con
   "Muy pronto" hasta que exista el motor (spec de la app). -->
-  <button class="btn primary" type="button" disabled={!PICKING_ENABLED}>
+  <button
+    class="btn primary"
+    type="button"
+    disabled={!PICKING_ENABLED}
+    onclick={() => input?.click()}
+  >
     {messages.pickPhotos}
   </button>
+  {#if PICKING_ENABLED}
+    <!-- El tipo real se revisa por los bytes (ADR 0010): `accept` solo
+    ordena el selector del sistema. -->
+    <input
+      bind:this={input}
+      type="file"
+      accept="image/jpeg,image/png,image/webp"
+      multiple
+      hidden
+      onchange={chosen}
+    />
+  {/if}
   {#if !PICKING_ENABLED}
     <span class="tag">{messages.soon}</span>
   {/if}

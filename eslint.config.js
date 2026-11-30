@@ -32,7 +32,9 @@ export default defineConfig(
     },
   },
   {
-    files: ['**/*.svelte'],
+    // Los módulos con runas (`.svelte.ts`) también los lee el parser de
+    // Svelte: necesitan el de TypeScript igual que los componentes.
+    files: ['**/*.svelte', '**/*.svelte.ts'],
     languageOptions: { parserOptions: { parser: ts.parser } },
     rules: {
       // Sin lang="ts", svelte-check trata el componente como JS y quien lo

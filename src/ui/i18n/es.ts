@@ -33,6 +33,16 @@ export const es = {
   errorTooHeavy: 'La foto pesa más de 100 MB. El máximo es 100 MB.',
   errorDecode: 'No se pudo abrir la foto. Puede estar dañada.',
   remove: 'Quitar',
+  dropHere: 'Suelta para agregar',
+  cancel: 'Cancelar',
+  startOver: 'Empezar de nuevo',
+  progressLabel: 'Progreso',
+  errorUnexpected: 'Algo salió mal.',
+  stepDownload: 'Descargando la calidad {quality} · {loaded} de {total} MB',
+  stepPrepare: 'Preparando',
+  stepSegment: 'Quitando el fondo de {name}',
+  stepReady: 'Listo para descargar',
+  progressAnnounce: '{percent} % listo',
 };
 
 export type Messages = Record<keyof typeof es, string>;
