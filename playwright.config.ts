@@ -50,6 +50,9 @@ export default defineConfig({
       name: 'engine',
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4174' },
       testMatch: 'engine/**/*.spec.ts',
+      // Después de los demás: ORT con 4 hilos le quita CPU a los tests que
+      // miden tiempos (INP, recomposiciones).
+      dependencies: ['desktop', 'mobile'],
     },
   ],
 });

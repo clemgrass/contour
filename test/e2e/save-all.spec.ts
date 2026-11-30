@@ -184,10 +184,11 @@ test.describe('mobile', () => {
     await page.getByRole('button', { name: /^foto1\.png/ }).click();
     await page.getByRole('radio', { name: 'Blanco' }).check();
     await page.getByRole('button', { name: 'Lote' }).click();
-    // Otro fondo es otro PNG: vuelven a faltar las 12.
+    // Otro fondo es otro PNG: vuelven a faltar las 12, cuando terminen de
+    // recomponerse (como `ready`, el tiempo crece con las fotos).
     await expect(
       page.getByRole('button', { name: 'Guardar 10 fotos · 1 de 2' }),
-    ).toBeVisible();
+    ).toBeVisible({ timeout: 5_000 + 12 * 3_000 });
   });
 
   test('has no accessibility violations with the save button', async ({
