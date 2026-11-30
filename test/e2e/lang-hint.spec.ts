@@ -55,6 +55,41 @@ test.describe('English browser', () => {
     await expect(page.getByRole('link', { name: HINT_EN })).toHaveCount(0);
   });
 
+  test('closes the hint with a tap just outside the X', async ({ page }) => {
+    // Área táctil de 44 px (spec visual, "Botones"): un toque 4 px por
+    // encima del botón todavía lo acierta.
+    await page.goto('/');
+    const close = page.getByRole('button', { name: 'Close' });
+    const box = await close.boundingBox();
+    if (!box) throw new Error('El botón de cerrar no tiene caja');
+    await page.mouse.click(box.x + box.width / 2, box.y - 4);
+    await expect(page.getByRole('link', { name: HINT_EN })).toHaveCount(0);
+  });
+
+  test('works with storage blocked', async ({ page }) => {
+    // Como una ventana privada o con el almacenamiento bloqueado: leer
+    // localStorage lanza. Nada puede romper la página (el fixture falla
+    // ante cualquier error sin atrapar).
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw new DOMException('blocked', 'SecurityError');
+        },
+      });
+    });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.goto('/');
+    await expect(page.getByRole('link', { name: HINT_EN })).toBeVisible();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('link', { name: HINT_EN })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Cambiar tema' }).click();
+    await expect
+      .poll(() =>
+        page.evaluate(() => getComputedStyle(document.body).backgroundColor),
+      )
+      .toBe('rgb(0, 0, 0)');
+  });
+
   for (const scheme of ['light', 'dark'] as const) {
     test(`has no accessibility violations with the hint (${scheme})`, async ({
       page,
@@ -90,6 +125,8 @@ test.describe('Spanish browser', () => {
     await page.goto('/');
     await page.getByRole('link', { name: 'EN · English' }).click();
     await expect(page).toHaveURL(/\/en\/$/);
+    // Espera a que /en/ cargue: el aviso se decide en onMount.
+    await page.waitForLoadState('load');
     expect(
       await page.evaluate(() => localStorage.getItem('contour:lang')),
     ).toBe('en');

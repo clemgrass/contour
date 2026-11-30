@@ -79,6 +79,7 @@
   }
 
   button {
+    position: relative;
     display: grid;
     place-items: center;
     width: 32px;
@@ -90,6 +91,13 @@
     color: var(--muted);
     cursor: pointer;
     transition: background-color var(--dur-fast) var(--ease-out);
+  }
+
+  /* Área táctil de 44 px sin agrandar el botón (spec visual, "Botones"). */
+  button::after {
+    content: '';
+    position: absolute;
+    inset: -6px;
   }
 
   button:hover {
