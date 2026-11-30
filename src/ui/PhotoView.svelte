@@ -1,6 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { Background, Composed } from '../image';
   import { inputErrorMessage } from './errors';
+  import ResultView from './ResultView.svelte';
   import { t, type Lang } from './i18n';
   import type { Step } from './photo-state';
   import type { CurrentPhoto } from './session.svelte';
@@ -9,11 +11,17 @@
     lang,
     photo,
     preview,
+    result,
+    onbackground,
+    ondownload,
     onclear,
   }: {
     lang: Lang;
     photo: CurrentPhoto;
     preview: ImageBitmap | null;
+    result: Composed | null;
+    onbackground: (next: Background) => void;
+    ondownload: () => void;
     onclear: () => void;
   } = $props();
   const messages = $derived(t(lang));
@@ -80,8 +88,21 @@
 
 <section class="view">
   <h1 class="sr-only" tabindex="-1" bind:this={heading}>{photo.name}</h1>
-  <!-- Sin vista previa (la foto no se pudo leer) no hay marco vacío. -->
-  {#if preview}
+  <!-- Sin vista previa (la foto no se pudo leer) no hay marco vacío. Lista,
+  la reemplaza el antes y el después. -->
+  {#if photo.status === 'done'}
+    <ResultView
+      {lang}
+      name={photo.name}
+      before={preview}
+      {result}
+      background={photo.background}
+      composing={photo.composing}
+      {onbackground}
+      {ondownload}
+      {onclear}
+    />
+  {:else if preview}
     <div class="frame" class:working>
       <canvas bind:this={canvas} aria-hidden="true"></canvas>
       {#if working}<span class="sweep" aria-hidden="true"></span>{/if}
@@ -99,7 +120,7 @@
         {messages.remove}
       </button>
     </div>
-  {:else}
+  {:else if photo.status !== 'done'}
     <div class="progress">
       <div
         class="bar"
@@ -123,15 +144,9 @@
       {/each}
     </ol>
 
-    {#if photo.status === 'done'}
-      <button class="btn secondary" type="button" onclick={onclear}>
-        {messages.startOver}
-      </button>
-    {:else}
-      <button class="btn secondary" type="button" onclick={onclear}>
-        {messages.cancel}
-      </button>
-    {/if}
+    <button class="btn secondary" type="button" onclick={onclear}>
+      {messages.cancel}
+    </button>
   {/if}
 </section>
 

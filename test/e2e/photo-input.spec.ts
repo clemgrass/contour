@@ -50,11 +50,9 @@ test('picks a photo and reaches ready', async ({ page }) => {
   await page.goto('/');
   await pick(page, photo('photo.png'));
   await expect(page.getByText('Quitando el fondo de photo.png')).toBeVisible();
-  await expect(page.getByText('Listo para descargar')).toBeVisible();
-  await expect(page.getByRole('progressbar')).toHaveAttribute(
-    'aria-valuenow',
-    '100',
-  );
+  await expect(
+    page.getByRole('button', { name: 'Descargar PNG' }),
+  ).toBeVisible();
   await page.getByRole('button', { name: 'Empezar de nuevo' }).click();
   await expect(
     page.getByRole('button', { name: 'Elegir fotos' }),
@@ -67,7 +65,9 @@ test('shows the download of the quality the first time', async ({ page }) => {
   await expect(
     page.getByText(/Descargando la calidad (Normal|Rápido)/),
   ).toBeVisible();
-  await expect(page.getByText('Listo para descargar')).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Descargar PNG' }),
+  ).toBeVisible();
 });
 
 test('names the quality without a size before the download starts', async ({
@@ -97,9 +97,11 @@ test('drops a photo on the page', async ({ page }) => {
   await expect(page.getByText('Suelta para agregar')).toBeVisible();
   await page.dispatchEvent('body', 'drop', { dataTransfer: transfer });
   await expect(page.getByText('Suelta para agregar')).toBeHidden();
-  await expect(page.getByText('Listo para descargar')).toBeVisible();
   await expect(
-    page.getByText('Quitando el fondo de arrastrada.jpg'),
+    page.getByRole('button', { name: 'Descargar PNG' }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'arrastrada.jpg' }),
   ).toBeVisible();
 });
 
@@ -193,7 +195,9 @@ test('shows progress and cancels without the photo coming back', async ({
   // El fake terminaría después: su resultado se descarta.
   await page.clock.runFor(10_000);
   await expect(page.getByRole('progressbar')).toHaveCount(0);
-  await expect(page.getByText('Listo para descargar')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Descargar PNG' })).toHaveCount(
+    0,
+  );
 });
 
 test.describe('input errors', () => {

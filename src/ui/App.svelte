@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { Background } from '../image';
   import type { Quality } from '../segmentation';
   import DropOverlay from './DropOverlay.svelte';
   import DropZone from './DropZone.svelte';
@@ -38,6 +39,15 @@
   const add = (files: FileList) => session.add(files, quality);
 
   // Al volver a la pantalla vacía, el foco va a "Elegir fotos".
+  // Aviso del navegador al salir con una foto en proceso o sin descargar
+  // (spec de la app, "Salir de la página").
+  function beforeunload(event: BeforeUnloadEvent) {
+    if (!session.hasUnsaved) return;
+    event.preventDefault();
+    // Navegadores más antiguos (Safari) piden además `returnValue`.
+    event.returnValue = '';
+  }
+
   function clear() {
     session.clear();
     returning = true;
@@ -86,6 +96,7 @@
 </script>
 
 <svelte:window
+  onbeforeunload={beforeunload}
   ondragenter={dragenter}
   ondragleave={dragleave}
   ondragover={dragover}
@@ -101,6 +112,9 @@
         {lang}
         photo={session.photo}
         preview={session.preview}
+        result={session.result}
+        onbackground={(next: Background) => session.setBackground(next)}
+        ondownload={() => session.markDownloaded()}
         onclear={clear}
       />
     {:else}

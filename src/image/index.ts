@@ -10,3 +10,5 @@ export {
   type InputError,
   type Photo,
 } from './read-photo';
+export type { Background, MaskData } from './compose';
+export { createComposer, type Composed, type Composer } from './composer';
