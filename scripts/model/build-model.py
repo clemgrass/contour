@@ -76,6 +76,8 @@ REPORT_SHA256 = {
 # Umbrales de la comprobación a 512 (spec, "Script de transformación").
 MAX_DIFF_FP32 = 1e-4
 MIN_IOU_FP16 = 0.999
+# Una imagen de prueba cuenta si su máscara cubre entre el 1 % y el 99 %.
+MIN_FOREGROUND = 0.01
 
 
 def fail(message: str) -> None:
@@ -333,7 +335,26 @@ def iou(a, b) -> float:
     return 1.0 if union == 0 else float((a & b).sum() / union)
 
 
-def check_equivalence(original: Path, graph: bytes, weights32: bytes, weights16: bytes) -> dict:
+def informative(mask) -> bool:
+    """Una máscara casi vacía o casi llena no prueba nada: la IoU da 1,0
+    igual."""
+    return MIN_FOREGROUND <= float((mask >= 0.5).mean()) <= 1 - MIN_FOREGROUND
+
+
+def require_finite(label: str, outputs) -> None:
+    import numpy as np
+
+    if not all(np.isfinite(output).all() for output in outputs):
+        fail(f"{label}: la salida tiene NaN o infinitos.")
+
+
+def fp32_from_fp16(weights16: bytes) -> bytes:
+    import numpy as np
+
+    return np.frombuffer(weights16, dtype="<f2").astype("<f4").tobytes()
+
+
+def check_equivalence(original: Path, graph: bytes, weights32: bytes, weights16: bytes) -> None:
     import numpy as np
 
     inputs = synthetic_inputs(512)
@@ -343,18 +364,59 @@ def check_equivalence(original: Path, graph: bytes, weights32: bytes, weights16:
         (folder / "grafo.onnx").write_bytes(graph)
         (folder / WEIGHTS_LOCATION).write_bytes(weights32)
         exact = run(folder / "grafo.onnx", inputs)
-        rounded = np.frombuffer(weights16, dtype="<f2").astype("<f4").tobytes()
-        (folder / WEIGHTS_LOCATION).write_bytes(rounded)
+        (folder / WEIGHTS_LOCATION).write_bytes(fp32_from_fp16(weights16))
         half = run(folder / "grafo.onnx", inputs)
+    require_finite("512 original", expected)
+    require_finite("512 transformado", exact)
+    require_finite("512 transformado en fp16", half)
     max_diff = max(float(np.abs(a - b).max()) for a, b in zip(expected, exact))
+    max_diff16 = max(float(np.abs(a - b).max()) for a, b in zip(expected, half))
     ious = [iou(a, b) for a, b in zip(expected, half)]
     foreground = [float((mask >= 0.5).mean()) for mask in expected]
     print(f"Comprobación a 512: diferencia máxima fp32 = {max_diff:.2e} (máximo {MAX_DIFF_FP32:.0e})")
     print(f"  IoU fp16 = {', '.join(f'{v:.5f}' for v in ious)} (mínimo {MIN_IOU_FP16})")
+    print(f"  diferencia máxima fp16 = {max_diff16:.2e} (informativa)")
     print(f"  primer plano del original = {', '.join(f'{v:.1%}' for v in foreground)}")
+    if not any(informative(mask) for mask in expected):
+        fail("Ninguna imagen de prueba tiene un sujeto: la IoU no mediría nada.")
     if max_diff > MAX_DIFF_FP32 or min(ious) < MIN_IOU_FP16:
         fail("La máscara del modelo transformado no coincide con la del original.")
-    return {"max_diff": max_diff, "iou": ious}
+
+
+def check_runs_1024(graph: bytes, weights16: bytes) -> None:
+    """El original de 1024 no cabe en este equipo (> 5 GB), así que no se
+    compara. Al menos se ejecuta: carga, da números finitos y encuentra el
+    disco."""
+    with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
+        folder = Path(tmp)
+        (folder / "grafo.onnx").write_bytes(graph)
+        (folder / WEIGHTS_LOCATION).write_bytes(fp32_from_fp16(weights16))
+        [mask] = run(folder / "grafo.onnx", synthetic_inputs(1024)[1:])
+    require_finite("1024 transformado", [mask])
+    print(f"Ejecución a 1024 (fp16): primer plano del disco = {float((mask >= 0.5).mean()):.1%}")
+    if not informative(mask):
+        fail("El grafo de 1024 no encuentra el disco de la imagen de prueba.")
+
+
+def check_external_layout(graph: bytes, weights_bytes: int) -> None:
+    """Relee el grafo serializado: todos los pesos externos son float32, van
+    a WEIGHTS_LOCATION y cubren exactamente los pesos, sin huecos."""
+    import onnx
+    from onnx import TensorProto
+
+    model = onnx.load_from_string(graph)
+    end = 0
+    for tensor in model.graph.initializer:
+        if tensor.data_location != TensorProto.EXTERNAL:
+            continue
+        info = {entry.key: entry.value for entry in tensor.external_data}
+        if tensor.data_type != TensorProto.FLOAT or info.get("location") != WEIGHTS_LOCATION:
+            fail(f"{tensor.name}: peso externo que no es float32 en {WEIGHTS_LOCATION}.")
+        if int(info.get("offset", 0)) != end:
+            fail(f"{tensor.name}: hay un hueco o un solapamiento en {WEIGHTS_LOCATION}.")
+        end += int(info["length"])
+    if end != weights_bytes:
+        fail(f"Los pesos externos suman {end} bytes y {WEIGHTS_LOCATION} tiene {weights_bytes}.")
 
 
 # --- Trozos, licencias y manifiesto ------------------------------------------
@@ -420,11 +482,12 @@ def main() -> None:
     del weights1024
     weights16 = np.frombuffer(weights32, dtype="<f4").astype("<f2").tobytes()
     # Los grafos apuntan a pesos fp32; el navegador los arma desde fp16.
-    if len(weights32) != 2 * len(weights16):
-        fail("El tamaño de los pesos fp32 no es el doble del de fp16.")
+    for graph in (graph512, graph1024):
+        check_external_layout(graph, len(weights32))
 
     check_equivalence(paths["birefnet512"], graph512, weights32, weights16)
     del weights32
+    check_runs_1024(graph1024, weights16)
 
     assembled = {
         "weights": (weights16, "gzip-shuffle16", "birefnet"),
