@@ -1,17 +1,23 @@
-import type {
-  ModelChunk,
-  ModelFile,
-  ModelFileId,
-  ModelManifest,
+import {
+  unshuffle16,
+  type ModelChunk,
+  type ModelFile,
+  type ModelFileId,
+  type ModelManifest,
 } from '../../model';
 import type { ModelError, Result } from '../types';
 
-// Baja, verifica, guarda y arma los archivos del modelo (ADR 0016, 0018;
-// docs/specs/2026-11-30-motor-rapido.md). Corre en el worker del motor.
+// Baja, verifica, guarda y arma los archivos del modelo (ADR 0016, 0018,
+// 0023; docs/specs/2026-11-30-normal-y-detalle.md). Corre en el worker del
+// motor.
 // - Cada trozo se verifica por SHA-256 al bajarlo y al leerlo de OPFS.
 // - Un trozo dañado se baja una vez más; si vuelve a fallar,
 //   `integrity-failed`.
-// - OPFS es un caché: si falta o se llena, el modelo se usa desde la memoria.
+// - Los trozos de la visita viven en memoria: cambiar de calidad o procesar
+//   otra foto no vuelve a bajarlos.
+// - OPFS se usa solo si la persona eligió guardar (`setKeep(true)`). Si no,
+//   los trozos se piden con `no-store`, para que el navegador tampoco los
+//   guarde en su caché HTTP.
 // - Nunca se pide almacenamiento persistente (ADR 0018).
 
 export interface StoreDeps {
@@ -96,6 +102,12 @@ async function gunzip(chunks: Uint8Array[]): Promise<Uint8Array> {
 
 export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
   const files = manifest.files as Partial<Record<ModelFileId, ModelFile>>;
+  // La respuesta a "¿Guardar la calidad?": null mientras no responde.
+  let keep: boolean | null = null;
+  // Los trozos de la visita, ya verificados, por `carpeta/nombre`.
+  const memory = new Map<string, Uint8Array>();
+  const keyOf = (file: ModelFile, chunk: ModelChunk) =>
+    `${file.dir}/${chunk.name}`;
 
   async function modelsDir(create: boolean) {
     try {
@@ -180,14 +192,12 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
   ): Promise<Uint8Array> {
     const url = `/${MODELS}/${file.dir}/${chunk.name}`;
     for (let attempt = 0; attempt < 2; attempt++) {
-      // `/modelo/*` va con caché `immutable`: el reintento se lo salta, o
-      // traería los mismos bytes dañados.
-      const data = await download(
-        url,
-        onBytes,
-        signal,
-        attempt === 0 ? undefined : 'reload',
-      );
+      // Sin "Guardar", nada queda en el caché HTTP. Con "Guardar", el
+      // reintento se salta el caché `immutable`, o traería los mismos bytes
+      // dañados.
+      const cache: RequestCache | undefined =
+        keep !== true ? 'no-store' : attempt === 0 ? undefined : 'reload';
+      const data = await download(url, onBytes, signal, cache);
       if (await matches(data, chunk)) return data;
     }
     throw new LoadError('integrity-failed');
@@ -199,26 +209,27 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
     signal: AbortSignal,
   ): Promise<Result<Uint8Array, ModelError>> {
     const file = files[id];
-    // El rearmado de los pesos fp16 (gzip-shuffle16) llega en el #51.
-    if (!file || file.encoding !== 'gzip') {
-      return { ok: false, error: { kind: 'unexpected' } };
-    }
+    if (!file) return { ok: false, error: { kind: 'unexpected' } };
     try {
-      const folder = await folderOf(file, true);
+      const folder = keep === true ? await folderOf(file, true) : null;
       const chunks: Uint8Array[] = [];
       for (const chunk of file.chunks) {
         if (signal.aborted) throw new LoadError('aborted');
-        let data = await readStored(folder, chunk);
+        const key = keyOf(file, chunk);
+        let data = memory.get(key) ?? (await readStored(folder, chunk));
         if (!data) {
           data = await fetchChunk(file, chunk, onBytes, signal);
           // Sin espacio u OPFS roto: se sigue desde la memoria.
           if (folder) await writeFile(folder, chunk.name, data).catch(() => {});
         }
+        memory.set(key, data);
         chunks.push(data);
       }
       let assembled: Uint8Array;
       try {
-        assembled = await gunzip(chunks);
+        const packed = await gunzip(chunks);
+        assembled =
+          file.encoding === 'gzip-shuffle16' ? unshuffle16(packed) : packed;
       } catch {
         throw new LoadError('integrity-failed');
       }
@@ -237,8 +248,23 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
   }
 
   return {
+    // La respuesta a "¿Guardar la calidad?". Con `true`, lo que está en
+    // memoria se escribe en OPFS (la persona pudo responder después de la
+    // descarga).
+    async setKeep(value: boolean | null): Promise<void> {
+      keep = value;
+      if (keep !== true) return;
+      for (const [key, data] of memory) {
+        const [dir, name] = key.split('/') as [string, string];
+        const file = Object.values(files).find((each) => each.dir === dir);
+        const folder = file ? await folderOf(file, true) : null;
+        if (folder) await writeFile(folder, name, data).catch(() => {});
+      }
+    },
     // Archivos con todos sus trozos en OPFS. No verifica: eso pasa al leer.
+    // Sin "Guardar" no hay nada guardado que contar.
     async stored(): Promise<ModelFileId[]> {
+      if (keep !== true) return [];
       const models = await modelsDir(false);
       if (!models) return [];
       const result: ModelFileId[] = [];
@@ -259,15 +285,18 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
       return result;
     },
     load,
-    // Bytes que todavía hay que bajar: los trozos que no están en OPFS. Para
-    // el total de la barra de progreso.
+    // Bytes que todavía hay que bajar: los trozos que no están en memoria ni
+    // en OPFS. Para el total de la barra de progreso.
     async missingBytes(id: ModelFileId): Promise<number> {
       const file = files[id];
       if (!file) return 0;
-      const folder = await folderOf(file, false);
+      const folder = keep === true ? await folderOf(file, false) : null;
       const names = folder ? await listNames(folder).catch(() => []) : [];
       return file.chunks
-        .filter((chunk) => !names.includes(chunk.name))
+        .filter(
+          (chunk) =>
+            !memory.has(keyOf(file, chunk)) && !names.includes(chunk.name),
+        )
         .reduce((sum, chunk) => sum + chunk.bytes, 0);
     },
     // Borra las carpetas de versiones del modelo que ya no están en el
