@@ -157,6 +157,24 @@ describe('createComposer', () => {
     result.value.preview.close();
   });
 
+  it('accepts a background from reactive state', async () => {
+    // El estado de Svelte entrega un Proxy, y postMessage no puede clonarlo.
+    const composer = createComposer();
+    const reactive = new Proxy(
+      { kind: 'color', color: '#ffffff' } as const,
+      {},
+    );
+    const result = await composer.compose(
+      new File([await jpegWithExif(1)], 'a.jpg'),
+      mask(),
+      reactive,
+      50,
+    );
+    composer.dispose();
+    expect(result.ok).toBe(true);
+    if (result.ok) result.value.preview.close();
+  });
+
   it('fails as unexpected when the file is not an image', async () => {
     const composer = createComposer();
     const result = await composer.compose(

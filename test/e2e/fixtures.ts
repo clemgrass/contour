@@ -34,9 +34,13 @@ export const test = base.extend<{ cspViolations: void; pageProblems: void }>({
         });
       });
       await use();
-      const kept = await page.evaluate(() =>
-        window.__prerendered ? window.__prerendered.isConnected : null,
-      );
+      // Los tests del aviso al salir cierran la página: ahí ya no hay qué
+      // consultar, pero los errores anotados igual cuentan.
+      const kept = page.isClosed()
+        ? null
+        : await page.evaluate(() =>
+            window.__prerendered ? window.__prerendered.isConnected : null,
+          );
       if (kept === false) {
         problems.push('Svelte no hidrató: volvió a montar sobre el prerender');
       }
@@ -48,7 +52,9 @@ export const test = base.extend<{ cspViolations: void; pageProblems: void }>({
     async ({ page }, use) => {
       await installCspRecorder(page);
       await use();
-      const violations = await readCspViolations(page);
+      // Con la página cerrada no se puede leer; esos tests recorren antes el
+      // mismo flujo que otros tests sí revisan.
+      const violations = page.isClosed() ? [] : await readCspViolations(page);
       const detail = violations
         .map((v) => `- ${v.directive}: ${v.blockedURI} (${v.sourceFile})`)
         .join('\n');

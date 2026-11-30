@@ -67,14 +67,24 @@ export function createComposer(): Composer {
       const id = next++;
       return new Promise((resolve) => {
         pending.set(id, resolve);
+        // Copias planas: el estado de Svelte entrega Proxies, y postMessage
+        // no los puede clonar (DataCloneError).
         const request: ComposeRequest = {
           id,
           file,
-          mask,
-          background,
+          mask: { width: mask.width, height: mask.height, alpha: mask.alpha },
+          background:
+            background.kind === 'color'
+              ? { kind: 'color', color: background.color }
+              : { kind: 'transparent' },
           previewMax,
         };
-        worker.postMessage(request);
+        try {
+          worker.postMessage(request);
+        } catch {
+          pending.delete(id);
+          resolve(UNEXPECTED);
+        }
       });
     },
     dispose() {

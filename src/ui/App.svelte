@@ -38,6 +38,12 @@
   const add = (files: FileList) => session.add(files, quality);
 
   // Al volver a la pantalla vacía, el foco va a "Elegir fotos".
+  // Aviso del navegador al salir con una foto en proceso o sin descargar
+  // (spec de la app, "Salir de la página").
+  function beforeunload(event: BeforeUnloadEvent) {
+    if (session.hasUnsaved) event.preventDefault();
+  }
+
   function clear() {
     session.clear();
     returning = true;
@@ -86,6 +92,7 @@
 </script>
 
 <svelte:window
+  onbeforeunload={beforeunload}
   ondragenter={dragenter}
   ondragleave={dragleave}
   ondragover={dragover}
@@ -101,6 +108,9 @@
         {lang}
         photo={session.photo}
         preview={session.preview}
+        result={session.result}
+        onbackground={(next) => session.setBackground(next)}
+        ondownload={() => session.markDownloaded()}
         onclear={clear}
       />
     {:else}
