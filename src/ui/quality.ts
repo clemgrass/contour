@@ -1,11 +1,10 @@
+import type { Quality } from '../segmentation';
 import type { Lang } from './i18n';
 
 // Las tres calidades (ADR 0014) y la que viene elegida según el equipo
 // (spec de la app, "Calidad").
 
-export type Quality = 'fast' | 'normal' | 'detail';
-
-export const QUALITIES: readonly Quality[] = ['fast', 'normal', 'detail'];
+export { QUALITIES, type Quality } from '../segmentation';
 
 // Segundos por foto medidos en el notebook de referencia (ADR 0015). Después
 // de la primera foto, la app mostrará el promedio de este equipo (#27).
