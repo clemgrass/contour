@@ -13,6 +13,11 @@ export function pagePath(lang: Lang): '/' | '/en/' {
   return PATHS[lang];
 }
 
+// Imagen de la vista previa al compartir, una por idioma (scripts/og.ts).
+export function ogImagePath(lang: Lang): '/og-es.png' | '/og-en.png' {
+  return lang === 'es' ? '/og-es.png' : '/og-en.png';
+}
+
 // `origin` llega sin barra final.
 export function pageUrl(lang: Lang, origin: string): string {
   return origin + pagePath(lang);
@@ -60,6 +65,10 @@ export function seoHead(lang: Lang, origin: string): string {
     metaTag('property', 'og:title', messages.metaTitle),
     metaTag('property', 'og:description', messages.metaDescription),
     metaTag('property', 'og:url', url),
+    metaTag('property', 'og:image', origin + ogImagePath(lang)),
+    metaTag('property', 'og:image:width', '1200'),
+    metaTag('property', 'og:image:height', '630'),
+    metaTag('property', 'og:image:alt', messages.ogImageAlt),
     metaTag('name', 'twitter:card', 'summary_large_image'),
     `<script type="application/ld+json">${jsonLd(website)}</script>`,
   ].join('\n    ');

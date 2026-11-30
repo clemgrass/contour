@@ -11,6 +11,22 @@ export const es = {
   langHintClose: 'Cerrar',
   themeToggle: 'Cambiar tema',
   heroLead: 'Gratis y sin cuentas. Tus fotos nunca salen de tu equipo.',
+  qualityLegend: 'Calidad',
+  qualityHint: 'Puedes cambiarla después',
+  qualityRecommended: 'Recomendada aquí',
+  qualityDetailWarning:
+    'En celulares, Máximo detalle puede cerrar la página por falta de memoria',
+  fastName: 'Rápido',
+  fastDesc: 'Para equipos con poca memoria o cuando hay apuro.',
+  normalName: 'Normal',
+  normalDesc: 'Para la mayoría de las fotos.',
+  detailName: 'Máximo detalle',
+  detailDesc: 'Para pelo y bordes finos. Mejor en un computador.',
+  pickPhotos: 'Elegir fotos',
+  dropHint: 'o arrástralas aquí · JPEG, PNG o WebP',
+  soon: 'Muy pronto',
+  privacyLine: 'Todo ocurre en tu navegador.',
+  ogImageAlt: 'Contour: quita el fondo de tus fotos en el navegador',
 };
 
 export type Messages = Record<keyof typeof es, string>;

@@ -1,0 +1,108 @@
+<script lang="ts">
+  import { PICKING_ENABLED } from './features';
+  import { t, type Lang } from './i18n';
+
+  let { lang }: { lang: Lang } = $props();
+  const messages = $derived(t(lang));
+</script>
+
+<section class="drop">
+  <span class="drop-ic">
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.8"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M12 15V4M7 9l5-5 5 5" />
+      <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </svg>
+  </span>
+  <!-- Nunca un botón que parezca funcionar y no haga nada: desactivado y con
+  "Muy pronto" hasta que exista el motor (spec de la app). -->
+  <button class="btn primary" type="button" disabled={!PICKING_ENABLED}>
+    {messages.pickPhotos}
+  </button>
+  {#if !PICKING_ENABLED}
+    <span class="tag">{messages.soon}</span>
+  {/if}
+  <p class="drop-hint">{messages.dropHint}</p>
+</section>
+
+<style>
+  .drop {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    padding: var(--space-5) var(--space-4);
+    border-radius: var(--r);
+    background: var(--surface);
+    text-align: center;
+  }
+
+  .drop-ic {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--r-pill);
+    background: var(--bg);
+    color: var(--link);
+  }
+
+  .btn {
+    min-height: 44px;
+    padding: 11px 20px;
+    border: 0;
+    border-radius: var(--r-pill);
+    font-size: 14.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+      transform var(--dur-press) var(--ease-out),
+      filter var(--dur-fast) var(--ease-out);
+  }
+
+  .primary {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+
+  .primary:hover:enabled {
+    filter: brightness(1.08);
+  }
+
+  .primary:active:enabled {
+    transform: scale(0.97);
+  }
+
+  .primary:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  .tag {
+    padding: 1px 7px;
+    border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--link) 12%, transparent);
+    color: var(--link);
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .drop-hint {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  @media (min-width: 768px) {
+    .drop {
+      padding: var(--space-8) var(--space-6);
+    }
+  }
+</style>

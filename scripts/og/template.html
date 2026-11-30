@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- Plantilla de la imagen de Open Graph (scripts/og.ts). Usa los tokens del
+tema claro y Figtree del sitio. No se publica: solo se captura. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      @font-face {
+        font-family: Figtree;
+        src: url('../../src/ui/fonts/figtree.woff2') format('woff2');
+        font-weight: 400 700;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        display: grid;
+        grid-template-columns: 1fr 360px;
+        align-items: center;
+        gap: 64px;
+        width: 1200px;
+        height: 630px;
+        margin: 0;
+        padding: 72px 80px;
+        background: #ffffff;
+        color: #1d1d1f;
+        font-family: Figtree, sans-serif;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        margin-bottom: 56px;
+        font-size: 30px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+
+      h1 {
+        margin: 0 0 24px;
+        font-size: 76px;
+        font-weight: 650;
+        line-height: 1.02;
+        letter-spacing: -0.03em;
+        text-wrap: balance;
+      }
+
+      p {
+        margin: 0;
+        color: #636366;
+        font-size: 30px;
+        line-height: 1.35;
+        text-wrap: balance;
+      }
+
+      /* Un sujeto sobre el damero del fondo transparente: lo que hace la
+         app, sin mostrar una foto de nadie. */
+      .tile {
+        display: grid;
+        place-items: center;
+        width: 360px;
+        height: 360px;
+        border-radius: 36px;
+        background: repeating-conic-gradient(#ebebef 0 25%, #ffffff 0 50%) 0 0 /
+          36px 36px;
+        box-shadow: inset 0 0 0 1px rgb(0 0 0 / 9%);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="brand">
+        <svg width="34" height="34" viewBox="0 0 20 20" aria-hidden="true">
+          <circle
+            cx="10"
+            cy="10"
+            r="8"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+          />
+          <path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor" />
+        </svg>
+        Contour
+      </div>
+      <h1 id="title"></h1>
+      <p id="lead"></p>
+    </main>
+    <div class="tile">
+      <svg width="200" height="200" viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r="8" fill="#0a66d8" />
+        <path d="M10 2a8 8 0 0 0 0 16z" fill="#1d1d1f" />
+      </svg>
+    </div>
+    <script>
+      const params = new URLSearchParams(location.search);
+      document.documentElement.lang = params.get('lang') ?? 'es';
+      document.getElementById('title').textContent = params.get('title');
+      document.getElementById('lead').textContent = params.get('lead');
+    </script>
+  </body>
+</html>
