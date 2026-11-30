@@ -8,9 +8,11 @@ import {
   parseHeaders,
 } from '../scripts/headers.ts';
 
-// La CSP de la ADR 0010, tal como la fija el spec del chequeo completo.
+// La CSP de la ADR 0010, tal como la fija el spec del chequeo completo, con
+// la política de Trusted Types `contour-worker` para el worker de
+// composición (autorizada por el usuario, issue 38).
 const CSP =
-  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html";
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html contour-worker";
 
 // Lo que Cloudflare debe servir según public/_headers. NEL y Report-To no
 // están: Cloudflare los agrega en workers.dev y no se pueden quitar (ADR 0017).
