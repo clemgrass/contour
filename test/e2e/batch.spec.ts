@@ -263,6 +263,10 @@ test('keeps INP under 200 ms during a batch of 10', async ({
     for (const swatch of swatches) {
       await page.getByRole('radio', { name: swatch }).check();
     }
+    // "Guardar todo" arma el ZIP en el hilo principal: solo junta Blobs.
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: /^Guardar/ }).click();
+    await download;
   }
 
   const worst = await page.evaluate(() =>
