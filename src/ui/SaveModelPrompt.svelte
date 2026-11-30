@@ -4,7 +4,9 @@
 
   // "¿Guardar la calidad para tus próximas visitas?" (ADR 0023). Aparece con
   // la primera descarga y no bloquea nada: el fondo se quita igual mientras
-  // la persona no responde. Va en el borde de abajo, como el aviso de idioma.
+  // la persona no responde. Va dentro de la página, al final de la vista, sin
+  // animación de entrada: con opacidad parcial, su texto no tendría el
+  // contraste mínimo.
   let {
     lang,
     quality,
@@ -56,7 +58,6 @@
     border-radius: var(--r);
     background: var(--surface);
     font-size: 13px;
-    animation: prompt-in var(--dur-base) var(--ease-out);
   }
 
   .title {
@@ -99,18 +100,5 @@
   .secondary {
     background: var(--surface-2);
     color: var(--fg);
-  }
-
-  @keyframes prompt-in {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .prompt {
-      animation: none;
-    }
   }
 </style>
