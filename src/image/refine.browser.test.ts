@@ -62,7 +62,12 @@ function photoFor(mask: MaskData, width: number, height: number) {
 }
 
 // Desvío máximo del borde compuesto sobre blanco frente a lo esperado.
-function haloOverWhite(canvas: OffscreenCanvas, alpha: Float32Array): number {
+// `cutoff` deja afuera los α casi 0 o casi 1, donde el desvío es mínimo.
+function haloOverWhite(
+  canvas: OffscreenCanvas,
+  alpha: Float32Array,
+  cutoff = 0.02,
+): number {
   const data = canvas
     .getContext('2d')
     ?.getImageData(0, 0, canvas.width, canvas.height).data;
@@ -70,7 +75,7 @@ function haloOverWhite(canvas: OffscreenCanvas, alpha: Float32Array): number {
   let worst = 0;
   for (let i = 0; i < alpha.length; i++) {
     const a = alpha[i] ?? 0;
-    if (a <= 0.02 || a >= 0.98) continue;
+    if (a <= cutoff || a >= 1 - cutoff) continue;
     for (let c = 0; c < 3; c++) {
       const want = a * (F0[c] ?? 0) + (1 - a) * 255;
       worst = Math.max(worst, Math.abs((data[i * 4 + c] ?? 0) - want));
@@ -151,6 +156,35 @@ describe('refineEdges', () => {
       const { photo } = photoFor(circleMask(20, 20, 2), width, height);
       const canvas = composeOnto(photo, circleMask(20, 20, 2), WHITE);
       expect([canvas.width, canvas.height]).toEqual([width, height]);
+    }
+  });
+
+  // Lo que pasa con casi todas las fotos reales: la primera pasada corre
+  // reducida (2400 px → 1024) y F₁ y B̂₁ se interpolan de vuelta.
+  it('removes the halo when the first pass runs reduced', () => {
+    const wide = circleMask(600, 400, 2);
+    const { photo, alpha } = photoFor(wide, 2400, 1600);
+    expect(
+      haloOverWhite(composeOnto(photo, wide, WHITE), alpha),
+    ).toBeLessThanOrEqual(4);
+  });
+
+  // Foto más chica que la máscara: al achicarla, el suavizado podría mezclar
+  // píxeles de máscara más allá de la holgura del filtro de teselas
+  // (revisión final). Bordes alrededor de la costura de teselas en x = 256.
+  it('corrects the edge when the photo is smaller than the mask', () => {
+    for (let edgeAt = 650; edgeAt <= 660; edgeAt += 2) {
+      const edge: MaskData = {
+        width: 1024,
+        height: 1024,
+        alpha: new Uint8ClampedArray(1024 * 1024),
+      };
+      for (let y = 0; y < 1024; y++) {
+        edge.alpha.fill(255, y * 1024, y * 1024 + edgeAt);
+      }
+      const { photo, alpha } = photoFor(edge, 400, 300);
+      const canvas = composeOnto(photo, edge, WHITE);
+      expect(haloOverWhite(canvas, alpha, 0)).toBeLessThanOrEqual(4);
     }
   });
 
