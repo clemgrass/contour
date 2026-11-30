@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import type { Background } from '../image';
   import type { Quality } from '../segmentation';
   import DropOverlay from './DropOverlay.svelte';
   import DropZone from './DropZone.svelte';
@@ -109,7 +110,7 @@
         photo={session.photo}
         preview={session.preview}
         result={session.result}
-        onbackground={(next) => session.setBackground(next)}
+        onbackground={(next: Background) => session.setBackground(next)}
         ondownload={() => session.markDownloaded()}
         onclear={clear}
       />
