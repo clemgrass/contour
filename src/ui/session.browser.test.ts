@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { InputError, Photo } from '../image';
+import type {
+  Background,
+  Composed,
+  Composer,
+  InputError,
+  Photo,
+} from '../image';
 import type { Mask, Result, Segmenter, SegmentError } from '../segmentation';
 import { createSession } from './session.svelte';
 
@@ -50,6 +56,47 @@ function readsAs(photo: ImageBitmap) {
 
 const settle = () => vi.waitFor(() => Promise.resolve());
 
+// Un composer que responde cuando el test lo decide, y anota cada pedido.
+function controlledComposer() {
+  const calls: Background[] = [];
+  const waiting: ((value: Composed) => void)[] = [];
+  const composer: Composer = {
+    compose: (_file, _mask, background) => {
+      calls.push(background);
+      return new Promise((resolve) => {
+        waiting.push((value) => resolve({ ok: true, value }));
+      });
+    },
+    dispose: () => {},
+  };
+  const answer = () => {
+    const preview = bitmap();
+    waiting.shift()?.({
+      png: new Blob(['png'], { type: 'image/png' }),
+      preview,
+      width: 60,
+      height: 40,
+    });
+    return preview;
+  };
+  return { composer, calls, answer };
+}
+
+// Responde enseguida: para los tests que no miran la composición.
+const instantComposer = (): Composer => ({
+  compose: () =>
+    Promise.resolve({
+      ok: true,
+      value: {
+        png: new Blob(['png']),
+        preview: bitmap(),
+        width: 60,
+        height: 40,
+      },
+    }),
+  dispose: () => {},
+});
+
 describe('createSession', () => {
   it('closes the photo bitmap once when done', async () => {
     const photo = bitmap();
@@ -58,6 +105,7 @@ describe('createSession', () => {
     const session = createSession({
       readPhoto: readsAs(photo),
       loadSegmenter: () => Promise.resolve(control.segmenter),
+      createComposer: instantComposer,
     });
     session.add([file('a.png')], 'normal');
     await vi.waitFor(() => expect(session.photo?.status).toBe('processing'));
@@ -72,6 +120,7 @@ describe('createSession', () => {
     const session = createSession({
       readPhoto: readsAs(bitmap()),
       loadSegmenter: () => Promise.resolve(control.segmenter),
+      createComposer: instantComposer,
     });
     session.add([file('a.png')], 'normal');
     await vi.waitFor(() => expect(session.preview).not.toBeNull());
@@ -86,6 +135,7 @@ describe('createSession', () => {
     const session = createSession({
       readPhoto: readsAs(bitmap()),
       loadSegmenter: () => Promise.resolve(control.segmenter),
+      createComposer: instantComposer,
     });
     session.add([file('a.png')], 'normal');
     await vi.waitFor(() => expect(session.photo?.status).toBe('processing'));
@@ -103,6 +153,7 @@ describe('createSession', () => {
     const session = createSession({
       readPhoto: (f) => readsAs(photos.shift() ?? bitmap())(f),
       loadSegmenter: () => Promise.resolve(control.segmenter),
+      createComposer: instantComposer,
     });
     session.add([file('primera.png')], 'normal');
     await vi.waitFor(() => expect(session.photo?.status).toBe('processing'));
@@ -117,6 +168,7 @@ describe('createSession', () => {
       readPhoto: () =>
         Promise.reject(new DOMException('gone', 'NotReadableError')),
       loadSegmenter: () => Promise.resolve(null),
+      createComposer: instantComposer,
     });
     session.add([file('carpeta')], 'normal');
     await vi.waitFor(() => expect(session.photo?.status).toBe('failed'));
@@ -134,10 +186,99 @@ describe('createSession', () => {
     const session = createSession({
       readPhoto: readsAs(bitmap()),
       loadSegmenter: () => Promise.resolve(segmenter),
+      createComposer: instantComposer,
     });
     session.add([file('a.png')], 'normal');
     await vi.waitFor(() => expect(session.photo?.status).toBe('failed'));
     expect(clear).toHaveBeenCalled();
     clear.mockRestore();
+  });
+
+  it('composes before marking the photo done', async () => {
+    const segment = controlledSegmenter();
+    const compose = controlledComposer();
+    const session = createSession({
+      readPhoto: readsAs(bitmap()),
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: () => compose.composer,
+    });
+    session.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(session.photo?.status).toBe('processing'));
+    segment.finish();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(1));
+    expect(compose.calls[0]).toEqual({ kind: 'transparent' });
+    expect(session.photo?.status).toBe('processing');
+    compose.answer();
+    await vi.waitFor(() => expect(session.photo?.status).toBe('done'));
+    expect(session.result?.png.type).toBe('image/png');
+  });
+
+  it('recomposes on a new background and keeps the last one', async () => {
+    const segment = controlledSegmenter();
+    const compose = controlledComposer();
+    const session = createSession({
+      readPhoto: readsAs(bitmap()),
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: () => compose.composer,
+    });
+    session.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(session.photo?.status).toBe('processing'));
+    segment.finish();
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(1));
+    const first = compose.answer();
+    await vi.waitFor(() => expect(session.photo?.status).toBe('done'));
+
+    const white = { kind: 'color', color: '#ffffff' } as const;
+    const black = { kind: 'color', color: '#000000' } as const;
+    session.setBackground(white);
+    session.setBackground(black);
+    expect(session.photo?.background).toEqual(black);
+    expect(session.photo?.composing).toBe(true);
+    await vi.waitFor(() => expect(compose.calls).toHaveLength(3));
+    // Responde primero el pedido viejo (blanco): se descarta.
+    const stale = compose.answer();
+    const last = compose.answer();
+    await vi.waitFor(() => expect(session.photo?.composing).toBe(false));
+    expect(session.result?.preview).toBe(last);
+    expect(stale.width).toBe(0);
+    expect(first.width).toBe(0);
+  });
+
+  it('knows when there is something unsaved', async () => {
+    const segment = controlledSegmenter();
+    const session = createSession({
+      readPhoto: readsAs(bitmap()),
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: instantComposer,
+    });
+    expect(session.hasUnsaved).toBe(false);
+    session.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(session.photo?.status).toBe('processing'));
+    expect(session.hasUnsaved).toBe(true);
+    segment.finish();
+    await vi.waitFor(() => expect(session.photo?.status).toBe('done'));
+    expect(session.hasUnsaved).toBe(true);
+    session.markDownloaded();
+    expect(session.hasUnsaved).toBe(false);
+    // Otro fondo es otro PNG: vuelve a quedar sin descargar.
+    session.setBackground({ kind: 'color', color: '#ffffff' });
+    expect(session.hasUnsaved).toBe(true);
+  });
+
+  it('releases the result on clear', async () => {
+    const segment = controlledSegmenter();
+    const session = createSession({
+      readPhoto: readsAs(bitmap()),
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: instantComposer,
+    });
+    session.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(session.photo?.status).toBe('processing'));
+    segment.finish();
+    await vi.waitFor(() => expect(session.result).not.toBeNull());
+    const preview = session.result?.preview;
+    session.clear();
+    expect(session.result).toBeNull();
+    expect(preview?.width).toBe(0);
   });
 });

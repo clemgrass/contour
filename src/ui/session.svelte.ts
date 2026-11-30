@@ -1,4 +1,13 @@
-import { readPhoto, type InputError, type Photo } from '../image';
+import {
+  createComposer,
+  readPhoto,
+  type Background,
+  type Composed,
+  type Composer,
+  type InputError,
+  type MaskData,
+  type Photo,
+} from '../image';
 import {
   loadSegmenter,
   type Quality,
@@ -31,11 +40,17 @@ export interface CurrentPhoto {
   fraction: number;
   progress: number;
   download?: { loaded: number; total: number };
+  // El fondo vale para el resultado; cambiarlo recompone sin volver a quitar
+  // el fondo (spec de la app, "Fondo").
+  background: Background;
+  composing: boolean;
+  downloaded: boolean;
 }
 
 export interface SessionDeps {
   readPhoto: (file: File) => Promise<Result<Photo, InputError>>;
   loadSegmenter: () => Promise<Segmenter | null>;
+  createComposer: () => Composer;
 }
 
 // La vista previa mide como máximo esto por lado: nunca se dibuja el
@@ -43,19 +58,39 @@ export interface SessionDeps {
 const PREVIEW_MAX = 1024;
 
 export function createSession(
-  deps: SessionDeps = { readPhoto, loadSegmenter },
+  deps: SessionDeps = { readPhoto, loadSegmenter, createComposer },
 ) {
   let photo = $state<CurrentPhoto | null>(null);
   // Fuera de $state: un ImageBitmap no se vuelve reactivo.
   let preview = $state.raw<ImageBitmap | null>(null);
+  // El PNG ya codificado y su vista previa: se codifica al quedar lista,
+  // no al descargar (spec de la app, "Guardar todo").
+  let result = $state.raw<Composed | null>(null);
   let controller: AbortController | null = null;
   let segmenter: Promise<Segmenter | null> | null = null;
+  let composer: Composer | null = null;
+  // El original y la máscara, para recomponer con otro fondo.
+  let source: { file: File; mask: MaskData } | null = null;
+  // Cada composición lleva un número: solo vale la última.
+  let composition = 0;
+
+  const getComposer = () => (composer ??= deps.createComposer());
+
+  function setResult(next: Composed | null) {
+    result?.preview.close();
+    result = next;
+  }
 
   function clear() {
     controller?.abort();
     controller = null;
+    composition += 1;
     preview?.close();
     preview = null;
+    setResult(null);
+    composer?.dispose();
+    composer = null;
+    source = null;
     photo = null;
   }
 
@@ -79,6 +114,9 @@ export function createSession(
       step: 'segment',
       fraction: 0,
       progress: 0,
+      background: { kind: 'transparent' },
+      composing: false,
+      downloaded: false,
     };
     const current = photo;
 
@@ -149,6 +187,21 @@ export function createSession(
       if (signal.aborted) return;
       if (!mask.ok) return fail(current, { kind: 'unexpected' });
 
+      // Compone y codifica antes de marcarla lista.
+      source = { file, mask: mask.value };
+      const composed = await getComposer().compose(
+        file,
+        mask.value,
+        current.background,
+        PREVIEW_MAX,
+      );
+      if (signal.aborted) {
+        if (composed.ok) composed.value.preview.close();
+        return;
+      }
+      if (!composed.ok) return fail(current, { kind: 'unexpected' });
+      setResult(composed.value);
+
       current.status = nextStatus(current.status, 'finish');
       move(current, 'ready', 1);
     } catch {
@@ -160,9 +213,49 @@ export function createSession(
     }
   }
 
+  async function recompose(current: CurrentPhoto, from: typeof source) {
+    if (!from) return;
+    const mine = ++composition;
+    current.composing = true;
+    const composed = await getComposer().compose(
+      from.file,
+      from.mask,
+      current.background,
+      PREVIEW_MAX,
+    );
+    // Llegó otro fondo, o se limpió: esta composición ya no vale.
+    if (mine !== composition) {
+      if (composed.ok) composed.value.preview.close();
+      return;
+    }
+    current.composing = false;
+    if (!composed.ok) return fail(current, { kind: 'unexpected' });
+    setResult(composed.value);
+  }
+
   return {
     get photo() {
       return photo;
+    },
+    get result() {
+      return result;
+    },
+    // Hay que avisar al salir: una foto en proceso, o lista sin descargar
+    // (spec de la app, "Salir de la página").
+    get hasUnsaved() {
+      if (!photo) return false;
+      if (photo.status === 'done') return !photo.downloaded;
+      return photo.status !== 'failed';
+    },
+    setBackground(background: Background) {
+      if (!photo || photo.status !== 'done') return;
+      photo.background = background;
+      // Otro fondo es otro PNG: hay que volver a descargarlo.
+      photo.downloaded = false;
+      void recompose(photo, source);
+    },
+    markDownloaded() {
+      if (photo) photo.downloaded = true;
     },
     get preview() {
       return preview;
