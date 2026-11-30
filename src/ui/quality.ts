@@ -1,4 +1,4 @@
-import type { Quality } from '../segmentation';
+import { QUALITIES, type Quality } from '../segmentation';
 import type { Lang } from './i18n';
 
 // Las tres calidades (ADR 0014) y la que viene elegida según el equipo
@@ -16,14 +16,20 @@ export const SECONDS: Record<Quality, number> = {
 
 // Con 4 GB o menos, o sin el dato y con pantalla táctil (como un iPhone):
 // Rápido. Si no, Normal. Se revisa al probar Normal en un celular real.
-export function defaultQuality(env: {
-  deviceMemory?: number;
-  coarsePointer: boolean;
-}): Quality {
-  if (env.deviceMemory !== undefined) {
-    return env.deviceMemory <= 4 ? 'fast' : 'normal';
-  }
-  return env.coarsePointer ? 'fast' : 'normal';
+// Si la elegida no está disponible, la primera que sí.
+export function defaultQuality(
+  env: { deviceMemory?: number; coarsePointer: boolean },
+  available: readonly Quality[] = QUALITIES,
+): Quality {
+  const byDevice =
+    env.deviceMemory !== undefined
+      ? env.deviceMemory <= 4
+        ? 'fast'
+        : 'normal'
+      : env.coarsePointer
+        ? 'fast'
+        : 'normal';
+  return available.includes(byDevice) ? byDevice : (available[0] ?? 'fast');
 }
 
 // Con palabras y no con "≈", que Figtree no trae (decisión del usuario,

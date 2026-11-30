@@ -49,3 +49,21 @@ describe('aboutSeconds', () => {
     expect(SECONDS).toEqual({ fast: 1, normal: 4, detail: 22 });
   });
 });
+
+// Hasta el #51, producción solo tiene Rápido (decisión del usuario,
+// 2026-11-30): la recomendada nunca es una calidad que no está.
+describe('defaultQuality with the available qualities', () => {
+  it('falls back to the first available quality', () => {
+    expect(defaultQuality({ coarsePointer: false }, ['fast'])).toBe('fast');
+    expect(
+      defaultQuality({ deviceMemory: 8, coarsePointer: false }, ['fast']),
+    ).toBe('fast');
+  });
+
+  it('keeps the rule when every quality is available', () => {
+    expect(defaultQuality({ coarsePointer: false })).toBe('normal');
+    expect(
+      defaultQuality({ coarsePointer: false }, ['fast', 'normal', 'detail']),
+    ).toBe('normal');
+  });
+});

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { PICKING_ENABLED } from './features';
   import { t, type Lang } from './i18n';
 
   // `focusOnMount`: App la pide al volver de la vista de la foto, para que el
@@ -46,32 +45,24 @@
       <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
     </svg>
   </span>
-  <!-- Nunca un botón que parezca funcionar y no haga nada: desactivado y con
-  "Muy pronto" hasta que exista el motor (spec de la app). -->
   <button
     bind:this={button}
     class="btn primary"
     type="button"
-    disabled={!PICKING_ENABLED}
     onclick={() => input?.click()}
   >
     {messages.pickPhotos}
   </button>
-  {#if PICKING_ENABLED}
-    <!-- El tipo real se revisa por los bytes (ADR 0010): `accept` solo
-    ordena el selector del sistema. -->
-    <input
-      bind:this={input}
-      type="file"
-      accept="image/jpeg,image/png,image/webp"
-      multiple
-      hidden
-      onchange={chosen}
-    />
-  {/if}
-  {#if !PICKING_ENABLED}
-    <span class="tag">{messages.soon}</span>
-  {/if}
+  <!-- El tipo real se revisa por los bytes (ADR 0010): `accept` solo ordena
+  el selector del sistema. -->
+  <input
+    bind:this={input}
+    type="file"
+    accept="image/jpeg,image/png,image/webp"
+    multiple
+    hidden
+    onchange={chosen}
+  />
   <p class="drop-hint">{messages.dropHint}</p>
 </section>
 
@@ -125,15 +116,6 @@
   .primary:disabled {
     opacity: 0.5;
     cursor: not-allowed;
-  }
-
-  .tag {
-    padding: 1px 7px;
-    border-radius: var(--r-pill);
-    background: color-mix(in srgb, var(--link) 12%, transparent);
-    color: var(--link);
-    font-size: 12px;
-    font-weight: 600;
   }
 
   .drop-hint {
