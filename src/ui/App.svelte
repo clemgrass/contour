@@ -60,10 +60,20 @@
 
   // En el celular, abrir una foto agrega un paso al historial y "atrás"
   // vuelve a la lista (spec de la app, "Lote").
+  // Cada paso lleva la carga de la página que lo creó: los ids vuelven a
+  // empezar al recargar, y un paso viejo nunca abre otra foto.
   const KEY = 'contourPhoto';
-  const openInHistory = () =>
-    typeof (history.state as Record<string, unknown> | null)?.[KEY] ===
-    'number';
+  const LOAD = Math.random().toString(36).slice(2);
+  function photoIn(state: unknown): number | null {
+    const entry = (state as Record<string, unknown> | null)?.[KEY] as
+      { id?: unknown; load?: unknown } | undefined;
+    return entry?.load === LOAD && typeof entry.id === 'number'
+      ? entry.id
+      : null;
+  }
+  const pushPhoto = (id: number) =>
+    history.pushState({ [KEY]: { id, load: LOAD } }, '');
+  const openInHistory = () => photoIn(history.state) !== null;
   // La fila de la foto que estaba abierta recibe el foco al volver.
   let focusId = $state<number | null>(null);
   // Elegir en la columna no mueve el foco fuera de la lista.
@@ -71,7 +81,7 @@
 
   function open(id: number) {
     focusView = !wide;
-    if (!wide) history.pushState({ [KEY]: id }, '');
+    if (!wide) pushPhoto(id);
     batch.select(id);
   }
 
@@ -82,10 +92,10 @@
   }
 
   function popstate(event: PopStateEvent) {
-    const id = (event.state as Record<string, unknown> | null)?.[KEY];
+    const id = photoIn(event.state);
     const known = batch.items.some((photo) => photo.id === id);
     if (!known) focusId = shown?.id ?? null;
-    batch.select(known && typeof id === 'number' ? id : null);
+    batch.select(known ? id : null);
   }
 
   function add(files: FileList) {
@@ -96,7 +106,7 @@
     // abierta y "atrás" lleva a la lista.
     const [first] = before;
     if (before.length === 1 && first && !wide && batch.selectedId === null) {
-      history.pushState({ [KEY]: first.id }, '');
+      pushPhoto(first.id);
       batch.select(first.id);
     }
   }

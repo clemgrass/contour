@@ -131,6 +131,8 @@ export function createBatch(
   function setResult(photo: BatchPhoto, composed: Composed, used: Background) {
     photo.result?.preview.close();
     photo.result = composed;
+    // Un fondo que falló antes y ahora se compuso vuelve a valer.
+    failedWith.delete(photo.id);
     photo.composedWith = used;
     photo.composing = keyOf(used) !== keyOf(background);
     // Otro PNG: hay que volver a descargarlo.
@@ -174,20 +176,51 @@ export function createBatch(
     controllers.set(id, controller);
     const { signal } = controller;
 
-    let read: Awaited<ReturnType<SessionDeps['readPhoto']>>;
+    // Decodificar es lo que más memoria pide: nunca dos a la vez, tampoco
+    // si se quitó la foto en curso y su decodificación sigue (`decoding`).
+    let bitmap: ImageBitmap;
+    decoding += 1;
     try {
-      read = await deps.readPhoto(file);
-    } catch {
-      // Inesperado: se atrapa en el borde y se explica (ADR 0005).
-      if (!signal.aborted) fail(photo, { kind: 'unexpected' });
-      return;
+      let read: Awaited<ReturnType<SessionDeps['readPhoto']>>;
+      try {
+        read = await deps.readPhoto(file);
+      } catch {
+        // Inesperado: se atrapa en el borde y se explica (ADR 0005).
+        if (!signal.aborted) fail(photo, { kind: 'unexpected' });
+        return;
+      }
+      if (signal.aborted) {
+        if (read.ok) read.value.bitmap.close();
+        return;
+      }
+      if (!read.ok) return fail(photo, read.error);
+      bitmap = read.value.bitmap;
+      try {
+        const preview = await resized(bitmap, PREVIEW_MAX);
+        if (signal.aborted) {
+          preview.close();
+          bitmap.close();
+          return;
+        }
+        photo.preview?.close();
+        photo.preview = preview;
+        const thumb = await resized(preview, THUMB_MAX);
+        if (signal.aborted) {
+          thumb.close();
+          bitmap.close();
+          return;
+        }
+        photo.thumb?.close();
+        photo.thumb = thumb;
+      } catch {
+        bitmap.close();
+        if (!signal.aborted) fail(photo, { kind: 'unexpected' });
+        return;
+      }
+    } finally {
+      decoding -= 1;
+      pump();
     }
-    if (signal.aborted) {
-      if (read.ok) read.value.bitmap.close();
-      return;
-    }
-    if (!read.ok) return fail(photo, read.error);
-    const { bitmap } = read.value;
     let open = true;
     const release = () => {
       if (open) bitmap.close();
@@ -196,13 +229,6 @@ export function createBatch(
 
     let ticker: ReturnType<typeof setInterval> | undefined;
     try {
-      const preview = await resized(bitmap, PREVIEW_MAX);
-      if (signal.aborted) return preview.close();
-      photo.preview = preview;
-      const thumb = await resized(preview, THUMB_MAX);
-      if (signal.aborted) return thumb.close();
-      photo.thumb = thumb;
-
       const engine = await (segmenter ??= deps.loadSegmenter());
       if (signal.aborted) return;
       if (engine === null) return fail(photo, { kind: 'unexpected' });
@@ -272,8 +298,9 @@ export function createBatch(
   // motor tarde en enterarse: `turn` invalida el `finally` de la anterior.
   let runningId: number | null = null;
   let turn = 0;
+  let decoding = 0;
   function pump() {
-    if (runningId !== null) return;
+    if (runningId !== null || decoding > 0) return;
     const id = nextQueued(items);
     if (id === null) return;
     runningId = id;
@@ -413,6 +440,11 @@ export function createBatch(
         return;
       }
       photo.status = nextStatus(photo.status, 'retry');
+      // Se vuelve a decodificar en su turno: lo anterior se libera ya.
+      photo.preview?.close();
+      photo.preview = null;
+      photo.thumb?.close();
+      photo.thumb = null;
       delete photo.error;
       photo.steps = [];
       move(photo, 'segment', 0);

@@ -176,6 +176,24 @@ test.describe('mobile', () => {
     await expect(column(page).getByRole('listitem')).toHaveCount(2);
   });
 
+  // Un paso del historial de antes de recargar no abre otra foto: los ids
+  // vuelven a empezar con cada carga (revisión final).
+  test('ignores history from before a reload', async ({ page }) => {
+    page.on('dialog', (dialog) => void dialog.accept());
+    await start(page, '/', 'a.png', 'b.png');
+    await allReady(page, 2);
+    await row(page, 'b.png').click();
+    await page.reload();
+    await emptyChooser(page)
+      .first()
+      .setInputFiles(photos('x.png', 'y.png', 'z.png'));
+    await allReady(page, 3);
+    await row(page, 'x.png').click();
+    await back(page).click();
+    await expect(column(page).getByRole('listitem')).toHaveCount(3);
+    await expect(page.getByRole('heading', { name: 'y.png' })).toHaveCount(0);
+  });
+
   test('the first photo stays open when a second one arrives', async ({
     page,
   }) => {
@@ -252,4 +270,31 @@ test('keeps INP under 200 ms during a batch of 10', async ({
   );
   console.log(`Peor evento durante el lote: ${worst} ms`);
   expect(worst).toBeLessThanOrEqual(200);
+});
+
+// El aviso al salir cuenta todo el lote: también las fotos en cola, y no
+// solo la que se ve (spec de la app, "Salir de la página").
+test('warns before leaving while photos wait in the queue', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'La columna deja descargar la que se ve');
+  await start(page, '/', 'a.png', 'b.png');
+  await allReady(page, 2);
+  // Se descarga la que se ve; la otra sigue sin descargar.
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Descargar PNG' }).click();
+  await download;
+  await column(page)
+    .locator('input[type="file"]')
+    .setInputFiles(photos('c.png'));
+  const dialogs: string[] = [];
+  page.on('dialog', (dialog) => {
+    dialogs.push(dialog.type());
+    void dialog.accept();
+  });
+  const closed = page.waitForEvent('close');
+  await page.close({ runBeforeUnload: true });
+  await closed;
+  expect(dialogs).toEqual(['beforeunload']);
 });
