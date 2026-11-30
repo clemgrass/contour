@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { onMount } from 'svelte';
   import type { Background } from '../image';
   import AddPhotos from './AddPhotos.svelte';
@@ -24,6 +25,7 @@
     onretry,
     onback,
     onadd,
+    notice,
   }: {
     lang: Lang;
     photo: BatchPhoto;
@@ -38,6 +40,8 @@
     onback?: () => void;
     // Con una sola foto: sumar más sin volver al inicio.
     onadd?: (files: FileList) => void;
+    // "¿Guardar la calidad?": App la manda solo a una vista (ADR 0023).
+    notice?: Snippet;
   } = $props();
   const messages = $derived(t(lang));
 
@@ -204,6 +208,7 @@
   {#if onadd}
     <div class="add"><AddPhotos {lang} onfiles={onadd} /></div>
   {/if}
+  {@render notice?.()}
 </section>
 
 <style>

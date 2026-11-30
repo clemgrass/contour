@@ -25,23 +25,23 @@ test.beforeEach(() => {
   test.skip(test.info().project.name !== 'desktop', 'Se revisa una sola vez');
 });
 
-// Producción abre con Rápido; Normal y Máximo detalle llegan en el #51
-// (decisión del usuario, 2026-11-30).
 test('enables picking in production', () => {
   const html = readFileSync(join(PRODUCTION, 'index.html'), 'utf8');
   expect(pickButton(html)).not.toBe('');
   expect(pickButton(html)).not.toContain('disabled');
 });
 
-test('marks Normal and Maximum detail as coming soon in production', () => {
+// Desde el #51 están las tres calidades, y Normal viene elegida antes de
+// conocer el equipo (prerender).
+test('offers every quality in production', () => {
   const html = readFileSync(join(PRODUCTION, 'index.html'), 'utf8');
-  expect(html.match(/Muy pronto/g)).toHaveLength(2);
+  expect(html).not.toContain('Muy pronto');
   const radios = [...html.matchAll(/<input[^>]*name="quality"[^>]*>/g)].map(
     ([tag]) => tag,
   );
   expect(radios).toHaveLength(3);
-  expect(radios.filter((tag) => /\sdisabled/.test(tag))).toHaveLength(2);
-  expect(radios.find((tag) => tag.includes('value="fast"'))).toMatch(
+  expect(radios.filter((tag) => /\sdisabled/.test(tag))).toEqual([]);
+  expect(radios.find((tag) => tag.includes('value="normal"'))).toMatch(
     /\schecked/,
   );
 });

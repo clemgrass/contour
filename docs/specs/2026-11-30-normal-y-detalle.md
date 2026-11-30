@@ -84,9 +84,15 @@ Según "Preprocesamiento" del informe del modelo:
 - **`segmentation` expone `downloadBytes(quality)`** para el tamaño de la pregunta. Sale del manifiesto: 24 MB para Rápido y 73 MB para Normal y Máximo detalle.
 
 ### La pregunta
-- **Componente:** `SaveModelPrompt.svelte`, una tarjeta fija abajo, del mismo estilo que el aviso de idioma (`LangHint`). No es modal: no bloquea nada.
-- **Cuándo aparece:** cuando una foto empieza a bajar una calidad y no hay respuesta guardada. Se ve también en la lista del lote.
-- **Respuesta:** "Guardar" o "No guardar". Se guarda en `localStorage`, con la clave `contour-save-model` y el valor `yes` o `no`, y la pregunta no vuelve. Si `localStorage` no está disponible, la respuesta vale solo para esta visita.
+- **Componente:** `SaveModelPrompt.svelte`, una tarjeta dentro de la página.
+- **Dónde va** (decisión del usuario, 2026-11-30, después de ver que una tarjeta fija abajo tapaba los botones):
+  - en la vista de la foto, al final: bajo los pasos de descarga y, cuando la foto termina, bajo "Descargar PNG";
+  - en la lista del lote (celular), al final, después de "Agregar fotos";
+  - en escritorio, donde se ven la foto y la lista, solo en la vista de la foto.
+
+  Va al final, y no arriba de las filas, para que aparecer no corra el contenido de arriba (CLS).
+- **Cuándo aparece:** cuando una foto empieza a bajar una calidad y no hay respuesta guardada. Se queda hasta que la persona responde.
+- **Respuesta:** "Guardar" o "No guardar". Se guarda con `prefs.ts`, con la clave `contour:save-model` y el valor `yes` o `no`, y la pregunta no vuelve. Si el navegador no deja guardar preferencias, la respuesta vale solo para esta visita.
 - **Accesibilidad:** la tarjeta es una región con nombre ("Guardar la calidad"). No roba el foco y se anuncia con `aria-live="polite"`.
 
 ### Máscara vacía (ADR 0024)
