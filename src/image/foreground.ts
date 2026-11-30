@@ -163,14 +163,15 @@ export function estimateForeground(
   ).fg;
 }
 
-// 90 y 6 son los tamaños del artículo para fotos de unos 2800 px de lado
-// (no verificado). Se escalan con la foto; nunca menos de 3.
-export function kernelSizes(longSide: number): {
-  large: number;
-  small: number;
-} {
+// El error depende de cuán ancha es la caja grande frente a la franja del
+// borde (medido: unas 11 veces o más da el resultado esperado). La franja la
+// define la máscara del modelo agrandada a la foto, así que las cajas se
+// escalan con ese factor (`upscale` = lado mayor de la foto / de la máscara):
+// la grande es 24 veces un borde suave de 2 px de la máscara. Nunca menos
+// de 3. Se ajusta con el modelo real en el #29.
+export function kernelSizes(upscale: number): { large: number; small: number } {
   return {
-    large: Math.max(3, Math.round((90 * longSide) / 2800)),
-    small: Math.max(3, Math.round((6 * longSide) / 2800)),
+    large: Math.max(3, Math.round(48 * upscale)),
+    small: Math.max(3, Math.round(3 * upscale)),
   };
 }

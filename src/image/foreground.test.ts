@@ -166,9 +166,14 @@ describe('estimateForeground', () => {
 });
 
 describe('kernelSizes', () => {
-  it('scales 90 and 6 from a 2800 px long side', () => {
-    expect(kernelSizes(2800)).toEqual({ large: 90, small: 6 });
-    expect(kernelSizes(1024)).toEqual({ large: 33, small: 3 });
-    expect(kernelSizes(8160)).toEqual({ large: 262, small: 17 });
+  // La franja del borde la define la máscara agrandada a la foto: las cajas
+  // se escalan con cuánto se agranda (foto / máscara, por el lado mayor).
+  it('scales the boxes with the mask upscale factor', () => {
+    expect(kernelSizes(1)).toEqual({ large: 48, small: 3 });
+    expect(kernelSizes(4)).toEqual({ large: 192, small: 12 });
+  });
+
+  it('never goes under 3', () => {
+    expect(kernelSizes(0.05)).toEqual({ large: 3, small: 3 });
   });
 });

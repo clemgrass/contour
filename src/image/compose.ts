@@ -1,3 +1,6 @@
+import type { MaskData } from './mask';
+import { refineEdges } from './refine';
+
 // Composición del resultado (spec de la app, "Salida"): la foto recortada
 // por la máscara, sobre transparente o sobre un color. Corre en el worker de
 // compose.worker.ts, fuera del hilo principal; las funciones son puras para
@@ -6,13 +9,7 @@
 export type Background =
   { kind: 'transparent' } | { kind: 'color'; color: string };
 
-// Alfa de 0 a 255. Misma forma que `Mask` de segmentation: image no importa
-// otras zonas (ADR 0005).
-export interface MaskData {
-  width: number;
-  height: number;
-  alpha: Uint8ClampedArray;
-}
+export type { MaskData } from './mask';
 
 function context2d(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D {
   const context = canvas.getContext('2d');
@@ -27,10 +24,14 @@ export function composeOnto(
   photo: ImageBitmap,
   mask: MaskData,
   background: Background,
+  options: { refine?: boolean } = {},
 ): OffscreenCanvas {
   const canvas = new OffscreenCanvas(photo.width, photo.height);
   const context = context2d(canvas);
   context.drawImage(photo, 0, 0);
+  // Corrige el color del borde antes de recortar (issue 39). Se puede
+  // apagar solo para comparar en los tests.
+  if (options.refine !== false) refineEdges(canvas, photo, mask);
 
   const small = new OffscreenCanvas(mask.width, mask.height);
   const pixels = new ImageData(mask.width, mask.height);
