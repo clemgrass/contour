@@ -71,6 +71,22 @@ describe('seoHead', () => {
     expect(meta(head, 'twitter:card')).toBe('summary_large_image');
   });
 
+  it.each([
+    ['es', `${ORIGIN}/og-es.png`],
+    ['en', `${ORIGIN}/og-en.png`],
+  ] as const)('points og:image to the image of the page (%s)', (lang, url) => {
+    expect(meta(seoHead(lang, ORIGIN), 'og:image')).toBe(url);
+  });
+
+  it('declares the image size and alt', () => {
+    const head = seoHead('es', ORIGIN);
+    expect(meta(head, 'og:image:width')).toBe('1200');
+    expect(meta(head, 'og:image:height')).toBe('630');
+    expect(meta(head, 'og:image:alt')).toBe(
+      'Contour: quita el fondo de tus fotos en el navegador',
+    );
+  });
+
   it('writes the WebSite JSON-LD with the root URL', () => {
     const block = /<script type="application\/ld\+json">([^<]*)<\/script>/.exec(
       seoHead('en', ORIGIN),

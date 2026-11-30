@@ -110,6 +110,9 @@ Para regenerarlos, por ejemplo después de agregar un carácter a `chars.txt`:
 
 Si `chars.txt` tiene un carácter que Figtree no trae, el script falla y lo nombra. `test/font.test.ts` falla si el diccionario usa un carácter que no está en `chars.txt`.
 
+## Imágenes para compartir
+`public/og-es.png` y `public/og-en.png` son la vista previa que muestran WhatsApp y las redes al compartir el enlace, una por idioma. Las genera `node scripts/og.ts` desde `scripts/og/template.html`, con los textos del diccionario. Están versionadas: si cambias el titular o la bajada, vuelve a correr el script.
+
 ## Documentos
 - `docs/requisitos.md`: qué hace la app y por qué.
 - `docs/decisiones/`: las decisiones de arquitectura (ADR).
