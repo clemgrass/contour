@@ -58,6 +58,18 @@ test('shows the download of the quality the first time', async ({ page }) => {
   await expect(page.getByText('Listo para descargar')).toBeVisible();
 });
 
+test('names the quality without a size before the download starts', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await page.goto('/?fake=slow');
+  await pick(page, photo('photo.png'));
+  await expect(
+    page.getByText(/^Descargando la calidad (Normal|Rápido)$/),
+  ).toBeVisible();
+  await expect(page.getByText(/0 de 0 MB/)).toHaveCount(0);
+});
+
 test('drops a photo on the page', async ({ page }) => {
   await page.goto('/');
   const bytes = [...readFileSync(`${PHOTOS}/photo.jpg`)];
@@ -156,6 +168,8 @@ test.describe('input errors', () => {
       await page.goto('/');
       await pick(page, { ...file, mimeType: 'application/octet-stream' });
       await expect(page.getByRole('alert')).toHaveText(message);
+      // La foto no se pudo leer: no queda un marco vacío sobre el mensaje.
+      await expect(page.locator('canvas')).toHaveCount(0);
       await page.getByRole('button', { name: 'Quitar' }).click();
       await expect(
         page.getByRole('button', { name: 'Elegir fotos' }),

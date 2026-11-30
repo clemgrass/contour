@@ -43,4 +43,5 @@ export const en: Messages = {
   stepSegment: 'Removing the background from {name}',
   stepReady: 'Ready to download',
   progressAnnounce: '{percent} % done',
+  stepDownloadStart: 'Downloading the {quality} quality',
 };

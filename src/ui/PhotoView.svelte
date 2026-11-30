@@ -44,10 +44,17 @@
   function label(step: Step): string {
     switch (step) {
       case 'download':
+        // Los megas recién se conocen con el primer aviso de la descarga.
+        if (!photo.download) {
+          return messages.stepDownloadStart.replace(
+            '{quality}',
+            names[photo.quality],
+          );
+        }
         return messages.stepDownload
           .replace('{quality}', names[photo.quality])
-          .replace('{loaded}', megabytes(photo.download?.loaded ?? 0))
-          .replace('{total}', megabytes(photo.download?.total ?? 0));
+          .replace('{loaded}', megabytes(photo.download.loaded))
+          .replace('{total}', megabytes(photo.download.total));
       case 'prepare':
         return messages.stepPrepare;
       case 'segment':
@@ -66,10 +73,13 @@
 </script>
 
 <section class="view">
-  <div class="frame" class:working>
-    <canvas bind:this={canvas} aria-hidden="true"></canvas>
-    {#if working}<span class="sweep" aria-hidden="true"></span>{/if}
-  </div>
+  <!-- Sin vista previa (la foto no se pudo leer) no hay marco vacío. -->
+  {#if preview}
+    <div class="frame" class:working>
+      <canvas bind:this={canvas} aria-hidden="true"></canvas>
+      {#if working}<span class="sweep" aria-hidden="true"></span>{/if}
+    </div>
+  {/if}
 
   {#if photo.status === 'failed' && photo.error}
     <div class="error">

@@ -43,6 +43,7 @@ export const es = {
   stepSegment: 'Quitando el fondo de {name}',
   stepReady: 'Listo para descargar',
   progressAnnounce: '{percent} % listo',
+  stepDownloadStart: 'Descargando la calidad {quality}',
 };
 
 export type Messages = Record<keyof typeof es, string>;
