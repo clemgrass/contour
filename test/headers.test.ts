@@ -3,9 +3,12 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { describe, expect, it } from 'vitest';
 import {
+  cspReportsMiddleware,
   headersFor,
   headersMiddleware,
   parseHeaders,
+  previewRules,
+  withReportUri,
 } from '../scripts/headers.ts';
 
 // La CSP de la ADR 0010, tal como la fija el spec del chequeo completo, con
@@ -154,5 +157,90 @@ describe('headersMiddleware', () => {
     });
     expect(headers.get('x-gone')).toBeNull();
     expect(headers.get('x-kept')).toBe('2');
+  });
+});
+
+// Solo en `vite preview`: la CSP manda sus violaciones, también las de los
+// workers, a un endpoint local que leen los tests (spec del #50).
+describe('CSP reports in vite preview', () => {
+  it('adds report-uri once', () => {
+    const once = withReportUri("default-src 'self'");
+    expect(once).toBe("default-src 'self'; report-uri /__csp-report");
+    expect(withReportUri(once)).toBe(once);
+  });
+
+  it('adds report-uri only to the CSP', () => {
+    const rules = previewRules(
+      parseHeaders(
+        "/*\n  Content-Security-Policy: default-src 'self'\n  X-A: 1\n",
+      ),
+    );
+    expect(headersFor(rules, '/')).toEqual(
+      new Map([
+        [
+          'Content-Security-Policy',
+          "default-src 'self'; report-uri /__csp-report",
+        ],
+        ['X-A', '1'],
+      ]),
+    );
+  });
+
+  async function serve() {
+    const { middleware, reports } = cspReportsMiddleware();
+    const server = createServer((req, res) => {
+      middleware(req, res, () => {
+        res.statusCode = 404;
+        res.end();
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    const { port } = server.address() as AddressInfo;
+    return {
+      url: `http://127.0.0.1:${port}`,
+      reports,
+      close: () => new Promise((done) => server.close(done)),
+    };
+  }
+
+  it('collects reports and lists them', async () => {
+    const server = await serve();
+    try {
+      const body = {
+        'csp-report': { 'blocked-uri': 'https://example.invalid/x' },
+      };
+      const posted = await fetch(`${server.url}/__csp-report`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/csp-report' },
+        body: JSON.stringify(body),
+      });
+      expect(posted.status).toBe(204);
+      const listed = await fetch(`${server.url}/__csp-reports`);
+      expect(await listed.json()).toEqual([body['csp-report']]);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('serves the probe worker as JavaScript', async () => {
+    const server = await serve();
+    try {
+      const response = await fetch(`${server.url}/__csp-probe-worker.js`);
+      expect(response.headers.get('content-type')).toMatch(/javascript/);
+      expect(await response.text()).toContain(
+        'example.invalid/contour-csp-probe',
+      );
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('passes other requests through', async () => {
+    const server = await serve();
+    try {
+      expect((await fetch(`${server.url}/otra`)).status).toBe(404);
+    } finally {
+      await server.close();
+    }
   });
 });

@@ -14,17 +14,42 @@ export default defineConfig({
   workers: 2,
   reporter: 'list',
   use: { baseURL: 'http://localhost:4173' },
-  webServer: {
-    // El build de pruebas, con FakeSegmenter (`pnpm build:e2e`). Lighthouse
-    // CI mide el de producción, en dist/ (decisión del usuario, issue 27).
-    command:
-      'pnpm exec vite preview --outDir node_modules/.contour-e2e --port 4173 --strictPort',
-    url: 'http://localhost:4173',
-    // Nunca reusar un servidor que ya estaba: podría ser `vite dev` o un build viejo.
-    reuseExistingServer: false,
-  },
+  // Cualquier reporte de CSP de los dos servidores, también desde un worker,
+  // hace fallar la corrida (spec del #50).
+  globalTeardown: './test/e2e/global-teardown.ts',
+  // Nunca reusar un servidor que ya estaba: podría ser `vite dev` o un build viejo.
+  webServer: [
+    {
+      // El build de pruebas, con FakeSegmenter (`pnpm build:e2e`). Lighthouse
+      // CI mide el de producción, en dist/ (decisión del usuario, issue 27).
+      command:
+        'pnpm exec vite preview --outDir node_modules/.contour-e2e --port 4173 --strictPort',
+      url: 'http://localhost:4173',
+      reuseExistingServer: false,
+    },
+    {
+      // El build de producción, con el motor y el modelo reales: lo usa solo
+      // el proyecto `engine` (spec del #50).
+      command: 'pnpm exec vite preview --outDir dist --port 4174 --strictPort',
+      url: 'http://localhost:4174',
+      reuseExistingServer: false,
+    },
+  ],
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
+    {
+      name: 'desktop',
+      use: { ...devices['Desktop Chrome'] },
+      testIgnore: 'engine/**',
+    },
+    {
+      name: 'mobile',
+      use: { ...devices['Pixel 7'] },
+      testIgnore: 'engine/**',
+    },
+    {
+      name: 'engine',
+      use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:4174' },
+      testMatch: 'engine/**/*.spec.ts',
+    },
   ],
 });
