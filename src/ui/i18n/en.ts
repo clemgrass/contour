@@ -27,4 +27,10 @@ export const en: Messages = {
   soon: 'Coming soon',
   privacyLine: 'Everything happens in your browser.',
   ogImageAlt: 'Contour: remove the background from your photos in your browser',
+  errorUnsupported: 'Unsupported format. Use JPEG, PNG or WebP.',
+  errorHeic: 'This photo is HEIC. Export it as JPEG and try again.',
+  errorTooLarge: 'This photo is too large ({mp} MP). The maximum is 50 MP.',
+  errorTooHeavy: 'This photo is over 100 MB. The maximum is 100 MB.',
+  errorDecode: "Couldn't open this photo. It may be damaged.",
+  remove: 'Remove',
 };
