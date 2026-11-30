@@ -68,11 +68,13 @@ async function setup(options: { opfs?: boolean } = {}) {
   } as unknown as ModelManifest;
 
   const calls = new Map<string, number>();
+  const caches: (RequestCache | undefined)[] = [];
   // Respuestas a pedido: la próxima llamada a esa URL devuelve esto.
   const overrides = new Map<string, Array<Uint8Array | 'reject'>>();
   let online = true;
   const fakeFetch: StoreDeps['fetch'] = (url, init) => {
     calls.set(url, (calls.get(url) ?? 0) + 1);
+    caches.push(init.cache);
     if (init.signal.aborted) {
       return Promise.reject(new DOMException('aborted', 'AbortError'));
     }
@@ -102,6 +104,7 @@ async function setup(options: { opfs?: boolean } = {}) {
     modnet,
     modnetBytes,
     calls,
+    caches,
     overrides,
     urlOf,
     goOffline: () => (online = false),
@@ -234,5 +237,25 @@ describe('model store', () => {
     expect(left).toEqual([modnet.dir]);
     await store.clear();
     expect(await store.stored()).toEqual([]);
+  });
+
+  // Revisión final: los trozos van con caché `immutable`; el reintento tiene
+  // que saltarse el caché HTTP o traería los mismos bytes dañados.
+  it('retries a damaged chunk bypassing the HTTP cache', async () => {
+    const { store, caches, overrides, urlOf } = await setup();
+    overrides.set(urlOf(0), [noise(2048, 9)]);
+    const result = await run(store);
+    expect(result.ok).toBe(true);
+    expect(caches.slice(0, 2)).toEqual([undefined, 'reload']);
+  });
+
+  // La barra de progreso cuenta solo lo que falta bajar.
+  it('counts only the chunks that are not stored yet', async () => {
+    const { store, modnet, overrides, urlOf } = await setup();
+    const all = modnet.chunks.reduce((sum, chunk) => sum + chunk.bytes, 0);
+    expect(await store.missingBytes('modnet')).toBe(all);
+    overrides.set(urlOf(2), ['reject']);
+    await run(store);
+    expect(await store.missingBytes('modnet')).toBe(modnet.chunks[2]!.bytes);
   });
 });

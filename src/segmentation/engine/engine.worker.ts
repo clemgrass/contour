@@ -1,8 +1,9 @@
 import { MANIFEST, type ModelFileId } from '../../model';
-import type { ModelError, ModelState, Quality } from '../types';
+import type { ModelState, PrepareProgress, Quality } from '../types';
 import { createModelStore } from './model-store';
 import { toInputTensor, toMask } from './modnet';
 import type { EngineRequest, EngineResponse } from './protocol';
+import { createSingleFlight } from './single-flight';
 import { installDefaultPolicy } from './trusted-default';
 
 // Worker del motor (ADR 0005, 0015, 0016; docs/specs/2026-11-30-motor-rapido.md).
@@ -67,86 +68,86 @@ function setState(quality: Quality, state: ModelState) {
 const memoryError = (error: unknown) =>
   /memory|allocat/i.test(String(error)) ? 'out-of-memory' : 'unexpected';
 
+type Done = (EngineResponse & { type: 'done' })['result'];
+
+// Un solo armado por calidad: si se cancela y se vuelve a pedir, el nuevo
+// espera a que termine el anterior en vez de armar dos sesiones a la vez.
+const flights = createSingleFlight<Quality, Done>();
+
 async function prepare(id: number, quality: Quality) {
-  const done = (result: EngineResponse & { type: 'done' }) => post(result);
+  let result: Done;
   if (quality !== 'fast') {
-    return done({
-      type: 'done',
-      id,
-      result: { ok: false, error: { kind: 'unexpected' } },
-    });
+    result = { ok: false, error: { kind: 'unexpected' } };
+  } else if (sessions.has(quality)) {
+    result = { ok: true, value: null };
+  } else {
+    result = await flights.join(quality, id, (signal) =>
+      build(quality, signal),
+    );
   }
-  if (sessions.has(quality)) {
-    return done({ type: 'done', id, result: { ok: true, value: null } });
-  }
-  const controller = new AbortController();
-  controllers.set(id, controller);
+  post({ type: 'done', id, result });
+}
+
+async function build(quality: Quality, signal: AbortSignal): Promise<Done> {
+  // Lo pudo dejar listo el armado anterior, mientras este esperaba.
+  if (sessions.has(quality)) return { ok: true, value: null };
+  const progress = (value: PrepareProgress) => {
+    for (const id of flights.ids(quality)) {
+      post({ type: 'progress', id, progress: value });
+    }
+  };
   const wasStored = (await storedQualities()).includes(quality);
   try {
-    const stored = await store.stored();
-    const total = filesOf(quality)
-      .filter((file) => !stored.includes(file))
-      .flatMap((file) => MANIFEST.files[file].chunks)
-      .reduce((sum, chunk) => sum + chunk.bytes, 0);
+    const [file] = filesOf(quality);
+    if (!file) return { ok: false, error: { kind: 'unexpected' } };
+    const total = await store.missingBytes(file);
     let loaded = 0;
     setState(quality, wasStored ? 'assembling' : 'downloading');
-    const [file] = filesOf(quality);
     const bytes = await store.load(
-      file!,
+      file,
       (n) => {
         loaded += n;
-        post({
-          type: 'progress',
-          id,
-          progress: {
-            phase: 'download',
-            loaded,
-            total: Math.max(total, loaded),
-          },
+        progress({
+          phase: 'download',
+          loaded,
+          total: Math.max(total, loaded),
         });
       },
-      controller.signal,
+      signal,
     );
     if (!bytes.ok) {
+      const aborted = bytes.error.kind === 'aborted';
       setState(
         quality,
-        bytes.error.kind === 'aborted'
-          ? wasStored
+        aborted
+          ? (await storedQualities()).includes(quality)
             ? 'stored'
             : 'absent'
           : 'failed',
       );
-      return done({ type: 'done', id, result: bytes });
+      return bytes;
     }
     setState(quality, 'assembling');
-    post({ type: 'progress', id, progress: { phase: 'assemble' } });
+    progress({ phase: 'assemble' });
     const module = await loadOrt();
     const session = await module.InferenceSession.create(bytes.value, {
       executionProviders: ['wasm'],
       graphOptimizationLevel: 'all',
     });
-    if (controller.signal.aborted) {
+    if (signal.aborted) {
       await session.release();
       setState(quality, 'stored');
-      return done({
-        type: 'done',
-        id,
-        result: { ok: false, error: { kind: 'aborted' } },
-      });
+      return { ok: false, error: { kind: 'aborted' } };
     }
     sessions.set(quality, session);
     setState(quality, 'ready');
-    done({ type: 'done', id, result: { ok: true, value: null } });
+    return { ok: true, value: null };
   } catch (error) {
     setState(quality, 'failed');
-    const kind: ModelError['kind'] = memoryError(error);
-    done({
-      type: 'done',
-      id,
-      result: { ok: false, error: { kind, message: String(error) } },
-    });
-  } finally {
-    controllers.delete(id);
+    return {
+      ok: false,
+      error: { kind: memoryError(error), message: String(error) },
+    };
   }
 }
 
@@ -230,8 +231,10 @@ scope.onmessage = ({ data }) => {
   if (data.type === 'prepare') void prepare(data.id, data.quality);
   else if (data.type === 'segment')
     void segment(data.id, data.quality, data.image);
-  else if (data.type === 'abort') controllers.get(data.id)?.abort();
-  else if (data.type === 'release') void release(data.quality);
+  else if (data.type === 'abort') {
+    controllers.get(data.id)?.abort();
+    flights.leave(data.id);
+  } else if (data.type === 'release') void release(data.quality);
   else void clear(data.id);
 };
 

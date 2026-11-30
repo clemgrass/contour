@@ -15,7 +15,10 @@ import type { ModelError, Result } from '../types';
 // - Nunca se pide almacenamiento persistente (ADR 0018).
 
 export interface StoreDeps {
-  fetch: (url: string, init: { signal: AbortSignal }) => Promise<Response>;
+  fetch: (
+    url: string,
+    init: { signal: AbortSignal; cache?: RequestCache },
+  ) => Promise<Response>;
   // La carpeta donde vive `modelo/`, o null si no hay OPFS.
   root: () => Promise<FileSystemDirectoryHandle | null>;
   online: () => boolean;
@@ -135,10 +138,11 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
     url: string,
     onBytes: (bytes: number) => void,
     signal: AbortSignal,
+    cache?: RequestCache,
   ): Promise<Uint8Array> {
     let response: Response;
     try {
-      response = await deps.fetch(url, { signal });
+      response = await deps.fetch(url, cache ? { signal, cache } : { signal });
     } catch {
       if (signal.aborted) throw new LoadError('aborted');
       throw new LoadError(deps.online() ? 'download-failed' : 'offline');
@@ -176,7 +180,14 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
   ): Promise<Uint8Array> {
     const url = `/${MODELS}/${file.dir}/${chunk.name}`;
     for (let attempt = 0; attempt < 2; attempt++) {
-      const data = await download(url, onBytes, signal);
+      // `/modelo/*` va con caché `immutable`: el reintento se lo salta, o
+      // traería los mismos bytes dañados.
+      const data = await download(
+        url,
+        onBytes,
+        signal,
+        attempt === 0 ? undefined : 'reload',
+      );
       if (await matches(data, chunk)) return data;
     }
     throw new LoadError('integrity-failed');
@@ -248,6 +259,17 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
       return result;
     },
     load,
+    // Bytes que todavía hay que bajar: los trozos que no están en OPFS. Para
+    // el total de la barra de progreso.
+    async missingBytes(id: ModelFileId): Promise<number> {
+      const file = files[id];
+      if (!file) return 0;
+      const folder = await folderOf(file, false);
+      const names = folder ? await listNames(folder).catch(() => []) : [];
+      return file.chunks
+        .filter((chunk) => !names.includes(chunk.name))
+        .reduce((sum, chunk) => sum + chunk.bytes, 0);
+    },
     // Borra las carpetas de versiones del modelo que ya no están en el
     // manifiesto (ADR 0016).
     async prune(): Promise<void> {

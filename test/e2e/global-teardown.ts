@@ -5,6 +5,9 @@ import { isProbe, readCspReports } from './csp-reports.ts';
 const SERVERS = ['http://localhost:4173', 'http://localhost:4174'];
 
 export default async function globalTeardown() {
+  // Los reportes llegan solos, por la red: un segundo deja llegar los de una
+  // violación del último test.
+  await new Promise((done) => setTimeout(done, 1000));
   const problems: string[] = [];
   for (const server of SERVERS) {
     const reports = await readCspReports(server);
