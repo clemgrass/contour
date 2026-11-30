@@ -29,6 +29,7 @@ Parte 2 del #29. ADR 0014, 0015, 0016, 0018 y 0021.
 - (2026-11-30) **ORT lo empaqueta Vite.** Si la prueba corta muestra que el riesgo de los hilos es alto, los archivos de ORT se copian a `public/` (ver "Cómo se cargan ORT y sus hilos").
 - (2026-11-30) **El detector de CSP es un `report-uri` local, solo en `vite preview`.**
 - (2026-11-30) El usuario aprobó esta spec, el cambio de `public/_headers` y el segundo servidor de Playwright con el `report-uri` local.
+- (2026-11-30) **Eigen (MPL-2.0) dentro del `.wasm` de ORT se acepta como excepción** (ADR 0022). `THIRD_PARTY_LICENSES` lleva el MIT de ORT y sus avisos de terceros, y `check-licenses` exige una sección por cada paquete de `dependencies`, porque Vite no lista lo que entra por los workers.
 
 ## Enfoques
 - **Dónde se arma el modelo:** en el worker del motor (elegido) o en el hilo principal. El hilo principal se descartó porque calcular el SHA-256 y descomprimir 24 MB traban la página.
