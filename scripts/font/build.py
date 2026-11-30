@@ -95,7 +95,9 @@ def fallback_css(figtree: TTFont, fallbacks: list[TTFont]) -> str:
 def subset(figtree: TTFont, chars: list[str]) -> None:
     options = Options()
     options.flavor = "woff2"
-    options.hinting = False
+    # Con el hinting de Figtree (gasp y prep): sin él, Chrome en Linux y
+    # Android separa letras como "t" y "f" en tamaños chicos.
+    options.hinting = True
     options.layout_features = [
         "kern", "tnum", "liga", "calt", "ccmp", "locl", "mark", "mkmk", "rvrn",
     ]
