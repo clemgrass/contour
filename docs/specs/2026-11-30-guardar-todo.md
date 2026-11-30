@@ -23,6 +23,12 @@ Spec de la app, "Guardar todo". Investigación: `docs/investigacion/2026-11-29-c
 ## Decisiones del usuario
 - (2026-11-29, spec de la app) Compartir en el celular y ZIP en los demás casos, en grupos de 10 archivos y 50 MiB.
 - (2026-11-30) El #28 se partió en lote, "Guardar todo" (este) y calidad (#46).
+- (2026-11-30, después de probar en un iPhone real):
+  - **El límite de 10 archivos y 50 MiB sigue en todos los navegadores** por ahora. Safari no lo necesita, pero no hay una forma estándar de saber el límite de cada uno. Se revisa con los tamaños reales del #29.
+  - **"Guardar todo" guarda solo las fotos listas que no se guardaron.** Cuando están todas, el botón dice "Todo guardado" y queda desactivado. Si después quedan listas otras fotos, o cambia el fondo, vuelve a guardar solo lo que falta. Así no se duplican fotos en la galería. Reemplaza "guarda las que estén listas" de la spec de la app.
+  - **El botón dice cuántas fotos guarda:** "Guardar 6 fotos · 1 de 3". Con el menú abierto dice "Guardando 6 fotos…" y queda desactivado.
+  - **Cada fila guardada dice "Guardada"** en vez de "Lista".
+  - **Las fotos del próximo guardado se ven seleccionadas** en la lista, también antes del primer toque.
 
 ## Diseño
 

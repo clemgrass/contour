@@ -11,6 +11,7 @@
     photo,
     position,
     current,
+    inNextSave = false,
     focusOnMount = false,
     onselect,
   }: {
@@ -18,6 +19,8 @@
     photo: BatchPhoto;
     position: number | null;
     current: boolean;
+    // La foto entra en el próximo "Guardar…": se ve seleccionada.
+    inNextSave?: boolean;
     focusOnMount?: boolean;
     onselect: () => void;
   } = $props();
@@ -51,7 +54,7 @@
       case 'processing':
         return messages.statusProcessing;
       case 'done':
-        return messages.statusDone;
+        return photo.downloaded ? messages.statusSaved : messages.statusDone;
       case 'failed':
         return photo.error
           ? photoErrorMessage(photo.error, messages)
@@ -65,6 +68,7 @@
     bind:this={button}
     class="row"
     class:failed={photo.status === 'failed'}
+    class:next={inNextSave}
     type="button"
     aria-current={current ? 'true' : undefined}
     onclick={onselect}
@@ -93,6 +97,9 @@
     <span class="text">
       <span class="name">{photo.name}</span>
       <span class="status">{status}</span>
+      {#if inNextSave}
+        <span class="sr-only">{messages.inNextSave}</span>
+      {/if}
       {#if photo.status === 'processing'}
         <span class="mbar" aria-hidden="true">
           <span class="fill" style:transform="scaleX({photo.progress})"></span>
@@ -165,6 +172,17 @@
 
   .row[aria-current='true'] {
     background: var(--bg);
+  }
+
+  /* En el próximo guardado: el mismo borde de lo elegido que usa la
+     tarjeta de calidad (spec visual, "Selección"). */
+  .row.next {
+    box-shadow: inset 0 0 0 1.5px var(--accent);
+    background: color-mix(in srgb, var(--accent) 7%, transparent);
+  }
+
+  .row.next[aria-current='true'] {
+    background: color-mix(in srgb, var(--accent) 7%, var(--bg));
   }
 
   .thumb {

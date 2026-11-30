@@ -96,16 +96,17 @@ describe('createSaver', () => {
     const batch = await readyBatch(names(12));
     const fake = fakeDeps(true);
     const saver = createSaver(batch, () => 'es', fake.deps);
-    expect(saver.label).toBe('Guardar todo');
+    expect(saver.label).toBe('Guardar 10 fotos · 1 de 2');
     await saver.save();
     expect(fake.shared[0]?.map((file) => file.name)).toEqual(
       names(10).map((name) => name.replace('.jpg', '-sin-fondo.png')),
     );
     expect(fake.shared[0]?.[0]?.type).toBe('image/png');
-    expect(saver.label).toBe('Guardar 2 de 2');
+    expect(saver.label).toBe('Guardar 2 fotos · 2 de 2');
     await saver.save();
     expect(fake.shared[1]).toHaveLength(2);
-    expect(saver.label).toBe('Guardar todo');
+    expect(saver.label).toBe('Todo guardado');
+    expect(saver.enabled).toBe(false);
   });
 
   it('closing the share menu keeps the same step', async () => {
@@ -114,12 +115,12 @@ describe('createSaver', () => {
     const saver = createSaver(batch, () => 'es', fake.deps);
     fake.failNext('AbortError');
     await saver.save();
-    expect(saver.label).toBe('Guardar 1 de 2');
+    expect(saver.label).toBe('Guardar 10 fotos · 1 de 2');
     expect(saver.error).toBeNull();
     expect(batch.hasUnsaved).toBe(true);
     await saver.save();
     expect(fake.shared[1]).toEqual(fake.shared[0]);
-    expect(saver.label).toBe('Guardar 2 de 2');
+    expect(saver.label).toBe('Guardar 2 fotos · 2 de 2');
   });
 
   it('a share error offers the ZIP', async () => {
@@ -143,10 +144,11 @@ describe('createSaver', () => {
     const saver = createSaver(batch, () => 'es', fake.deps);
     await saver.save();
     batch.setBackground(WHITE);
-    expect(saver.label).toBe('Guardar todo');
     await vi.waitFor(() =>
       expect(batch.items.some((photo) => photo.composing)).toBe(false),
     );
+    // Otro fondo es otro PNG: las 12 vuelven a faltar.
+    expect(saver.label).toBe('Guardar 10 fotos · 1 de 2');
     await saver.save();
     expect(fake.shared[1]).toHaveLength(10);
   });
@@ -159,15 +161,17 @@ describe('createSaver', () => {
     const last = batch.items.at(-1);
     if (!last) throw new Error('Sin foto');
     batch.remove(last.id);
-    expect(saver.label).toBe('Guardar todo');
+    // Solo falta guardar la otra del segundo grupo.
+    expect(saver.label).toBe('Guardar 1 foto');
     await saver.save();
-    expect(fake.shared[1]).toHaveLength(10);
+    expect(fake.shared[1]).toHaveLength(1);
   });
 
   it('downloads one ZIP when sharing is not available', async () => {
     const batch = await readyBatch(['a.jpg', 'b.jpg', 'a.png']);
     const fake = fakeDeps(false);
     const saver = createSaver(batch, () => 'es', fake.deps);
+    expect(saver.label).toBe('Guardar 3 fotos');
     await saver.save();
     expect(fake.shared).toEqual([]);
     expect(fake.downloads).toHaveLength(1);
@@ -191,6 +195,46 @@ describe('createSaver', () => {
     expect(batch.hasUnsaved).toBe(true);
     await saver.save();
     expect(batch.hasUnsaved).toBe(false);
+  });
+
+  it('saves only the photos not saved yet', async () => {
+    const batch = await readyBatch(names(3));
+    const fake = fakeDeps(true);
+    const saver = createSaver(batch, () => 'es', fake.deps);
+    await saver.save();
+    expect(saver.label).toBe('Todo guardado');
+    batch.add([new File([new Uint8Array(4)], 'nueva.jpg')], 'normal');
+    await vi.waitFor(() => expect(saver.label).toBe('Guardar 1 foto'));
+    await saver.save();
+    expect(fake.shared[1]?.map((file) => file.name)).toEqual([
+      'nueva-sin-fondo.png',
+    ]);
+  });
+
+  it('shows the photos of the next step before the first tap', async () => {
+    const batch = await readyBatch(names(12));
+    const saver = createSaver(batch, () => 'es', fakeDeps(true).deps);
+    const ids = batch.items.map((photo) => photo.id);
+    expect([...saver.nextIds]).toEqual(ids.slice(0, 10));
+    await saver.save();
+    expect([...saver.nextIds]).toEqual(ids.slice(10));
+  });
+
+  it('says it is saving while the share menu is open', async () => {
+    const batch = await readyBatch(names(3));
+    let finish: () => void = () => {};
+    const fake = fakeDeps(true);
+    fake.deps.share = () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      });
+    const saver = createSaver(batch, () => 'es', fake.deps);
+    const saving = saver.save();
+    expect(saver.label).toBe('Guardando 3 fotos…');
+    expect(saver.enabled).toBe(false);
+    finish();
+    await saving;
+    expect(saver.label).toBe('Todo guardado');
   });
 
   it('is disabled without ready photos', () => {

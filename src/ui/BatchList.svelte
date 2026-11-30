@@ -54,6 +54,7 @@
         {photo}
         position={queuePosition(items, photo.id)}
         current={photo.id === selectedId}
+        inNextSave={saver.nextIds.includes(photo.id)}
         focusOnMount={photo.id === focusId}
         onselect={() => onselect(photo.id)}
       />

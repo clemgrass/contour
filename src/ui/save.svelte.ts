@@ -61,7 +61,10 @@ export function createSaver(
 ) {
   let sequence = $state.raw<Sequence | null>(null);
   let error = $state<'share-failed' | 'unexpected' | null>(null);
-  let busy = false;
+  // Cuántas fotos se están guardando (menú de compartir abierto), o null.
+  let saving = $state<number | null>(null);
+  // `canShare` se pregunta una vez: no cambia durante la página.
+  let shareable: boolean | undefined;
 
   const find = (id: number) => batch.items.find((photo) => photo.id === id);
   const savable = (photo: BatchPhoto | undefined) =>
@@ -78,8 +81,12 @@ export function createSaver(
     return sequence;
   });
 
+  // Solo las listas que todavía no se guardaron: "Guardar todo" nunca
+  // duplica fotos en la galería (decisión del usuario, 2026-11-30).
   function begin(mode: 'auto' | 'zip' = 'auto'): Sequence | null {
-    const ready = batch.items.filter(savable);
+    const ready = batch.items.filter(
+      (photo) => savable(photo) && !photo.downloaded,
+    );
     if (ready.length === 0) return null;
     const names = uniqueNames(
       ready.map((photo) => resultFileName(photo.name, lang())),
@@ -89,7 +96,7 @@ export function createSaver(
       name: names[index] ?? '',
       size: photo.result?.png.size ?? 0,
     }));
-    const share = mode === 'auto' && deps.canShare();
+    const share = mode === 'auto' && (shareable ??= deps.canShare());
     return {
       background: keyOf(batch.background),
       // La secuencia se reemplaza entera ($state.raw), nunca se modifica.
@@ -99,6 +106,22 @@ export function createSaver(
       index: 0,
     };
   }
+
+  // Lo que guardaría el próximo toque: la secuencia en curso o, si no hay,
+  // la que se armaría. Así las filas de ese paso se ven antes de tocar.
+  const plan = $derived.by(() => {
+    if (current) return current;
+    try {
+      return begin();
+    } catch {
+      return null;
+    }
+  });
+  const nextIds = $derived.by((): readonly number[] => {
+    const step = plan?.steps[plan.index];
+    if (!step) return [];
+    return step.kind === 'download' ? [step.id] : step.ids;
+  });
 
   // Mientras alguna foto lista se recompone con otro fondo, guardar dejaría
   // fuera esa foto: se espera.
@@ -173,32 +196,49 @@ export function createSaver(
   return {
     get label() {
       const messages = t(lang());
-      if (!current || current.steps.length === 1) return messages.saveAll;
-      return messages.saveStep
-        .replace('{n}', String(current.index + 1))
-        .replace('{total}', String(current.steps.length));
+      const count = (n: number, one: string, many: string) =>
+        n === 1 ? one : many.replace('{n}', String(n));
+      if (saving !== null) {
+        return count(saving, messages.savingOne, messages.savingMany);
+      }
+      if (!plan) {
+        const anyReady = batch.items.some(savable);
+        return anyReady ? messages.allSaved : messages.saveAll;
+      }
+      const text = count(nextIds.length, messages.saveOne, messages.saveMany);
+      if (plan.steps.length === 1) return text;
+      return (
+        text +
+        messages.saveStepSuffix
+          .replace('{i}', String(plan.index + 1))
+          .replace('{total}', String(plan.steps.length))
+      );
     },
     get enabled() {
-      if (recomposing()) return false;
-      if (current) return true;
-      return batch.items.some(savable);
+      return saving === null && !recomposing() && plan !== null;
+    },
+    // Las fotos del próximo paso, para marcarlas en la lista.
+    get nextIds() {
+      return nextIds;
     },
     get error() {
       return error;
     },
     async save() {
-      if (busy || recomposing()) return;
-      busy = true;
+      if (saving !== null || recomposing()) return;
       try {
         error = null;
         const from = current ?? begin();
         sequence = from;
-        if (from) await run(from);
+        const step = from?.steps[from.index];
+        if (!from || !step) return;
+        saving = step.kind === 'download' ? 1 : step.ids.length;
+        await run(from);
       } catch {
         // Inesperado: se atrapa en el borde y se explica (ADR 0005).
         error = 'unexpected';
       } finally {
-        busy = false;
+        saving = null;
       }
     },
     // Si compartir falló: las fotos de la secuencia en ZIP. Si la secuencia

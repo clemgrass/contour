@@ -76,8 +76,13 @@ test.describe('desktop', () => {
   test('downloads a ZIP with every ready photo', async ({ page }, testInfo) => {
     await ready(page, '/', ['a.png', 'b.png', 'a.png']);
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Guardar todo' }).click();
+    await page.getByRole('button', { name: 'Guardar 3 fotos' }).click();
     const file = await download;
+    // Guardadas: las filas lo dicen y el botón no vuelve a guardarlas.
+    await expect(column(page).getByText('Guardada')).toHaveCount(3);
+    await expect(
+      page.getByRole('button', { name: 'Todo guardado' }),
+    ).toBeDisabled();
     expect(file.suggestedFilename()).toMatch(
       /^contour-\d{4}-\d{2}-\d{2}\.zip$/,
     );
@@ -100,7 +105,7 @@ test.describe('desktop', () => {
   }) => {
     await ready(page, '/', ['a.png', 'b.png']);
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Guardar todo' }).click();
+    await page.getByRole('button', { name: 'Guardar 2 fotos' }).click();
     await download;
     expect(await closeAndCollectDialogs(page)).toEqual([]);
   });
@@ -121,14 +126,24 @@ test.describe('mobile', () => {
   test('shares 12 photos in two steps', async ({ page }) => {
     test.setTimeout(90_000);
     await ready(page, '/', many(12));
-    await page.getByRole('button', { name: 'Guardar todo' }).click();
+    // Las 10 del primer paso se ven seleccionadas antes de tocar.
+    const next = column(page).getByText('En el próximo guardado');
+    await expect(next).toHaveCount(10);
+    await page
+      .getByRole('button', { name: 'Guardar 10 fotos · 1 de 2' })
+      .click();
     await expect(
-      page.getByRole('button', { name: 'Guardar 2 de 2' }),
+      page.getByRole('button', { name: 'Guardar 2 fotos · 2 de 2' }),
     ).toBeVisible();
-    await page.getByRole('button', { name: 'Guardar 2 de 2' }).click();
+    await expect(column(page).getByText('Guardada')).toHaveCount(10);
+    await expect(next).toHaveCount(2);
+    await page
+      .getByRole('button', { name: 'Guardar 2 fotos · 2 de 2' })
+      .click();
     await expect(
-      page.getByRole('button', { name: 'Guardar todo' }),
-    ).toBeVisible();
+      page.getByRole('button', { name: 'Todo guardado' }),
+    ).toBeDisabled();
+    await expect(column(page).getByText('Guardada')).toHaveCount(12);
     const calls = await shareCalls(page);
     expect(calls.map((names) => names.length)).toEqual([10, 2]);
     expect(calls[0]?.[0]).toBe('foto1-sin-fondo.png');
@@ -137,10 +152,11 @@ test.describe('mobile', () => {
   test('closing the menu keeps the step', async ({ page }) => {
     await ready(page, '/', many(3));
     await failNextShare(page, 'AbortError');
-    await page.getByRole('button', { name: 'Guardar todo' }).click();
+    await page.getByRole('button', { name: 'Guardar 3 fotos' }).click();
     await expect.poll(() => shareCalls(page)).toHaveLength(1);
     await expect(page.getByRole('alert')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Guardar todo' }).click();
+    await expect(column(page).getByText('Guardada')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Guardar 3 fotos' }).click();
     const calls = await shareCalls(page);
     expect(calls[1]).toEqual(calls[0]);
   });
@@ -148,7 +164,7 @@ test.describe('mobile', () => {
   test('a share error offers the ZIP', async ({ page }) => {
     await ready(page, '/', many(2));
     await failNextShare(page, 'NotAllowedError');
-    await page.getByRole('button', { name: 'Guardar todo' }).click();
+    await page.getByRole('button', { name: 'Guardar 2 fotos' }).click();
     await expect(page.getByRole('alert')).toHaveText('No se pudo compartir.');
     const download = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Descargar ZIP' }).click();
@@ -159,15 +175,18 @@ test.describe('mobile', () => {
   test('a new background restarts the sequence', async ({ page }) => {
     test.setTimeout(90_000);
     await ready(page, '/', many(12));
-    await page.getByRole('button', { name: 'Guardar todo' }).click();
+    await page
+      .getByRole('button', { name: 'Guardar 10 fotos · 1 de 2' })
+      .click();
     await expect(
-      page.getByRole('button', { name: 'Guardar 2 de 2' }),
+      page.getByRole('button', { name: 'Guardar 2 fotos · 2 de 2' }),
     ).toBeVisible();
     await page.getByRole('button', { name: /^foto1\.png/ }).click();
     await page.getByRole('radio', { name: 'Blanco' }).check();
     await page.getByRole('button', { name: 'Lote' }).click();
+    // Otro fondo es otro PNG: vuelven a faltar las 12.
     await expect(
-      page.getByRole('button', { name: 'Guardar todo' }),
+      page.getByRole('button', { name: 'Guardar 10 fotos · 1 de 2' }),
     ).toBeVisible();
   });
 
