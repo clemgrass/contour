@@ -12,6 +12,8 @@ export interface Composed {
   preview: ImageBitmap;
   width: number;
   height: number;
+  // CRC-32 del PNG, calculado en el worker.
+  crc: number;
 }
 
 export interface Composer {
@@ -51,6 +53,7 @@ export function createComposer(): Composer {
               preview: data.preview,
               width: data.width,
               height: data.height,
+              crc: data.crc,
             },
           }
         : UNEXPECTED,

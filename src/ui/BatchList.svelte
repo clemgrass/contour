@@ -4,6 +4,7 @@
   import type { BatchPhoto } from './batch.svelte';
   import BatchRow from './BatchRow.svelte';
   import { t, type Lang } from './i18n';
+  import type { Saver } from './save.svelte';
 
   // El lote: lista primero en el celular y columna derecha en escritorio
   // (docs/specs/2026-11-30-lote.md, "Pantallas").
@@ -12,6 +13,8 @@
     items,
     selectedId,
     focusId = null,
+    standalone = false,
+    saver,
     onselect,
     onfiles,
   }: {
@@ -19,6 +22,10 @@
     items: BatchPhoto[];
     selectedId: number | null;
     focusId?: number | null;
+    // En el celular la lista es la pantalla: su título es el h1.
+    standalone?: boolean;
+    // "Guardar todo" (docs/specs/2026-11-30-guardar-todo.md).
+    saver: Saver;
     onselect: (id: number) => void;
     onfiles: (files: FileList) => void;
   } = $props();
@@ -30,7 +37,9 @@
 
 <aside class="batch" aria-labelledby="{uid}-title">
   <div class="head">
-    <h2 id="{uid}-title">{messages.batchTitle}</h2>
+    <svelte:element this={standalone ? 'h1' : 'h2'} id="{uid}-title">
+      {messages.batchTitle}
+    </svelte:element>
     <span class="summary" aria-live="polite">
       {messages.batchSummary
         .replace('{done}', String(counts.done))
@@ -45,12 +54,37 @@
         {photo}
         position={queuePosition(items, photo.id)}
         current={photo.id === selectedId}
+        inNextSave={saver.nextIds.includes(photo.id)}
         focusOnMount={photo.id === focusId}
         onselect={() => onselect(photo.id)}
       />
     {/each}
   </ul>
 
+  <button
+    class="btn save"
+    type="button"
+    disabled={!saver.enabled}
+    onclick={() => void saver.save()}
+  >
+    {saver.label}
+  </button>
+  {#if saver.error === 'unexpected'}
+    <div class="failed">
+      <p role="alert">{messages.errorUnexpected}</p>
+    </div>
+  {:else if saver.error === 'share-failed'}
+    <div class="failed">
+      <p role="alert">{messages.shareFailed}</p>
+      <button
+        class="btn secondary"
+        type="button"
+        onclick={() => saver.downloadZip()}
+      >
+        {messages.downloadZip}
+      </button>
+    </div>
+  {/if}
   <AddPhotos {lang} {onfiles} />
 </aside>
 
@@ -72,6 +106,7 @@
     padding: 4px 6px 0;
   }
 
+  h1,
   h2 {
     font-size: 22px;
     font-weight: 650;
@@ -82,6 +117,56 @@
     color: var(--muted);
     font-size: 12.5px;
     font-variant-numeric: tabular-nums;
+  }
+
+  .btn {
+    min-height: 44px;
+    padding: 11px 20px;
+    border: 0;
+    border-radius: var(--r-pill);
+    font: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform var(--dur-press) var(--ease-out);
+  }
+
+  .btn:active {
+    transform: scale(0.97);
+  }
+
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  /* En el celular, el botón principal de la lista. */
+  .save {
+    background: var(--accent);
+    color: var(--accent-fg);
+  }
+
+  .secondary {
+    background: var(--surface-2);
+    color: var(--fg);
+  }
+
+  .failed {
+    display: grid;
+    gap: var(--space-2);
+    padding: 0 6px;
+  }
+
+  .failed p {
+    color: var(--danger);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .btn {
+      transition: none;
+    }
   }
 
   ul {
@@ -97,8 +182,15 @@
       padding: 14px;
     }
 
+    h1,
     h2 {
       font-size: 17px;
+    }
+
+    /* En la columna de escritorio, secundario (spec visual). */
+    .save {
+      background: var(--surface-2);
+      color: var(--fg);
     }
   }
 </style>

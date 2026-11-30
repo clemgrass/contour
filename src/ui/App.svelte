@@ -13,6 +13,7 @@
   import LangHint from './LangHint.svelte';
   import PhotoView from './PhotoView.svelte';
   import QualityList from './QualityList.svelte';
+  import { createSaver } from './save.svelte';
   import TopBar from './TopBar.svelte';
 
   // El idioma llega como prop para que el HTML del prerender y el del
@@ -21,6 +22,7 @@
   const messages = $derived(t(lang));
 
   const batch = createBatch();
+  const saver = createSaver(batch, () => lang);
   let quality = $state<Quality>('normal');
   let recommended = $state<Quality>('normal');
   let returning = $state(false);
@@ -211,6 +213,8 @@
               items={batch.items}
               selectedId={wide ? (shown?.id ?? null) : null}
               {focusId}
+              standalone={!wide}
+              {saver}
               onselect={open}
               onfiles={add}
             />

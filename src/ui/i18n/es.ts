@@ -64,6 +64,17 @@ export const es = {
   statusProcessing: 'Quitando el fondo…',
   statusDone: 'Lista',
   retry: 'Reintentar',
+  saveAll: 'Guardar todo',
+  allSaved: 'Todo guardado',
+  saveOne: 'Guardar 1 foto',
+  saveMany: 'Guardar {n} fotos',
+  saveStepSuffix: ' · {i} de {total}',
+  savingOne: 'Guardando 1 foto…',
+  savingMany: 'Guardando {n} fotos…',
+  statusSaved: 'Guardada',
+  inNextSave: 'En el próximo guardado',
+  shareFailed: 'No se pudo compartir.',
+  downloadZip: 'Descargar ZIP',
 };
 
 export type Messages = Record<keyof typeof es, string>;
