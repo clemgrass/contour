@@ -12,12 +12,16 @@ import {
 // la política de Trusted Types `contour-worker` para el worker de
 // composición (autorizada por el usuario, issue 38).
 const CSP =
-  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html contour-worker";
+  "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; img-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types svelte-trusted-html contour-worker default";
 
 // Lo que Cloudflare debe servir según public/_headers. NEL y Report-To no
 // están: Cloudflare los agrega en workers.dev y no se pueden quitar (ADR 0017).
 const EXPECTED = new Map<string, string | null>([
   ['Content-Security-Policy', CSP],
+  // Aislamiento para los hilos de ORT (ADR 0015).
+  ['Cross-Origin-Opener-Policy', 'same-origin'],
+  ['Cross-Origin-Embedder-Policy', 'require-corp'],
+  ['Cross-Origin-Resource-Policy', 'same-origin'],
   ['Referrer-Policy', 'no-referrer'],
   ['Permissions-Policy', 'camera=(), microphone=(), geolocation=()'],
   ['X-Content-Type-Options', 'nosniff'],

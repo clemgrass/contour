@@ -96,6 +96,16 @@ Según "Preprocesamiento" del informe del modelo:
 
   **Si falla y no tiene un arreglo chico,** los archivos de ORT (`ort.wasm.min.mjs`, `ort-wasm-simd-threaded.mjs` y `.wasm`) se copian a `public/ort/1.31.1/` en el build, `env.wasm.wasmPaths` apunta ahí, y sus licencias se suman a `THIRD_PARTY_LICENSES` a mano. Antes de seguir, te cuento qué pasó.
 
+**Resultado de la prueba corta (2026-11-30):** pasó, así que ORT lo empaqueta Vite.
+- Medido en el build de producción, con `vite preview` y Chromium headless.
+- `crossOriginIsolated` es verdadero en la página y en el worker.
+- `env.wasm.numThreads` vale 4. Playwright ve 3 workers creados desde `assets/ort.wasm.bundle.min-*.js`; el worker del motor es el cuarto hilo. Así se cuentan los hilos en los tests: 3 workers de ORT.
+- El código del nivel superior del worker corrió una sola vez: los hilos de ORT no lo ejecutan.
+- La política `default` recibió solo 3 URL, todas `/assets/ort.wasm.bundle.min-*.js` del mismo origen.
+- Sin errores de CSP ni de Trusted Types en la consola. Playwright también muestra la consola de los workers.
+- MODNet a 512×512: la sesión se crea en 0,64 s y la inferencia tarda 0,89 s.
+- Vite deja ORT en un chunk aparte (75 KB) y el `.wasm` en `/assets/` (14,8 MB; 3,9 MB con gzip).
+
 ### Cabeceras y Trusted Types (ADR 0010 y 0015)
 `public/_headers`, aprobado por el usuario (2026-11-30):
 - `Cross-Origin-Opener-Policy: same-origin`;
