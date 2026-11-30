@@ -44,6 +44,17 @@ export const es = {
   stepReady: 'Listo para descargar',
   progressAnnounce: '{percent} % listo',
   stepDownloadStart: 'Descargando la calidad {quality}',
+  before: 'Antes',
+  after: 'Después',
+  compareLabel: 'Comparar antes y después',
+  backgroundLegend: 'Fondo',
+  bgTransparent: 'Transparente',
+  bgWhite: 'Blanco',
+  bgBlack: 'Negro',
+  bgLight: 'Gris claro',
+  bgCustom: 'Otro color',
+  download: 'Descargar PNG',
+  resultSuffix: 'sin-fondo',
 };
 
 export type Messages = Record<keyof typeof es, string>;
