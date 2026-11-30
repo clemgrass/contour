@@ -12,3 +12,5 @@ export {
 } from './read-photo';
 export type { Background, MaskData } from './compose';
 export { createComposer, type Composed, type Composer } from './composer';
+export { crc32 } from './crc32';
+export { zipBlob, ZIP_MAX_BYTES, type ZipEntry } from './zip';
