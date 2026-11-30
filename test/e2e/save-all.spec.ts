@@ -3,6 +3,12 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { crc32 } from '../../src/image/crc32.ts';
 import { readZip } from '../zip-reader.ts';
+import {
+  closeAndCollectDialogs,
+  failNextShare,
+  installFakeShare,
+  shareCalls,
+} from './fake-share.ts';
 import { expect, test } from './fixtures.ts';
 
 // "Guardar todo" en el build de pruebas (docs/specs/2026-11-30-guardar-todo.md).
@@ -27,47 +33,6 @@ async function ready(page: Page, path: string, names: string[]) {
   await expect(
     column(page).getByText(`${names.length} de ${names.length} listas`),
   ).toBeVisible({ timeout: 5_000 + names.length * 3_000 });
-}
-
-async function installFakeShare(page: Page) {
-  await page.addInitScript(() => {
-    const state = { calls: [] as string[][], failWith: null as string | null };
-    Object.assign(window, { shareState: state });
-    Object.assign(navigator, {
-      canShare: () => true,
-      share: (data: { files: File[] }) => {
-        state.calls.push(data.files.map((file) => file.name));
-        const failure = state.failWith;
-        state.failWith = null;
-        return failure
-          ? Promise.reject(new DOMException('fake', failure))
-          : Promise.resolve();
-      },
-    });
-  });
-}
-
-type ShareState = { calls: string[][]; failWith: string | null };
-const shareCalls = (page: Page) =>
-  page.evaluate(
-    () => (window as unknown as { shareState: ShareState }).shareState.calls,
-  );
-const failNextShare = (page: Page, name: string) =>
-  page.evaluate((failure) => {
-    (window as unknown as { shareState: ShareState }).shareState.failWith =
-      failure;
-  }, name);
-
-async function closeAndCollectDialogs(page: Page) {
-  const dialogs: string[] = [];
-  page.on('dialog', (dialog) => {
-    dialogs.push(dialog.type());
-    void dialog.accept();
-  });
-  const closed = page.waitForEvent('close');
-  await page.close({ runBeforeUnload: true });
-  await closed;
-  return dialogs;
 }
 
 test.describe('desktop', () => {

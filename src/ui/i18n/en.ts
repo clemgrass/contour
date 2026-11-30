@@ -54,6 +54,8 @@ export const en: Messages = {
   bgLight: 'Light gray',
   bgCustom: 'Other color',
   download: 'Download PNG',
+  // En el celular abre el menú de compartir (decisión del usuario, 2026-11-30).
+  savePng: 'Save PNG',
   resultSuffix: 'no-background',
   batchTitle: 'Batch',
   batchSummary: '{done} of {total} ready',
