@@ -2,6 +2,7 @@
   import type { Background, Composed } from '../image';
   import Backgrounds from './Backgrounds.svelte';
   import { t, type Lang } from './i18n';
+  import { downloadBlob } from './download';
   import { resultFileName } from './result-name';
 
   let {
@@ -57,14 +58,7 @@
   // Un enlace temporal sobre el Blob ya codificado; la URL se revoca después.
   function download() {
     if (!result || composing) return;
-    const url = URL.createObjectURL(result.png);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = resultFileName(name, lang);
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    downloadBlob(result.png, resultFileName(name, lang));
     ondownload();
   }
 </script>

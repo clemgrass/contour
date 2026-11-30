@@ -92,6 +92,7 @@ function controlledComposer() {
       preview,
       width: 60,
       height: 40,
+      crc: 0,
     });
     return preview;
   };
@@ -115,6 +116,7 @@ const instantComposer = (): Composer => ({
         preview: bitmap(),
         width: 60,
         height: 40,
+        crc: 0,
       },
     }),
   dispose: () => {},
@@ -471,6 +473,7 @@ describe('createBatch: background', () => {
                   preview: bitmap(),
                   width: 60,
                   height: 40,
+                  crc: 0,
                 },
               },
         ),
@@ -614,6 +617,7 @@ describe('createBatch: final review', () => {
             preview: bitmap(),
             width: 60,
             height: 40,
+            crc: 0,
           },
         });
       },

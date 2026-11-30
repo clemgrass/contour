@@ -64,4 +64,8 @@ export const en: Messages = {
   statusProcessing: 'Removing the background…',
   statusDone: 'Ready',
   retry: 'Retry',
+  saveAll: 'Save all',
+  saveStep: 'Save {n} of {total}',
+  shareFailed: "Couldn't share.",
+  downloadZip: 'Download ZIP',
 };

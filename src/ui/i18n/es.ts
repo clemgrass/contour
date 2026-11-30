@@ -64,6 +64,10 @@ export const es = {
   statusProcessing: 'Quitando el fondo…',
   statusDone: 'Lista',
   retry: 'Reintentar',
+  saveAll: 'Guardar todo',
+  saveStep: 'Guardar {n} de {total}',
+  shareFailed: 'No se pudo compartir.',
+  downloadZip: 'Descargar ZIP',
 };
 
 export type Messages = Record<keyof typeof es, string>;
