@@ -11,6 +11,7 @@
     result,
     background,
     composing,
+    clearLabel,
     onbackground,
     ondownload,
     onclear,
@@ -21,6 +22,7 @@
     result: Composed | null;
     background: Background;
     composing: boolean;
+    clearLabel: string;
     onbackground: (next: Background) => void;
     ondownload: () => void;
     onclear: () => void;
@@ -115,7 +117,7 @@
       {messages.download}
     </button>
     <button class="btn secondary" type="button" onclick={onclear}>
-      {messages.startOver}
+      {clearLabel}
     </button>
   </div>
 </div>

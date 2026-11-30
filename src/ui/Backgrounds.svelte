@@ -9,6 +9,8 @@
   }: { lang: Lang; value: Background; onchange: (next: Background) => void } =
     $props();
   const messages = $derived(t(lang));
+  // Únicos por instancia: dos grupos de fondo nunca comparten nombre.
+  const uid = $props.id();
 
   // Muestras de la spec de la app ("Fondo"). El blanco es #FFFFFF exacto.
   const presets = $derived([
@@ -54,15 +56,15 @@
 </script>
 
 <div class="swatches">
-  <div class="group" role="radiogroup" aria-labelledby="background-label">
-    <span id="background-label" class="legend">
+  <div class="group" role="radiogroup" aria-labelledby="{uid}-label">
+    <span id="{uid}-label" class="legend">
       {messages.backgroundLegend}
     </span>
     {#each presets as preset (preset.id)}
       <label class="swatch" title={preset.label}>
         <input
           type="radio"
-          name="background"
+          name="{uid}-background"
           value={preset.id}
           checked={current === preset.id}
           onchange={() => pick(preset.id)}
@@ -81,7 +83,7 @@
       <label class="swatch" title="{messages.bgCustom}: {custom}">
         <input
           type="radio"
-          name="background"
+          name="{uid}-background"
           value={custom}
           checked={current === custom}
           onchange={() => custom && pick(custom)}

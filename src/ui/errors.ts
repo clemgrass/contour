@@ -17,3 +17,13 @@ export function inputErrorMessage(
       return messages.errorDecode;
   }
 }
+
+// El mensaje de cualquier error de una foto, también el inesperado.
+export function photoErrorMessage(
+  error: InputError | { kind: 'unexpected' },
+  messages: Messages,
+): string {
+  return error.kind === 'unexpected'
+    ? messages.errorUnexpected
+    : inputErrorMessage(error, messages);
+}
