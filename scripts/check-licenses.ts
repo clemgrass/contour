@@ -96,6 +96,17 @@ export function checkInstalled(
   return errors;
 }
 
+// Vite arma license.json solo con el bundle principal: lo que entra por un
+// worker (como onnxruntime-web) no aparece. Todo paquete de `dependencies`
+// llega a dist/, así que se suma a la lista (ADR 0022).
+export function withRuntimeDeps(
+  bundled: BundledPackage[],
+  runtime: BundledPackage[],
+): BundledPackage[] {
+  const seen = new Set(bundled.map(({ name }) => name));
+  return [...bundled, ...runtime.filter(({ name }) => !seen.has(name))];
+}
+
 export function checkBundled(
   bundled: BundledPackage[],
   vite: { name: string; version: string },
@@ -143,9 +154,28 @@ if (import.meta.main) {
     name: string;
     version: string;
   };
+  const dependencies = Object.keys(
+    (JSON.parse(read('package.json')) as { dependencies?: object })
+      .dependencies ?? {},
+  );
+  const runtime = dependencies.map((name) => {
+    const installed = JSON.parse(read(`node_modules/${name}/package.json`)) as {
+      version: string;
+      license?: string;
+    };
+    return {
+      name,
+      version: installed.version,
+      identifier: installed.license,
+    };
+  });
   const errors = [
     ...checkInstalled(report, exceptions),
-    ...checkBundled(bundled, vite, read('THIRD_PARTY_LICENSES')),
+    ...checkBundled(
+      withRuntimeDeps(bundled, runtime),
+      vite,
+      read('THIRD_PARTY_LICENSES'),
+    ),
   ];
   for (const error of errors) console.error(error);
   if (errors.length > 0) process.exit(1);

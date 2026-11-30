@@ -13,7 +13,8 @@ export type {
 export { QUALITIES } from './types';
 
 // El motor de quitar fondos. En el build de pruebas es FakeSegmenter; en
-// producción no hay motor hasta el #29, y la interfaz no deja elegir fotos.
+// producción, el worker del motor con ORT (#50). Los dos se cargan con
+// import() al primer uso: nunca entran al bundle inicial (ADR 0011).
 export async function loadSegmenter(): Promise<
   import('./types').Segmenter | null
 > {
@@ -22,5 +23,6 @@ export async function loadSegmenter(): Promise<
       await import('./fake/fake-segmenter');
     return createFakeSegmenter(readFakeOptions(location.search));
   }
-  return null;
+  const { createRemoteSegmenter } = await import('./engine/remote-segmenter');
+  return createRemoteSegmenter();
 }

@@ -6,6 +6,8 @@ import { versionFile } from './scripts/version.ts';
 
 export default defineConfig({
   plugins: [svelte(), previewHeaders(), versionFile()],
+  // El worker del motor carga ORT con import(): los workers IIFE no lo admiten.
+  worker: { format: 'es' },
   build: {
     // Lista lo que de verdad queda en el bundle; la usa
     // scripts/check-licenses.ts (ADR 0003).

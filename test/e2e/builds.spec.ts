@@ -25,10 +25,25 @@ test.beforeEach(() => {
   test.skip(test.info().project.name !== 'desktop', 'Se revisa una sola vez');
 });
 
-test('keeps picking disabled in production', () => {
+// Producción abre con Rápido; Normal y Máximo detalle llegan en el #51
+// (decisión del usuario, 2026-11-30).
+test('enables picking in production', () => {
   const html = readFileSync(join(PRODUCTION, 'index.html'), 'utf8');
-  expect(pickButton(html)).toContain('disabled');
-  expect(html).toContain('Muy pronto');
+  expect(pickButton(html)).not.toBe('');
+  expect(pickButton(html)).not.toContain('disabled');
+});
+
+test('marks Normal and Maximum detail as coming soon in production', () => {
+  const html = readFileSync(join(PRODUCTION, 'index.html'), 'utf8');
+  expect(html.match(/Muy pronto/g)).toHaveLength(2);
+  const radios = [...html.matchAll(/<input[^>]*name="quality"[^>]*>/g)].map(
+    ([tag]) => tag,
+  );
+  expect(radios).toHaveLength(3);
+  expect(radios.filter((tag) => /\sdisabled/.test(tag))).toHaveLength(2);
+  expect(radios.find((tag) => tag.includes('value="fast"'))).toMatch(
+    /\schecked/,
+  );
 });
 
 test('enables picking in the e2e build', () => {

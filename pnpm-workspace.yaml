@@ -3,8 +3,10 @@ minimumReleaseAge: 10080 # 7 días, en minutos
 minimumReleaseAgeStrict: true
 savePrefix: ''
 # Sus postinstall solo verifican el binario de la plataforma, que pnpm ya
-# instala por optionalDependencies. Con false, pnpm no los corre ni falla.
+# instala por optionalDependencies. protobufjs (vía onnxruntime-web) solo
+# avisa sobre esquemas de versión. Con false, pnpm no los corre ni falla.
 allowBuilds:
   esbuild: false
+  protobufjs: false
   workerd: false
 strictDepBuilds: true

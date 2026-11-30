@@ -2,7 +2,11 @@ import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures.ts';
 import { readCspViolations } from './csp.ts';
-import { headersFor, parseHeaders } from '../../scripts/headers.ts';
+import {
+  headersFor,
+  parseHeaders,
+  previewRules,
+} from '../../scripts/headers.ts';
 
 test('shows the heading', async ({ page }) => {
   await page.goto('/');
@@ -13,7 +17,10 @@ test('shows the heading', async ({ page }) => {
 
 test('serves the headers from _headers', async ({ page, request }) => {
   // Evita el falso verde de una página servida sin CSP (por ejemplo, por vite dev).
-  const rules = parseHeaders(readFileSync('public/_headers', 'utf8'));
+  // `vite preview` suma el `report-uri` local de los tests (spec del #50).
+  const rules = previewRules(
+    parseHeaders(readFileSync('public/_headers', 'utf8')),
+  );
   const expectHeaders = (path: string, headers: Record<string, string>) => {
     for (const [name, value] of headersFor(rules, path)) {
       // `null`: la cabecera no debe venir.

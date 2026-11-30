@@ -54,6 +54,8 @@ export const es = {
   bgLight: 'Gris claro',
   bgCustom: 'Otro color',
   download: 'Descargar PNG',
+  // En el celular abre el menú de compartir (decisión del usuario, 2026-11-30).
+  savePng: 'Guardar PNG',
   resultSuffix: 'sin-fondo',
   batchTitle: 'Lote',
   batchSummary: '{done} de {total} listas',

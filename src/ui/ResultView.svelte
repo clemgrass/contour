@@ -2,8 +2,11 @@
   import type { Background, Composed } from '../image';
   import Backgrounds from './Backgrounds.svelte';
   import { t, type Lang } from './i18n';
+  import { onMount } from 'svelte';
   import { downloadBlob } from './download';
   import { resultFileName } from './result-name';
+  import { browserDeps } from './save.svelte';
+  import { saveOne } from './save-one';
 
   let {
     lang,
@@ -55,9 +58,40 @@
     background.kind === 'transparent' ? 'transparent' : background.color,
   );
 
+  // En el celular, "Guardar PNG" abre el menú de compartir, igual que
+  // "Guardar todo" (decisión del usuario, 2026-11-30). Se pregunta al montar:
+  // esta vista nunca viene del prerender.
+  let canShare = $state(false);
+  onMount(() => {
+    canShare = browserDeps.canShare();
+  });
+  let saving = $state(false);
+  let shareFailed = $state(false);
+
+  async function save() {
+    if (!result || composing || saving) return;
+    shareFailed = false;
+    saving = true;
+    // Lo que se guarda es este PNG: si el fondo cambia con el menú abierto,
+    // el nuevo no queda como guardado.
+    const sent = result;
+    try {
+      const outcome = await saveOne(
+        sent.png,
+        resultFileName(name, lang),
+        browserDeps,
+      );
+      if (outcome === 'saved' && result === sent) ondownload();
+      shareFailed = outcome === 'share-failed';
+    } finally {
+      saving = false;
+    }
+  }
+
   // Un enlace temporal sobre el Blob ya codificado; la URL se revoca después.
   function download() {
     if (!result || composing) return;
+    shareFailed = false;
     downloadBlob(result.png, resultFileName(name, lang));
     ondownload();
   }
@@ -105,18 +139,38 @@
     <button
       class="btn primary"
       type="button"
-      disabled={!result || composing}
-      onclick={download}
+      disabled={!result || composing || saving}
+      onclick={save}
     >
-      {messages.download}
+      {canShare ? messages.savePng : messages.download}
     </button>
     <button class="btn secondary" type="button" onclick={onclear}>
       {clearLabel}
     </button>
   </div>
+  {#if shareFailed}
+    <div class="failed">
+      <p role="alert">{messages.shareFailed}</p>
+      <button class="btn secondary" type="button" onclick={download}>
+        {messages.download}
+      </button>
+    </div>
+  {/if}
 </div>
 
 <style>
+  .failed {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+  }
+
+  .failed p {
+    color: var(--danger);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
   .result {
     display: grid;
     gap: var(--space-4);

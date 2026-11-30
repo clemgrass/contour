@@ -29,6 +29,7 @@ Spec de la app, "Guardar todo". Investigación: `docs/investigacion/2026-11-29-c
   - **El botón dice cuántas fotos guarda:** "Guardar 6 fotos · 1 de 3". Con el menú abierto dice "Guardando 6 fotos…" y queda desactivado.
   - **Cada fila guardada dice "Guardada"** en vez de "Lista".
   - **Las fotos del próximo guardado se ven seleccionadas** en la lista, también antes del primer toque.
+- (2026-11-30, después de probar el #50 en un iPhone real) **Una sola foto también se guarda con el menú de compartir** donde se puede compartir (mismo criterio: `canShare` con un PNG y puntero táctil), para que la persona elija dónde guardarla. El botón dice "Guardar PNG". Cerrar el menú no hace nada; si compartir falla, aparece "No se pudo compartir." con "Descargar PNG". En el computador sigue "Descargar PNG".
 
 ## Diseño
 

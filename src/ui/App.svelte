@@ -7,7 +7,7 @@
   import BatchList from './BatchList.svelte';
   import DropOverlay from './DropOverlay.svelte';
   import DropZone from './DropZone.svelte';
-  import { PICKING_ENABLED } from './features';
+  import { AVAILABLE_QUALITIES } from './features';
   import { defaultQuality } from './quality';
   import { t, type Lang } from './i18n';
   import LangHint from './LangHint.svelte';
@@ -23,8 +23,11 @@
 
   const batch = createBatch();
   const saver = createSaver(batch, () => lang);
-  let quality = $state<Quality>('normal');
-  let recommended = $state<Quality>('normal');
+  // Antes de `onMount` (y en el prerender) vale la regla sin datos del
+  // equipo, limitada a lo disponible: así hidratar no cambia la lista.
+  const initial = defaultQuality({ coarsePointer: false }, AVAILABLE_QUALITIES);
+  let quality = $state<Quality>(initial);
+  let recommended = $state<Quality>(initial);
   let returning = $state(false);
   // Desde 1024 px el lote es una columna al lado de la foto
   // (docs/specs/2026-11-30-lote.md, "Pantallas").
@@ -36,10 +39,13 @@
     const { deviceMemory } = navigator as Navigator & {
       deviceMemory?: number;
     };
-    recommended = defaultQuality({
-      deviceMemory,
-      coarsePointer: matchMedia('(pointer: coarse)').matches,
-    });
+    recommended = defaultQuality(
+      {
+        deviceMemory,
+        coarsePointer: matchMedia('(pointer: coarse)').matches,
+      },
+      AVAILABLE_QUALITIES,
+    );
     quality = recommended;
 
     const media = matchMedia('(min-width: 1024px)');
@@ -151,7 +157,7 @@
     dragTimer = setTimeout(endDrag, 800);
   }
   function dragenter(event: DragEvent) {
-    if (!PICKING_ENABLED || !hasFiles(event)) return;
+    if (!hasFiles(event)) return;
     dragging += 1;
     keepDrag();
   }
@@ -160,12 +166,10 @@
     if (dragging === 0) endDrag();
   }
   function dragover(event: DragEvent) {
-    if (!PICKING_ENABLED) return;
     event.preventDefault();
     if (dragging > 0) keepDrag();
   }
   function drop(event: DragEvent) {
-    if (!PICKING_ENABLED) return;
     event.preventDefault();
     endDrag();
     const files = event.dataTransfer?.files;
@@ -230,7 +234,12 @@
       <!-- Pantalla vacía (docs/specs/2026-11-29-pantalla-vacia.md). -->
       <div class="empty">
         <DropZone {lang} onfiles={add} focusOnMount={returning} />
-        <QualityList {lang} {recommended} bind:selected={quality} />
+        <QualityList
+          {lang}
+          {recommended}
+          available={AVAILABLE_QUALITIES}
+          bind:selected={quality}
+        />
         <p class="privacy">
           <svg
             width="13"

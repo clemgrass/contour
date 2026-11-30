@@ -130,6 +130,83 @@ export function headersMiddleware(
   };
 }
 
+// --- Reportes de CSP, solo en `vite preview` (spec del #50) ---
+// Chromium manda al `report-uri` las violaciones de la página y también las
+// de cualquier worker, incluidos los hilos que crea ORT. Producción no lleva
+// esta directiva: `_headers` no cambia.
+
+export const REPORT_PATH = '/__csp-report';
+export const REPORTS_PATH = '/__csp-reports';
+export const PROBE_WORKER_PATH = '/__csp-probe-worker.js';
+// `.invalid` nunca resuelve: nada sale del equipo aunque la CSP fallara.
+export const CSP_PROBE = 'https://example.invalid/contour-csp-probe';
+
+export function withReportUri(csp: string): string {
+  return /(^|;)\s*report-uri\s/.test(csp)
+    ? csp
+    : `${csp}; report-uri ${REPORT_PATH}`;
+}
+
+export function previewRules(rules: HeaderRule[]): HeaderRule[] {
+  return rules.map((rule) => ({
+    pattern: rule.pattern,
+    headers: rule.headers.map(([name, value]) =>
+      name.toLowerCase() === 'content-security-policy' && value !== null
+        ? [name, withReportUri(value)]
+        : [name, value],
+    ),
+  }));
+}
+
+// Junta los reportes en memoria y los entrega en JSON. También sirve el
+// worker de la prueba negativa, que hace un `fetch` que la CSP bloquea.
+export function cspReportsMiddleware(): {
+  middleware: (
+    req: IncomingMessage,
+    res: ServerResponse,
+    next: () => void,
+  ) => void;
+  reports: unknown[];
+} {
+  const reports: unknown[] = [];
+  const middleware = (
+    req: IncomingMessage,
+    res: ServerResponse,
+    next: () => void,
+  ) => {
+    const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+    if (path === REPORT_PATH && req.method === 'POST') {
+      const chunks: Buffer[] = [];
+      req.on('data', (chunk: Buffer) => chunks.push(chunk));
+      req.on('end', () => {
+        try {
+          const body = JSON.parse(Buffer.concat(chunks).toString('utf8')) as {
+            'csp-report'?: unknown;
+          };
+          reports.push(body['csp-report'] ?? body);
+        } catch {
+          reports.push({ unreadable: Buffer.concat(chunks).toString('utf8') });
+        }
+        res.statusCode = 204;
+        res.end();
+      });
+      return;
+    }
+    if (path === REPORTS_PATH) {
+      res.setHeader('Content-Type', 'application/json');
+      res.end(JSON.stringify(reports));
+      return;
+    }
+    if (path === PROBE_WORKER_PATH) {
+      res.setHeader('Content-Type', 'text/javascript');
+      res.end(`fetch(${JSON.stringify(CSP_PROBE)}).catch(() => {});\n`);
+      return;
+    }
+    next();
+  };
+  return { middleware, reports };
+}
+
 // Solo en `vite preview`: el servidor de desarrollo inyecta estilos y scripts
 // en línea, y con la CSP no funcionaría. Sin `_headers` no arranca, para que
 // Playwright nunca pruebe una página sin CSP.
@@ -150,7 +227,10 @@ export function previewHeaders(): Plugin {
           `Falta ${file}: vite preview no sirve la página sin sus cabeceras (ADR 0010)`,
         );
       }
-      server.middlewares.use(headersMiddleware(parseHeaders(text)));
+      server.middlewares.use(
+        headersMiddleware(previewRules(parseHeaders(text))),
+      );
+      server.middlewares.use(cspReportsMiddleware().middleware);
     },
   };
 }

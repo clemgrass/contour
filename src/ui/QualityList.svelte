@@ -4,12 +4,24 @@
 
   // La calidad elegida sube a App con `bind:selected`: es la que se usa al
   // procesar. La recomendada la calcula App una vez por carga de página, así
-  // volver a esta pantalla no pisa lo que la persona eligió.
+  // volver a esta pantalla no pisa lo que la persona eligió. Las que no
+  // están en `available` quedan desactivadas con "Muy pronto" (hasta el #51,
+  // Normal y Máximo detalle en producción).
   let {
     lang,
     recommended = 'normal',
     selected = $bindable('normal'),
-  }: { lang: Lang; recommended?: Quality; selected?: Quality } = $props();
+    available = QUALITIES,
+  }: {
+    lang: Lang;
+    recommended?: Quality;
+    selected?: Quality;
+    available?: readonly Quality[];
+  } = $props();
+  // El aviso de memoria solo tiene sentido si se puede elegir Máximo detalle.
+  const warnDetail = $derived(
+    recommended === 'fast' && available.includes('detail'),
+  );
   const messages = $derived(t(lang));
 
   const names = $derived<Record<Quality, string>>({
@@ -31,13 +43,14 @@
   </div>
   <div class="q-list" role="radiogroup" aria-labelledby="quality-label">
     {#each QUALITIES as quality (quality)}
-      <label class="q-opt">
+      <label class="q-opt" class:unavailable={!available.includes(quality)}>
         <input
           type="radio"
           name="quality"
           value={quality}
           bind:group={selected}
-          aria-describedby={quality === 'detail' && recommended === 'fast'
+          disabled={!available.includes(quality)}
+          aria-describedby={quality === 'detail' && warnDetail
             ? 'quality-note'
             : undefined}
         />
@@ -55,7 +68,11 @@
           </span>
           <span class="q-desc">{descriptions[quality]}</span>
         </span>
-        <span class="q-time">{aboutSeconds(SECONDS[quality], lang)}</span>
+        {#if available.includes(quality)}
+          <span class="q-time">{aboutSeconds(SECONDS[quality], lang)}</span>
+        {:else}
+          <span class="tag soon">{messages.soon}</span>
+        {/if}
       </label>
     {/each}
   </div>
@@ -63,7 +80,7 @@
   <!-- Sin aria-live: no cambia después de cargar. El radio de Máximo detalle
   lo lleva como descripción (spec de la app, "Calidad"). -->
   <p class="q-note" id="quality-note">
-    {#if recommended === 'fast'}{messages.qualityDetailWarning}{/if}
+    {#if warnDetail}{messages.qualityDetailWarning}{/if}
   </p>
 </div>
 
@@ -107,8 +124,16 @@
   /* Mezclado con --surface y no con transparente: en las tarjetas de
      escritorio, transparente deja ver el fondo de la página. Solo con un
      puntero que hace hover, para que no quede marcado tras un toque. */
+  /* Desactivada ("Muy pronto"): no invita a tocarla. */
+  .q-opt.unavailable {
+    cursor: default;
+  }
+  .q-opt.unavailable .q-name {
+    color: var(--muted);
+  }
+
   @media (hover: hover) {
-    .q-opt:hover {
+    .q-opt:not(.unavailable):hover {
       background: color-mix(in srgb, var(--fg) 4%, var(--surface));
     }
   }

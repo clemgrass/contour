@@ -14,3 +14,6 @@ export type { Background, MaskData } from './compose';
 export { createComposer, type Composed, type Composer } from './composer';
 export { crc32 } from './crc32';
 export { zipBlob, ZIP_MAX_BYTES, type ZipEntry } from './zip';
+// La política `contour-worker` de Trusted Types: la usa también el worker del
+// motor (segmentation/engine).
+export { trustedWorkerUrl } from './worker-url';

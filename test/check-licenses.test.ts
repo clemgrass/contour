@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   ALLOWED_INSTALLED,
   checkBundled,
+  withRuntimeDeps,
   checkInstalled,
   isAllowed,
   type LicenseException,
@@ -142,4 +144,33 @@ describe('checkBundled', () => {
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatch(/no se puede distribuir/);
   });
+});
+
+// Vite no lista lo que entra por los workers (ADR 0022): todo paquete de
+// `dependencies` también se exige.
+describe('withRuntimeDeps', () => {
+  const svelte = { name: 'svelte', version: '5.59.1', identifier: 'MIT' };
+  const ort = { name: 'onnxruntime-web', version: '1.31.1', identifier: 'MIT' };
+
+  it('adds the runtime dependencies that license.json missed', () => {
+    const bundled = withRuntimeDeps([svelte], [svelte, ort]);
+    expect(bundled).toEqual([svelte, ort]);
+    const errors = checkBundled(bundled, VITE, THIRD_PARTY);
+    expect(errors).toEqual([
+      'THIRD_PARTY_LICENSES no tiene la sección "onnxruntime-web 1.31.1 — …".',
+    ]);
+  });
+
+  it('keeps the list as is without runtime dependencies', () => {
+    expect(withRuntimeDeps([svelte], [])).toEqual([svelte]);
+  });
+});
+
+// ADR 0022: el .wasm de ORT trae Eigen (MPL-2.0); su licencia y dónde está su
+// código van en THIRD_PARTY_LICENSES.
+it('lists the MPL-2.0 text and the Eigen source of the ORT wasm', () => {
+  const text = readFileSync('THIRD_PARTY_LICENSES', 'utf8');
+  expect(text).toContain('onnxruntime-web 1.31.1 — MIT');
+  expect(text).toContain('Mozilla Public License Version 2.0');
+  expect(text).toContain('1d8b82b0740839c0de7f1242a3585e3390ff5f33');
 });
