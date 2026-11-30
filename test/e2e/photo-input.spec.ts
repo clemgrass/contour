@@ -30,6 +30,18 @@ function pngHeader(
 
 const chooser = (page: Page) => page.locator('input[type="file"]');
 
+// Instala el reloj de Playwright y lo deja en pausa después de cargar: así el
+// fake solo avanza con runFor y el test no depende del tiempo real.
+async function openPaused(page: Page, path: string) {
+  await page.clock.install();
+  await page.goto(path);
+  // Con margen: entre leer la hora y pausar pasa tiempo real, y Playwright
+  // no pausa en el pasado. La foto se elige después, así que este segundo
+  // solo avanza la carga de la página.
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.pauseAt(now + 1000);
+}
+
 async function pick(page: Page, file: ReturnType<typeof photo>) {
   await chooser(page).setInputFiles(file);
 }
@@ -61,8 +73,7 @@ test('shows the download of the quality the first time', async ({ page }) => {
 test('names the quality without a size before the download starts', async ({
   page,
 }) => {
-  await page.clock.install();
-  await page.goto('/?fake=slow');
+  await openPaused(page, '/?fake=slow');
   await pick(page, photo('photo.png'));
   await expect(
     page.getByText(/^Descargando la calidad (Normal|Rápido)$/),
@@ -99,23 +110,80 @@ test('ignores a drop without files', async ({ page }) => {
     transfer.setData('text/plain', 'https://example.com/foto.jpg');
     return transfer;
   });
+  // Arrastrar texto no muestra el aviso de soltar.
   await page.dispatchEvent('body', 'dragenter', { dataTransfer: transfer });
-  await page.dispatchEvent('body', 'drop', { dataTransfer: transfer });
+  await expect(page.getByText('Suelta para agregar')).toBeHidden();
+  // Soltarlo se cancela: el navegador no navega al enlace.
+  const prevented = await page.evaluate(() => {
+    const data = new DataTransfer();
+    data.setData('text/uri-list', 'https://example.com/foto.jpg');
+    const event = new DragEvent('drop', {
+      dataTransfer: data,
+      bubbles: true,
+      cancelable: true,
+    });
+    document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(prevented).toBe(true);
   await expect(
     page.getByRole('button', { name: 'Elegir fotos' }),
   ).toBeVisible();
+});
+
+test('hides the drop hint when the drag leaves without a drop', async ({
+  page,
+}) => {
+  await openPaused(page, '/');
+  const transfer = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([new Uint8Array(4)], 'x.png'));
+    return transfer;
+  });
+  // Dos entradas (página y un hijo) y ninguna salida: como cuando el
+  // elemento bajo el cursor desaparece en medio del arrastre.
+  await page.dispatchEvent('body', 'dragenter', { dataTransfer: transfer });
+  await page.dispatchEvent('main', 'dragenter', { dataTransfer: transfer });
+  await expect(page.getByText('Suelta para agregar')).toBeVisible();
+  await page.clock.runFor(1000);
   await expect(page.getByText('Suelta para agregar')).toBeHidden();
-  expect(new URL(page.url()).pathname).toBe('/');
+});
+
+test('keeps the chosen quality after starting over', async ({ page }) => {
+  await page.addInitScript(() =>
+    Object.defineProperty(navigator, 'deviceMemory', { get: () => 4 }),
+  );
+  await page.goto('/');
+  await expect(page.getByRole('radio', { name: /^Rápido/ })).toBeChecked();
+  await page.getByRole('radio', { name: /^Normal/ }).check();
+  await pick(page, photo('photo.png'));
+  await page.getByRole('button', { name: 'Empezar de nuevo' }).click();
+  await expect(page.getByRole('radio', { name: /^Normal/ })).toBeChecked();
+});
+
+test('moves focus with the view', async ({ page }) => {
+  await page.goto('/');
+  await pick(page, photo('photo.png'));
+  // Al entrar, el foco va al título de la vista de la foto.
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'photo.png' }),
+  ).toBeFocused();
+  await page.getByRole('button', { name: 'Empezar de nuevo' }).click();
+  // Al volver, a "Elegir fotos", para seguir desde ahí.
+  await expect(
+    page.getByRole('button', { name: 'Elegir fotos' }),
+  ).toBeFocused();
 });
 
 test('shows progress and cancels without the photo coming back', async ({
   page,
 }) => {
-  await page.clock.install();
-  await page.goto('/?fake=slow');
+  await openPaused(page, '/?fake=slow');
   await pick(page, photo('photo.png'));
   const bar = page.getByRole('progressbar');
   await expect(bar).toBeVisible();
+  // El fake ya programó la descarga: recién ahora se adelanta el reloj.
+  await expect(page.getByText(/^Descargando la calidad/)).toBeVisible();
   await page.clock.runFor(1500);
   await expect(bar).not.toHaveAttribute('aria-valuenow', '0');
   await page.getByRole('button', { name: 'Cancelar' }).click();
@@ -210,10 +278,12 @@ for (const scheme of ['light', 'dark'] as const) {
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
         .analyze();
     await page.emulateMedia({ colorScheme: scheme });
-    await page.clock.install();
-    await page.goto('/?fake=slow');
+    await openPaused(page, '/?fake=slow');
     await pick(page, photo('photo.png'));
     await expect(page.getByRole('progressbar')).toBeVisible();
+    // axe usa temporizadores: con el reloj en pausa no termina. El fake
+    // lento deja segundos de procesamiento por delante.
+    await page.clock.resume();
     expect((await axe()).violations).toEqual([]);
 
     await page.getByRole('button', { name: 'Cancelar' }).click();

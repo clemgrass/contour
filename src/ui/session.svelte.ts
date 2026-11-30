@@ -82,7 +82,14 @@ export function createSession(
     };
     const current = photo;
 
-    const read = await deps.readPhoto(file);
+    let read: Awaited<ReturnType<SessionDeps['readPhoto']>>;
+    try {
+      read = await deps.readPhoto(file);
+    } catch {
+      // Inesperado: se atrapa en el borde y se explica (ADR 0005).
+      if (!signal.aborted) fail(current, { kind: 'unexpected' });
+      return;
+    }
     if (signal.aborted) {
       if (read.ok) read.value.bitmap.close();
       return;
@@ -90,6 +97,7 @@ export function createSession(
     if (!read.ok) return fail(current, read.error);
     const { bitmap } = read.value;
 
+    let ticker: ReturnType<typeof setInterval> | undefined;
     try {
       const scale = Math.min(
         1,
@@ -132,13 +140,12 @@ export function createSession(
       // La inferencia no informa avance: se estima con el tiempo esperado de
       // la calidad y nunca llega al final antes de terminar.
       const started = performance.now();
-      const ticker = setInterval(() => {
+      ticker = setInterval(() => {
         const elapsed = (performance.now() - started) / 1000;
         move(current, 'segment', Math.min(0.95, elapsed / SECONDS[quality]));
       }, 100);
-      const mask = await engine
-        .segment(bitmap, quality, signal)
-        .finally(() => clearInterval(ticker));
+      const mask = await engine.segment(bitmap, quality, signal);
+      clearInterval(ticker);
       if (signal.aborted) return;
       if (!mask.ok) return fail(current, { kind: 'unexpected' });
 
@@ -147,6 +154,8 @@ export function createSession(
     } catch {
       if (!signal.aborted) fail(current, { kind: 'unexpected' });
     } finally {
+      // También si el motor lanza: el intervalo nunca queda corriendo.
+      clearInterval(ticker);
       bitmap.close();
     }
   }

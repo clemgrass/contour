@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { checkHeader, MAX_BYTES, MAX_PIXELS } from './read-photo';
+import { checkHeader, MAX_BYTES, MAX_PIXELS, readPhoto } from './read-photo';
 
 // Orden de la spec de la app ("Entrada"): tipo, peso, megapíxeles. Nada se
 // decodifica antes de pasar los tres.
@@ -68,6 +68,24 @@ describe('checkHeader', () => {
 
   it('fails as damaged when the header has no size', () => {
     expect(checkHeader(png(10, 10).subarray(0, 20), 10)).toEqual({
+      ok: false,
+      error: { kind: 'decode-failed' },
+    });
+  });
+});
+
+describe('readPhoto', () => {
+  it('fails as damaged when the file cannot be read', async () => {
+    // Como una carpeta soltada en Chrome: leerla rechaza.
+    const unreadable = {
+      name: 'carpeta',
+      size: 0,
+      slice: () => ({
+        arrayBuffer: () =>
+          Promise.reject(new DOMException('gone', 'NotReadableError')),
+      }),
+    } as unknown as File;
+    expect(await readPhoto(unreadable)).toEqual({
       ok: false,
       error: { kind: 'decode-failed' },
     });

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { inputErrorMessage } from './errors';
   import { t, type Lang } from './i18n';
   import type { Step } from './photo-state';
@@ -39,6 +40,11 @@
     detail: messages.detailName,
   });
 
+  // Al entrar a la vista, el foco va a su título: con teclado o lector de
+  // pantalla se sigue desde aquí y no desde el principio de la página.
+  let heading = $state<HTMLHeadingElement>();
+  onMount(() => heading?.focus());
+
   const megabytes = (bytes: number) => String(Math.round(bytes / 1_000_000));
 
   function label(step: Step): string {
@@ -73,6 +79,7 @@
 </script>
 
 <section class="view">
+  <h1 class="sr-only" tabindex="-1" bind:this={heading}>{photo.name}</h1>
   <!-- Sin vista previa (la foto no se pudo leer) no hay marco vacío. -->
   {#if preview}
     <div class="frame" class:working>

@@ -56,7 +56,13 @@ export function checkHeader(
 export async function readPhoto(
   file: File,
 ): Promise<Result<Photo, InputError>> {
-  const head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
+  let head: Uint8Array;
+  try {
+    head = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer());
+  } catch {
+    // Una carpeta soltada, o un archivo que ya no se puede leer.
+    return { ok: false, error: { kind: 'decode-failed' } };
+  }
   const checked = checkHeader(head, file.size);
   if (!checked.ok) return checked;
   let bitmap: ImageBitmap;
