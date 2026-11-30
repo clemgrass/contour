@@ -9,7 +9,9 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
-    "verbatimModuleSyntax": true
+    "verbatimModuleSyntax": true,
+    // El manifiesto del modelo es un JSON generado (src/model/manifest.json).
+    "resolveJsonModule": true
   },
   "include": ["src/**/*.ts", "src/**/*.svelte"]
 }

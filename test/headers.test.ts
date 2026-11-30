@@ -39,6 +39,15 @@ describe('parseHeaders and headersFor', () => {
     );
   });
 
+  it('caches the model chunks forever', () => {
+    expect(headersFor(realRules(), '/modelo/c94f9646/abc.bin')).toEqual(
+      new Map([
+        ...EXPECTED,
+        ['Cache-Control', 'public, max-age=31536000, immutable'],
+      ]),
+    );
+  });
+
   it('ignores comments and blank lines', () => {
     const rules = parseHeaders('# comentario\n\n/*\n  # otro\n  X-A: 1\n\n');
     expect(headersFor(rules, '/')).toEqual(new Map([['X-A', '1']]));

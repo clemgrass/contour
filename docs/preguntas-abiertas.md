@@ -23,7 +23,6 @@ Lo decidido está en las ADR 0014, 0015 y 0016, y en `docs/investigacion/2026-11
   - **Requisitos:** CC0, alojada en el sitio, de pocos KB, y con un color de respaldo para que el titular nunca quede invisible mientras carga. Cambiaría la spec visual: hoy el titular va en `--fg`.
 
 ## Otras
-- **De dónde salen los trozos del modelo en el build.** Son ~100 MB bajo `/modelo/<sha>/`, sin Git LFS. Opciones: versionarlos en git, o que el build los genere bajando los pesos y corriendo el script de transformación (ADR 0014). Se decide antes del paso 4 de la spec de la app; puede pedir una ADR.
 - **`sessionStorage` tras una caída de la pestaña.** La spec de la app lo usa para avisar que la pestaña se cayó. Falta comprobar que sobrevive a la caída en Chrome Android y Safari iOS. Si no, la marca va en `localStorage`.
 - **Compartir en un equipo real.** Si los PNG compartidos llegan a la galería de Android, y si Safari iOS aguanta archivos grandes. Ver `docs/investigacion/2026-11-29-compartir-archivos.md`.
 - **`pnpm eval` en la CI.** Va como workflow aparte, no obligatorio y con filtro de rutas (`src/segmentation/`, `src/model/` y el posproceso de `src/image/`), cuando exista el script. Un check obligatorio con filtro de rutas bloquea los PR que no lo disparan (issue 6, 2026-11-29).
