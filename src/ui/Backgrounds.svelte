@@ -25,6 +25,17 @@
         : 'custom',
   );
   let custom = $state('#0a66d8');
+  let picker = $state<HTMLInputElement>();
+
+  // "Otro color" abre el selector del sistema: un solo control a la vista.
+  function openPicker() {
+    if (!picker) return;
+    try {
+      picker.showPicker();
+    } catch {
+      picker.click();
+    }
+  }
 
   function pick(id: string) {
     onchange(
@@ -62,14 +73,18 @@
       value="custom"
       checked={current === 'custom'}
       onchange={() => pick('custom')}
+      onclick={openPicker}
     />
     <span class="dot rainbow"></span>
     <span class="sr-only">{messages.bgCustom}</span>
   </label>
+  <!-- El selector nativo no se ve: lo abre la muestra de "Otro color". -->
   <input
+    bind:this={picker}
     class="picker"
     type="color"
-    aria-label={messages.bgCustom}
+    tabindex="-1"
+    aria-hidden="true"
     bind:value={custom}
     oninput={() => pick('custom')}
   />
@@ -77,6 +92,7 @@
 
 <style>
   .swatches {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -153,13 +169,15 @@
     );
   }
 
+  /* Oculto pero presente: showPicker() lo abre junto a la muestra. */
   .picker {
-    width: 28px;
-    height: 28px;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
     padding: 0;
-    border: 1px solid var(--control);
-    border-radius: var(--r-md);
-    background: none;
-    cursor: pointer;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
   }
 </style>

@@ -46,6 +46,19 @@ test('changes the background', async ({ page }) => {
   await expect(after).toHaveAttribute('data-background', '#ffffff');
 });
 
+test('chooses another color from a single swatch', async ({ page }) => {
+  await ready(page);
+  // Un solo control para "Otro color": el selector nativo no se ve aparte.
+  const picker = await page.locator('input[type="color"]').boundingBox();
+  expect(picker?.width ?? 0).toBeLessThanOrEqual(1);
+  await page.locator('input[type="color"]').fill('#ff8800');
+  await expect(page.getByRole('radio', { name: 'Otro color' })).toBeChecked();
+  await expect(page.locator('[data-background]')).toHaveAttribute(
+    'data-background',
+    '#ff8800',
+  );
+});
+
 test('downloads the PNG, twice', async ({ page }) => {
   await ready(page);
   for (let i = 0; i < 2; i++) {
