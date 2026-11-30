@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { unshuffle16 } from '../src/model/shuffle.ts';
@@ -76,10 +76,16 @@ function checkFile(modelDir: string, id: string, file: ModelFile): string[] {
   return problems;
 }
 
+// `licenses` son los textos de scripts/model/licenses/: cada LICENSE.txt
+// tiene que ser uno de ellos, no solo existir.
 export function checkModel(
   modelDir: string,
   manifest: { files: Record<string, ModelFile> },
+  licenses: readonly string[],
 ): string[] {
+  if (!existsSync(modelDir)) {
+    return [`${modelDir}: no existe. ¿Corriste \`pnpm build\`?`];
+  }
   const problems: string[] = [];
   const files = Object.entries(manifest.files);
 
@@ -119,6 +125,13 @@ export function checkModel(
       }
       if (!present.includes(LICENSE)) {
         problems.push(`${entry.name}/: falta ${LICENSE}.`);
+      } else {
+        const text = readFileSync(join(modelDir, entry.name, LICENSE), 'utf8');
+        if (!licenses.includes(text)) {
+          problems.push(
+            `${entry.name}/${LICENSE}: no es ninguna de las licencias de scripts/model/licenses/.`,
+          );
+        }
       }
     }
   }
@@ -129,7 +142,10 @@ if (import.meta.main) {
   const manifest = JSON.parse(
     readFileSync('src/model/manifest.json', 'utf8'),
   ) as { files: Record<string, ModelFile> };
-  const problems = checkModel('dist/modelo', manifest);
+  const licenses = readdirSync('scripts/model/licenses').map((name) =>
+    readFileSync(join('scripts/model/licenses', name), 'utf8'),
+  );
+  const problems = checkModel('dist/modelo', manifest, licenses);
   if (problems.length > 0) {
     for (const problem of problems) console.error(problem);
     process.exit(1);

@@ -65,6 +65,9 @@ function addFile(
   return { dir, sha256: sha, bytes: assembled.length, encoding, chunks };
 }
 
+// Los textos de licencia conocidos: cada LICENSE.txt tiene que ser uno.
+const LICENSES = ['MIT\n'];
+
 function fixture() {
   const root = join(mkdtempSync(join(tmpdir(), 'contour-model-')), 'modelo');
   const files = {
@@ -78,7 +81,7 @@ describe('checkModel', () => {
   it('passes a valid model dir', () => {
     const { root, manifest } = fixture();
     expect(manifest.files.weights.chunks).toHaveLength(3);
-    expect(checkModel(root, manifest)).toEqual([]);
+    expect(checkModel(root, manifest, LICENSES)).toEqual([]);
   });
 
   it('fails when a chunk changed', () => {
@@ -87,14 +90,16 @@ describe('checkModel', () => {
     const chunk = chunks[1]!;
     const data = noise(chunk.bytes, 9);
     writeFileSync(join(root, dir, chunk.name), data);
-    expect(checkModel(root, manifest).join('\n')).toContain(chunk.name);
+    expect(checkModel(root, manifest, LICENSES).join('\n')).toContain(
+      chunk.name,
+    );
   });
 
   it('fails when a chunk is missing', () => {
     const { root, manifest } = fixture();
     const { dir, chunks } = manifest.files.weights;
     rmSync(join(root, dir, chunks[2]!.name));
-    expect(checkModel(root, manifest).join('\n')).toMatch(
+    expect(checkModel(root, manifest, LICENSES).join('\n')).toMatch(
       new RegExp(`falta el trozo .*${chunks[2]!.name}`),
     );
   });
@@ -103,7 +108,7 @@ describe('checkModel', () => {
     const { root, manifest } = fixture();
     const chunks = manifest.files.weights.chunks;
     [chunks[1], chunks[2]] = [chunks[2]!, chunks[1]!];
-    expect(checkModel(root, manifest).join('\n')).toMatch(
+    expect(checkModel(root, manifest, LICENSES).join('\n')).toMatch(
       /weights: el archivo armado no coincide/,
     );
   });
@@ -114,7 +119,7 @@ describe('checkModel', () => {
     const chunk = chunks[0]!;
     renameSync(join(root, dir, chunk.name), join(root, dir, 'otro.bin'));
     chunk.name = 'otro.bin';
-    expect(checkModel(root, manifest).join('\n')).toMatch(
+    expect(checkModel(root, manifest, LICENSES).join('\n')).toMatch(
       /graph: el trozo otro\.bin no se llama como su SHA-256/,
     );
   });
@@ -124,7 +129,7 @@ describe('checkModel', () => {
     const file = manifest.files.graph;
     renameSync(join(root, file.dir), join(root, 'deadbeef'));
     file.dir = 'deadbeef';
-    expect(checkModel(root, manifest).join('\n')).toMatch(
+    expect(checkModel(root, manifest, LICENSES).join('\n')).toMatch(
       /graph: la carpeta deadbeef no se llama como el SHA-256/,
     );
   });
@@ -133,7 +138,7 @@ describe('checkModel', () => {
     const { root, manifest } = fixture();
     const dir = manifest.files.graph.dir;
     writeFileSync(join(root, dir, 'viejo.bin'), 'x');
-    expect(checkModel(root, manifest)).toEqual([
+    expect(checkModel(root, manifest, LICENSES)).toEqual([
       `${dir}/viejo.bin: sobra, no está en el manifiesto.`,
     ]);
   });
@@ -142,7 +147,7 @@ describe('checkModel', () => {
     const { root, manifest } = fixture();
     mkdirSync(join(root, '0badc0de'));
     writeFileSync(join(root, '0badc0de', 'LICENSE.txt'), 'MIT\n');
-    expect(checkModel(root, manifest)).toEqual([
+    expect(checkModel(root, manifest, LICENSES)).toEqual([
       '0badc0de/: sobra, no está en el manifiesto.',
     ]);
   });
@@ -151,14 +156,34 @@ describe('checkModel', () => {
     const { root, manifest } = fixture();
     const dir = manifest.files.weights.dir;
     rmSync(join(root, dir, 'LICENSE.txt'));
-    expect(checkModel(root, manifest)).toEqual([`${dir}/: falta LICENSE.txt.`]);
+    expect(checkModel(root, manifest, LICENSES)).toEqual([
+      `${dir}/: falta LICENSE.txt.`,
+    ]);
   });
 
   it('fails on a file over 25 MiB', () => {
     const { root, manifest } = fixture();
     writeFileSync(join(root, 'grande.bin'), new Uint8Array(MAX_FILE_BYTES + 1));
-    expect(checkModel(root, manifest)).toContain(
+    expect(checkModel(root, manifest, LICENSES)).toContain(
       `grande.bin: pesa ${MAX_FILE_BYTES + 1} bytes, más que el máximo de 25 MiB.`,
     );
+  });
+});
+
+describe('checkModel, licenses and missing dirs', () => {
+  it('fails when a LICENSE.txt is not one of the known licenses', () => {
+    const { root, manifest } = fixture();
+    const dir = manifest.files.graph.dir;
+    writeFileSync(join(root, dir, 'LICENSE.txt'), '');
+    expect(checkModel(root, manifest, LICENSES)).toEqual([
+      `${dir}/LICENSE.txt: no es ninguna de las licencias de scripts/model/licenses/.`,
+    ]);
+  });
+
+  it('reports a missing model dir instead of crashing', () => {
+    const { manifest } = fixture();
+    expect(checkModel('/no/existe/modelo', manifest, LICENSES)).toEqual([
+      '/no/existe/modelo: no existe. ¿Corriste `pnpm build`?',
+    ]);
   });
 });
