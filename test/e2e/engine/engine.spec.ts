@@ -201,7 +201,11 @@ test('rejects a damaged chunk', async ({ page }) => {
   await page.goto('/');
   await choose(page, 'Rápido');
   await pick(page);
-  // Hasta el #52 todo error del motor dice "Algo salió mal.".
-  await expect(page.getByText('Algo salió mal.').first()).toBeVisible(DONE);
+  // El mensaje real de `integrity-failed` (#52), con Reintentar.
+  await expect(page.getByRole('alert')).toHaveText(
+    'La descarga llegó dañada. Vuelve a intentarlo más tarde.',
+    DONE,
+  );
+  await expect(page.getByRole('button', { name: 'Reintentar' })).toBeVisible();
   expect(await storedChunks(page)).toEqual([]);
 });
