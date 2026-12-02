@@ -81,6 +81,15 @@ export interface SessionDeps {
   // Reloj en ms para medir "Quitando el fondo". Por omisión,
   // `performance.now()`.
   now?: () => number;
+  // Avisa cada vez que la página se oculta. Por omisión, `visibilitychange`.
+  onHidden?: (listener: () => void) => void;
+}
+
+function onPageHidden(listener: () => void) {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') listener();
+  });
 }
 
 // La vista previa mide como máximo esto por lado (spec de la app, "Salida" >
@@ -139,6 +148,10 @@ export function createBatch(
   let lastEngineError: unknown = null;
   const online = deps.online ?? (() => navigator.onLine);
   const now = deps.now ?? (() => performance.now());
+  // Las veces que la página se ocultó: con la pestaña atrás el celular la
+  // congela, y una medida que lo cruza no es el tiempo del equipo.
+  let hides = 0;
+  (deps.onHidden ?? onPageHidden)(() => hides++);
   // Segundos de "Quitando el fondo" de las últimas fotos listas, por
   // calidad. Solo en esta visita (#52, docs/specs/2026-12-02-progreso-motor.md).
   const samples = $state<Partial<Record<Quality, number[]>>>({});
@@ -356,7 +369,12 @@ export function createBatch(
       photo.steps = stepsFor(engine.status(quality));
       if (engine.status(quality) !== 'ready') {
         photo.status = nextStatus(photo.status, 'model-needed');
-        move(photo, photo.steps[0] ?? 'prepare', 0);
+        // Si el armado adelantado ya va (`assembling`), no parte de cero.
+        if (engine.status(quality) === 'assembling') {
+          move(photo, 'prepare', 0.5);
+        } else {
+          move(photo, photo.steps[0] ?? 'prepare', 0);
+        }
         const prepared = await engine.prepare(
           quality,
           (progress) => {
@@ -379,6 +397,7 @@ export function createBatch(
       // equipo, o el de referencia, y nunca llega al final antes de terminar.
       const expected = measured[quality] ?? SECONDS[quality];
       const started = now();
+      const hidesAtStart = hides;
       ticker = setInterval(() => {
         const elapsed = (now() - started) / 1000;
         move(photo, 'segment', Math.min(0.95, elapsed / expected));
@@ -402,8 +421,10 @@ export function createBatch(
       setResult(photo, done.composed.value, done.used);
       photo.status = nextStatus(photo.status, 'finish');
       move(photo, 'ready', 1);
-      // Solo cuenta una foto que llegó a lista.
-      samples[quality] = addSample(samples[quality] ?? [], seconds);
+      // Solo cuenta una foto que llegó a lista, con la página a la vista.
+      if (hides === hidesAtStart) {
+        samples[quality] = addSample(samples[quality] ?? [], seconds);
+      }
       // Si el fondo cambió mientras componía, se pone al día.
       void recomposeAll();
     } catch {

@@ -1440,6 +1440,22 @@ describe('createBatch: progress', () => {
     expect(ctx.batch.measured.fast).toBe(1);
   });
 
+  // Menor de la revisión final: con la pestaña oculta el celular congela la
+  // página, y ese tiempo no es del equipo.
+  it('a photo while the page was hidden is not measured', async () => {
+    let hide = () => {};
+    const ctx = timed({ onHidden: (listener) => (hide = listener) });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    hide();
+    ctx.clock.now += 300_000;
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    expect(ctx.batch.measured).toEqual({});
+    await measure(ctx, 'b.png', 4);
+    expect(ctx.batch.measured).toEqual({ normal: 4 });
+  });
+
   // Review Focus 5.
   it('measures with the photo quality', async () => {
     const ctx = timed();
@@ -1610,6 +1626,17 @@ describe('createBatch: warm up', () => {
     expect(ctx.signals[0]?.aborted).toBe(false);
     ctx.progress[0]?.({ phase: 'download', loaded: 0, total: 10 });
     expect(ctx.signals[0]?.aborted).toBe(true);
+  });
+
+  // Menor de la revisión final: el armado ya va avanzado, no en cero.
+  it('a photo that joins a warm-up shows it under way', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('waiting-model'));
+    expect(ctx.batch.items[0]?.step).toBe('prepare');
+    expect(ctx.batch.items[0]?.fraction).toBe(0.5);
   });
 
   it('a failed engine load in warmUp is tried again', async () => {
