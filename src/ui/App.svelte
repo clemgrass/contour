@@ -3,7 +3,7 @@
   import type { Background } from '../image';
   import { downloadBytes, type Quality } from '../segmentation';
   import { queuePosition } from './batch';
-  import { createBatch } from './batch.svelte';
+  import { createBatch, type BatchPhoto } from './batch.svelte';
   import BatchList from './BatchList.svelte';
   import DropOverlay from './DropOverlay.svelte';
   import DropZone from './DropZone.svelte';
@@ -252,6 +252,7 @@
 </script>
 
 <svelte:window
+  ononline={() => batch.reconnected()}
   onstorage={storageChanged}
   onbeforeunload={beforeunload}
   onpopstate={popstate}
@@ -318,7 +319,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
               onretry={() => shown && batch.retry(shown.id)}
               onredo={() => shown && openRedo(shown.id)}
               onredofast={() => shown && redoFast(shown.id)}
-              paused={batch.paused}
+              pause={batch.pauseOf(shown)}
               onback={count > 1 && !wide ? back : undefined}
               onadd={count === 1 ? add : undefined}
               notice={saveNotice}
@@ -339,7 +340,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
               onfiles={add}
               notice={shown ? undefined : saveNotice}
               chip={shown ? undefined : contentChip}
-              paused={batch.paused}
+              pauseOf={(photo: BatchPhoto) => batch.pauseOf(photo)}
             />
           </div>
         {/if}
@@ -374,6 +375,12 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     {/if}
   </main>
 </div>
+
+<!-- Región viva fija para el aviso de espacio (#52): una región que se
+inserta ya llena, VoiceOver no siempre la lee. -->
+<p class="sr-only" role="status">
+  {batch.storageFull && !storageNoteClosed ? messages.storageFull : ''}
+</p>
 
 <LangHint {lang} />
 

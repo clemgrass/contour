@@ -4,6 +4,7 @@ import {
   inputErrorMessage,
   photoErrorMessage,
   photoErrorShort,
+  pausedStatus,
   type PhotoError,
 } from './errors';
 
@@ -110,5 +111,26 @@ describe('engine errors', () => {
         photoErrorMessage(error, t('es')),
       );
     }
+  });
+});
+
+// Revisión final del 52a: una foto en cola dice por qué espera.
+describe('pausedStatus', () => {
+  it('names the reason of the pause', () => {
+    expect(pausedStatus({ kind: 'offline' }, t('es'))).toBe(
+      'En pausa · Sin conexión',
+    );
+    expect(pausedStatus({ kind: 'download-failed' }, t('en'))).toBe(
+      'Paused · Download stopped',
+    );
+  });
+
+  it('uses the short message for out of memory while loading', () => {
+    expect(
+      pausedStatus(
+        { kind: 'out-of-memory', quality: 'normal', loading: true },
+        t('es'),
+      ),
+    ).toBe('En pausa · Sin memoria');
   });
 });

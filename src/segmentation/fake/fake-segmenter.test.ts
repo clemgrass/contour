@@ -222,4 +222,33 @@ describe('engine errors', () => {
     segmenter.keepStored(true);
     expect(onStorageFull).toHaveBeenCalledTimes(1);
   });
+
+  // Como el motor real: con "Guardar" ya respondido en otra visita, avisa al
+  // terminar la descarga, una sola vez.
+  it('storage-full with keep at load warns once after the download', async () => {
+    const onStorageFull = vi.fn();
+    const segmenter = createFakeSegmenter({
+      pace: 'fast',
+      storageFull: true,
+      keep: true,
+      onStorageFull,
+    });
+    expect(onStorageFull).not.toHaveBeenCalled();
+    expect((await prepare(segmenter)).ok).toBe(true);
+    expect(onStorageFull).toHaveBeenCalledTimes(1);
+    segmenter.keepStored(true);
+    expect(onStorageFull).toHaveBeenCalledTimes(1);
+  });
+
+  it('storage-full without keep does not warn after the download', async () => {
+    const onStorageFull = vi.fn();
+    const segmenter = createFakeSegmenter({
+      pace: 'fast',
+      storageFull: true,
+      keep: false,
+      onStorageFull,
+    });
+    expect((await prepare(segmenter)).ok).toBe(true);
+    expect(onStorageFull).not.toHaveBeenCalled();
+  });
 });

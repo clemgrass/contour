@@ -37,6 +37,7 @@ export async function loadSegmenter(
       await import('./fake/fake-segmenter');
     return createFakeSegmenter({
       ...readFakeOptions(location.search),
+      keep: options.keep,
       onStorageFull: options.onStorageFull,
     });
   }

@@ -1046,14 +1046,14 @@ describe('createBatch: engine errors', () => {
 
   it('online resumes an offline pause', async () => {
     const ctx = await pausedBy('offline');
-    window.dispatchEvent(new Event('online'));
+    ctx.batch.reconnected();
     await vi.waitFor(() => expect(ctx.segment.started).toEqual([61]));
     expect(ctx.batch.paused).toBe(false);
   });
 
   it('online does not resume a download-failed pause', async () => {
     const ctx = await pausedBy('download-failed');
-    window.dispatchEvent(new Event('online'));
+    ctx.batch.reconnected();
     await settle();
     expect(ctx.batch.paused).toBe(true);
     expect(ctx.status('a.png')).toBe('failed');
@@ -1064,7 +1064,7 @@ describe('createBatch: engine errors', () => {
     const ctx = setup();
     ctx.batch.add([file('a.png')], 'normal');
     await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
-    window.dispatchEvent(new Event('online'));
+    ctx.batch.reconnected();
     await settle();
     expect(ctx.segment.started).toEqual([61]);
     expect(ctx.status('a.png')).toBe('processing');
@@ -1232,5 +1232,79 @@ describe('createBatch: engine errors', () => {
     expect(ctx.batch.storageFull).toBe(false);
     ctx.batch.add([file('a.png')], 'normal');
     await vi.waitFor(() => expect(ctx.batch.storageFull).toBe(true));
+  });
+
+  // Menores de la revisión final del 52a.
+  it('a load that fails after its photo was removed is not kept', async () => {
+    const segment = controlledSegmenter();
+    let calls = 0;
+    let reject: (error: Error) => void = () => {};
+    const ctx = setup(instantComposer, segment, {
+      loadSegmenter: () =>
+        ++calls === 1
+          ? new Promise((_, no) => (reject = no))
+          : Promise.resolve(segment.segmenter),
+    });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(calls).toBe(1));
+    ctx.batch.remove(ctx.idOf('a.png'));
+    reject(new Error('import'));
+    await settle();
+    ctx.batch.add([file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    expect(calls).toBe(2);
+  });
+
+  it('keeps the last engine load error for the diagnosis', async () => {
+    const error = new Error('import');
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      loadSegmenter: () => Promise.reject(error),
+    });
+    expect(ctx.batch.lastEngineError).toBeNull();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.lastEngineError).toBe(error);
+  });
+
+  it('a batch does not listen to window events by itself', async () => {
+    const ctx = await pausedBy('offline');
+    window.dispatchEvent(new Event('online'));
+    await settle();
+    expect(ctx.batch.paused).toBe(true);
+    expect(ctx.status('a.png')).toBe('failed');
+  });
+
+  it('a paused quality does not hold photos of another quality', async () => {
+    const ctx = await pausedBy('offline');
+    ctx.batch.add([file('c.png')], 'fast');
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([63]));
+    expect(ctx.status('b.png')).toBe('queued');
+  });
+
+  it('a queued photo knows why it is paused', async () => {
+    const ctx = await pausedBy('offline');
+    const photo = (name: string) => {
+      const found = ctx.batch.items.find((item) => item.name === name);
+      if (!found) throw new Error(`No está ${name}`);
+      return found;
+    };
+    expect(ctx.batch.pauseOf(photo('b.png'))).toEqual({ kind: 'offline' });
+    // La fallida no está en pausa: tiene su error y su Reintentar.
+    expect(ctx.batch.pauseOf(photo('a.png'))).toBeNull();
+    ctx.batch.retry(ctx.idOf('a.png'));
+    expect(ctx.batch.pauseOf(photo('b.png'))).toBeNull();
+  });
+
+  it('reconnecting resumes every quality paused offline', async () => {
+    const offline = { ok: false, error: { kind: 'offline' } } as const;
+    const ctx = setup(instantComposer, preparing([offline, offline]));
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    ctx.batch.add([file('c.png')], 'fast');
+    await vi.waitFor(() => expect(ctx.status('c.png')).toBe('failed'));
+    ctx.batch.reconnected();
+    expect(ctx.batch.paused).toBe(false);
+    expect(ctx.status('a.png')).not.toBe('failed');
+    expect(ctx.status('c.png')).not.toBe('failed');
   });
 });

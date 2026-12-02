@@ -53,7 +53,7 @@ export const es = {
   shortDownloadFailed: 'Se cortó la descarga',
   shortIntegrity: 'Descarga dañada',
   shortOutOfMemory: 'Sin memoria',
-  statusPaused: 'En pausa',
+  statusPaused: 'En pausa · {reason}',
   redoFast: 'Rehacer con Rápido',
   storageFull:
     'No hay espacio para guardar la calidad. Funcionará solo en esta visita.',

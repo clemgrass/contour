@@ -3,6 +3,7 @@
   import AddPhotos from './AddPhotos.svelte';
   import { queuePosition, summary } from './batch';
   import type { BatchPhoto } from './batch.svelte';
+  import type { PhotoError } from './errors';
   import BatchRow from './BatchRow.svelte';
   import { t, type Lang } from './i18n';
   import type { Saver } from './save.svelte';
@@ -20,7 +21,7 @@
     onfiles,
     notice,
     chip,
-    paused = false,
+    pauseOf = () => null,
   }: {
     lang: Lang;
     items: BatchPhoto[];
@@ -36,8 +37,8 @@
     notice?: Snippet;
     // El chip "Calidad: …" del celular, en la fila del título.
     chip?: Snippet;
-    // La cola está en pausa por un error de la calidad (#52).
-    paused?: boolean;
+    // Por qué espera cada foto en cola, si su calidad está en pausa (#52).
+    pauseOf?: (photo: BatchPhoto) => PhotoError | null;
   } = $props();
   const messages = $derived(t(lang));
   const uid = $props.id();
@@ -67,7 +68,7 @@
         current={photo.id === selectedId}
         inNextSave={saver.nextIds.includes(photo.id)}
         focusOnMount={photo.id === focusId}
-        {paused}
+        pause={pauseOf(photo)}
         onselect={() => onselect(photo.id)}
       />
     {/each}

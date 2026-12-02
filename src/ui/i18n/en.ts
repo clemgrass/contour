@@ -53,7 +53,7 @@ export const en: Messages = {
   shortDownloadFailed: 'Download stopped',
   shortIntegrity: 'Download damaged',
   shortOutOfMemory: 'Out of memory',
-  statusPaused: 'Paused',
+  statusPaused: 'Paused · {reason}',
   redoFast: 'Redo with Fast',
   storageFull:
     "There's no space to save the quality. It will work for this visit only.",

@@ -25,9 +25,12 @@ export interface FakeOptions {
   fail?: 'download-failed' | 'integrity-failed';
   // `segment` se queda sin memoria, salvo con Rápido.
   oom?: boolean;
-  // Con "Guardar", avisa que no hay espacio (`onStorageFull`).
+  // Con "Guardar", avisa que no hay espacio (`onStorageFull`), una vez: al
+  // responder "Guardar", o al terminar una descarga si ya estaba respondido
+  // (`keep`), como el motor real.
   storageFull?: boolean;
   onStorageFull?: () => void;
+  keep?: boolean | null;
   // Sin conexión, una calidad que falta no se puede bajar. Por omisión,
   // `navigator.onLine`.
   online?: () => boolean;
@@ -100,6 +103,13 @@ export function createFakeSegmenter(
   const online =
     options.online ?? (() => globalThis.navigator?.onLine !== false);
   let failed = false;
+  let keep = options.keep ?? null;
+  let warned = false;
+  const warnFull = () => {
+    if (keep !== true || !options.storageFull || warned) return;
+    warned = true;
+    options.onStorageFull?.();
+  };
 
   return {
     name: FAKE_MARKER,
@@ -128,6 +138,7 @@ export function createFakeSegmenter(
           states.set(quality, 'failed');
           return { ok: false, error: { kind: options.fail } };
         }
+        warnFull();
       }
       if (status(quality) !== 'ready') {
         states.set(quality, 'assembling');
@@ -150,8 +161,9 @@ export function createFakeSegmenter(
     },
     // El fake no guarda nada; con `storageFull`, "Guardar" avisa que no hay
     // espacio.
-    keepStored(keep) {
-      if (keep && options.storageFull) options.onStorageFull?.();
+    keepStored(value) {
+      keep = value;
+      warnFull();
     },
     release(quality) {
       if (status(quality) === 'ready') states.set(quality, 'stored');

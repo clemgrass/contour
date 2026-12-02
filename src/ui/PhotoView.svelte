@@ -4,7 +4,7 @@
   import type { Background } from '../image';
   import AddPhotos from './AddPhotos.svelte';
   import type { BatchPhoto } from './batch.svelte';
-  import { photoErrorMessage } from './errors';
+  import { pausedStatus, photoErrorMessage, type PhotoError } from './errors';
   import ResultView from './ResultView.svelte';
   import { t, type Lang } from './i18n';
   import type { Step } from './photo-state';
@@ -25,7 +25,7 @@
     onretry,
     onredo,
     onredofast,
-    paused = false,
+    pause = null,
     onback,
     onadd,
     notice,
@@ -45,8 +45,8 @@
     onredo: () => void;
     // "Rehacer con Rápido" tras quedarse sin memoria (#52).
     onredofast: () => void;
-    // La cola está en pausa por un error de la calidad.
-    paused?: boolean;
+    // Por qué espera, si su calidad está en pausa (#52).
+    pause?: PhotoError | null;
     onback?: () => void;
     // Con una sola foto: sumar más sin volver al inicio.
     onadd?: (files: FileList) => void;
@@ -211,8 +211,8 @@
     <!-- En cola: todavía no se decodifica (docs/specs/2026-11-30-lote.md). -->
     <div class="waiting">
       <p>
-        {paused
-          ? messages.statusPaused
+        {pause
+          ? pausedStatus(pause, messages)
           : position === null
             ? messages.statusQueued
             : messages.statusQueuedAt.replace('{n}', String(position))}

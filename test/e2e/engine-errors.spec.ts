@@ -47,7 +47,10 @@ test('offline: pauses the queue, then resumes when back online', async ({
 
   const list = page.getByRole('complementary', { name: 'Lote' });
   await expect(list.getByText('Sin conexión', { exact: true })).toBeVisible();
-  await expect(list.getByText('En pausa', { exact: true })).toBeVisible();
+  // La fila en pausa dice por qué (revisión final del 52a).
+  await expect(
+    list.getByText('En pausa · Sin conexión', { exact: true }),
+  ).toBeVisible();
 
   await context.setOffline(false);
   await expect(list.getByText('3 de 3 listas')).toBeVisible({
@@ -89,14 +92,21 @@ test('storage-full: shows a note and keeps working', async ({ page }) => {
     .getByRole('region', { name: 'Guardar la calidad' })
     .getByRole('button', { name: 'Guardar', exact: true })
     .click();
-  const note = page.getByRole('status').filter({
-    hasText:
-      'No hay espacio para guardar la calidad. Funcionará solo en esta visita.',
-  });
-  await expect(note).toBeVisible();
+  const text =
+    'No hay espacio para guardar la calidad. Funcionará solo en esta visita.';
+  // El aviso llega por una región viva que ya estaba en la página: una que
+  // se inserta ya llena, VoiceOver no siempre la lee.
+  // Es la región fija, no la nota recién insertada con su botón.
+  const live = page.getByRole('status').filter({ hasText: text });
+  await expect(live).toHaveCount(1);
+  await expect(live.getByRole('button')).toHaveCount(0);
+  // El botón "Guardar" desapareció: el foco pasa a "Entendido", no al body.
+  const ok = page.getByRole('button', { name: 'Entendido' });
+  await expect(ok).toBeFocused();
   await result(page);
-  await note.getByRole('button', { name: 'Entendido' }).click();
-  await expect(note).toBeHidden();
+  await ok.click();
+  await expect(ok).toBeHidden();
+  await expect(page.getByText(text)).toHaveCount(0);
 });
 
 for (const scheme of ['light', 'dark'] as const) {

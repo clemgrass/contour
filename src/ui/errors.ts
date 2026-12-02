@@ -2,9 +2,10 @@ import type { InputError } from '../image';
 import type { Quality } from '../segmentation';
 import type { Messages } from './i18n';
 
-// Los errores de la calidad: pausan la cola (#52,
+// Los errores al bajar la calidad. Con `out-of-memory` al cargarla, son los
+// errores de la calidad: pausan sus fotos en cola (#52,
 // docs/specs/2026-12-02-errores-motor.md).
-export type EngineErrorKind =
+export type DownloadErrorKind =
   'offline' | 'download-failed' | 'integrity-failed';
 
 // El error de una foto. `out-of-memory` lleva la calidad: con Rápido no se
@@ -14,7 +15,7 @@ export type PhotoError =
   | InputError
   | { kind: 'unexpected' }
   | { kind: 'no-subject' }
-  | { kind: EngineErrorKind }
+  | { kind: DownloadErrorKind }
   | { kind: 'out-of-memory'; quality: Quality; loading?: true };
 
 // Un error de la calidad, no de la foto: pausa la cola, se reintenta en su
@@ -87,4 +88,12 @@ export function photoErrorShort(error: PhotoError, messages: Messages): string {
     default:
       return photoErrorMessage(error, messages);
   }
+}
+
+// Una foto en cola de una calidad en pausa: "En pausa · Sin conexión".
+export function pausedStatus(error: PhotoError, messages: Messages): string {
+  return messages.statusPaused.replace(
+    '{reason}',
+    photoErrorShort(error, messages),
+  );
 }
