@@ -52,6 +52,9 @@
     switch (photo.status) {
       case 'queued':
         return pause ? pausedStatus(pause, messages) : messages.statusQueued;
+      // Su texto propio llega en la tarea 5 del 52b.
+      case 'opening':
+        return messages.statusQueued;
       case 'waiting-model':
         return messages.statusWaiting;
       case 'processing':
