@@ -1,5 +1,4 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
@@ -8,6 +7,7 @@ import {
   initialAssets,
   measureInitialSize,
 } from '../scripts/check-size.ts';
+import { tempDir } from './temp-dir.ts';
 
 // Bytes que gzip no puede comprimir, siempre los mismos (semilla fija).
 function incompressible(size: number): Uint8Array {
@@ -22,7 +22,7 @@ function incompressible(size: number): Uint8Array {
 }
 
 function makeDist(files: Record<string, string | Uint8Array>): string {
-  const dir = mkdtempSync(join(tmpdir(), 'contour-size-'));
+  const dir = tempDir('contour-size-');
   for (const [path, content] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });
     writeFileSync(join(dir, path), content);

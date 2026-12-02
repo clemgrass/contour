@@ -1,17 +1,11 @@
 import { createHash } from 'node:crypto';
-import {
-  mkdirSync,
-  mkdtempSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { checkModel, MAX_FILE_BYTES } from '../scripts/check-model.ts';
 import type { ModelEncoding, ModelFile } from '../src/model/types.ts';
+import { tempDir } from './temp-dir.ts';
 
 // Un `modelo/` chico con la misma forma que el real: un archivo `gzip` en un
 // trozo y uno `gzip-shuffle16` en tres.
@@ -69,7 +63,7 @@ function addFile(
 const LICENSES = ['MIT\n'];
 
 function fixture() {
-  const root = join(mkdtempSync(join(tmpdir(), 'contour-model-')), 'modelo');
+  const root = join(tempDir('contour-model-'), 'modelo');
   const files = {
     graph: addFile(root, noise(3000, 1), 'gzip', 4096),
     weights: addFile(root, noise(6000, 2), 'gzip-shuffle16', 2500),
