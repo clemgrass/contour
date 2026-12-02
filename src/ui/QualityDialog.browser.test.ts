@@ -39,6 +39,14 @@ test('opens as a modal with the current quality checked', async () => {
     .toBeChecked();
 });
 
+// El alto reservado para el aviso de Máximo detalle evita saltos en la
+// pantalla vacía; en el diálogo solo dejaría un hueco.
+test('leaves no empty note when there is no warning', async () => {
+  open();
+  await expect.element(page.getByRole('dialog')).toBeVisible();
+  expect(document.querySelector('dialog p:empty')).toBeNull();
+});
+
 test('applies only with the button', async () => {
   const { onchoose, onclose } = open();
   await page.getByRole('radio', { name: /^Normal/ }).click();

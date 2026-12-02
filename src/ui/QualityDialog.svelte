@@ -168,10 +168,17 @@ puntero. -->
   /* Escritorio: un panel de 360 px. El del lote va bajo el chip de la
      barra; el de rehacer, centrado, porque su botón no está en la barra. */
   @media (min-width: 768px) {
+    /* El borde derecho del panel calza con el de la barra, que mide
+       --content-max como máximo y va centrada. */
     dialog {
       width: 360px;
       margin: 0;
-      inset: 56px var(--gutter) auto auto;
+      inset: 56px
+        max(
+          var(--gutter),
+          calc((100vw - var(--content-max)) / 2 + var(--gutter))
+        )
+        auto auto;
       border-radius: var(--r);
       box-shadow: 0 12px 40px rgb(0 0 0 / 18%);
     }

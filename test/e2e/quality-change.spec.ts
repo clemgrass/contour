@@ -59,6 +59,19 @@ test('the chip opens the quality dialog and Escape returns focus', async ({
   await expect(chip(page)).toBeFocused();
 });
 
+test('the desktop panel opens under the chip', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'En el celular es una hoja inferior');
+  await start(page, '/?fake=slow', 'retrato.png');
+  await chip(page).click();
+  const panel = await dialog(page).boundingBox();
+  const button = await chip(page).boundingBox();
+  if (!panel || !button) throw new Error('Sin cajas');
+  // El panel queda bajo el chip: sin pasarse de la barra por la derecha.
+  expect(panel.y).toBeGreaterThanOrEqual(button.y + button.height);
+  expect(panel.x).toBeLessThanOrEqual(button.x);
+  expect(panel.x + panel.width).toBeLessThanOrEqual(1280 - 56 + 1);
+});
+
 test('changing the quality restarts the photo in progress', async ({
   page,
   isMobile,

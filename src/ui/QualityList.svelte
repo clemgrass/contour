@@ -80,9 +80,12 @@
   <!-- Alto reservado: el aviso aparece sin mover la página (CLS). -->
   <!-- Sin aria-live: no cambia después de cargar. El radio de Máximo detalle
   lo lleva como descripción (spec de la app, "Calidad"). -->
-  <p class="q-note" id="{uid}-note">
-    {#if warnDetail}{messages.qualityDetailWarning}{/if}
-  </p>
+  <!-- En el diálogo no hay salto que evitar: sin aviso, no hay nota. -->
+  {#if !compact || warnDetail}
+    <p class="q-note" id="{uid}-note">
+      {#if warnDetail}{messages.qualityDetailWarning}{/if}
+    </p>
+  {/if}
 </div>
 
 <style>
