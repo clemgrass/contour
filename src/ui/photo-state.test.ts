@@ -11,8 +11,6 @@ import {
 // Tabla "Estado de cada foto" de la spec de la app.
 describe('nextStatus', () => {
   it.each([
-    ['queued', 'model-needed', 'waiting-model'],
-    ['queued', 'start', 'processing'],
     ['waiting-model', 'start', 'processing'],
     ['processing', 'finish', 'done'],
     ['failed', 'retry', 'queued'],
@@ -51,6 +49,9 @@ describe('nextStatus', () => {
     ['done', 'requeue'],
     ['opening', 'finish'],
     ['opening', 'open'],
+    // La foto en turno siempre pasa por `opening` (#52).
+    ['queued', 'model-needed'],
+    ['queued', 'start'],
   ] as [PhotoStatus, PhotoEvent][])(
     'rejects %s + %s, naming both',
     (status, event) => {

@@ -24,11 +24,7 @@ export type PhotoEvent =
 const TRANSITIONS: Partial<
   Record<PhotoStatus, Partial<Record<PhotoEvent, PhotoStatus>>>
 > = {
-  queued: {
-    open: 'opening',
-    'model-needed': 'waiting-model',
-    start: 'processing',
-  },
+  queued: { open: 'opening' },
   opening: {
     'model-needed': 'waiting-model',
     start: 'processing',

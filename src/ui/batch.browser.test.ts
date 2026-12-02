@@ -774,8 +774,9 @@ describe('createBatch: quality', () => {
     ctx.batch.add([file('a.png'), file('b.png')], 'fast');
     await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
     ctx.batch.setQuality('normal');
-    expect(ctx.status('a.png')).toBe('queued');
-    expect(queuePosition(ctx.batch.items, ctx.idOf('a.png'))).toBe(1);
+    // Vuelve a empezar primera: toma el turno de nuevo y b sigue esperando.
+    expect(ctx.status('a.png')).toBe('opening');
+    expect(queuePosition(ctx.batch.items, ctx.idOf('b.png'))).toBe(1);
     await vi.waitFor(() => expect(ctx.segment.started).toEqual([61, 61]));
     expect(ctx.segment.qualities).toEqual(['fast', 'normal']);
     await done(ctx, 'a.png');
@@ -1038,7 +1039,9 @@ describe('createBatch: engine errors', () => {
     const ctx = await pausedBy('integrity-failed');
     ctx.batch.retry(ctx.idOf('a.png'));
     expect(ctx.batch.paused).toBe(false);
-    expect(queuePosition(ctx.batch.items, ctx.idOf('a.png'))).toBe(1);
+    // En su lugar: toma el turno antes que b (desde el 52b, en `opening`).
+    expect(ctx.status('a.png')).toBe('opening');
+    expect(queuePosition(ctx.batch.items, ctx.idOf('b.png'))).toBe(1);
     await vi.waitFor(() => expect(ctx.segment.started).toEqual([61]));
     ctx.segment.finish();
     await vi.waitFor(() => expect(ctx.segment.started).toEqual([61, 62]));
@@ -1125,7 +1128,9 @@ describe('createBatch: engine errors', () => {
     const ctx = await pausedBy('out-of-memory');
     ctx.batch.retry(ctx.idOf('a.png'));
     expect(ctx.batch.paused).toBe(false);
-    expect(queuePosition(ctx.batch.items, ctx.idOf('a.png'))).toBe(1);
+    // En su lugar: toma el turno antes que b (desde el 52b, en `opening`).
+    expect(ctx.status('a.png')).toBe('opening');
+    expect(queuePosition(ctx.batch.items, ctx.idOf('b.png'))).toBe(1);
     await vi.waitFor(() => expect(ctx.segment.started).toEqual([61]));
   });
 
@@ -1306,5 +1311,151 @@ describe('createBatch: engine errors', () => {
     expect(ctx.batch.paused).toBe(false);
     expect(ctx.status('a.png')).not.toBe('failed');
     expect(ctx.status('c.png')).not.toBe('failed');
+  });
+});
+
+// Progreso del motor (52b, docs/specs/2026-12-02-progreso-motor.md).
+describe('createBatch: progress', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  const photoOf = (ctx: ReturnType<typeof setup>, name: string) => {
+    const found = ctx.batch.items.find((item) => item.name === name);
+    if (!found) throw new Error(`No está ${name}`);
+    return found;
+  };
+  // Un reloj que el test mueve: `now` en ms.
+  function timed(deps: Partial<SessionDeps> = {}) {
+    const clock = { now: 0 };
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      now: () => clock.now,
+      ...deps,
+    });
+    return { ...ctx, clock };
+  }
+  // Una foto de `seconds` segundos hasta `done`.
+  async function measure(
+    ctx: ReturnType<typeof timed>,
+    name: string,
+    seconds: number,
+  ) {
+    await vi.waitFor(() => expect(ctx.status(name)).toBe('processing'));
+    ctx.clock.now += seconds * 1000;
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status(name)).toBe('done'));
+  }
+
+  it('the photo whose turn it is opens first', () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    expect(ctx.status('a.png')).toBe('opening');
+    expect(ctx.status('b.png')).toBe('queued');
+    expect(queuePosition(ctx.batch.items, ctx.idOf('b.png'))).toBe(1);
+  });
+
+  it('stays opening while the engine loads', async () => {
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      loadSegmenter: () => new Promise(() => {}),
+    });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await settle();
+    expect(ctx.status('a.png')).toBe('opening');
+    expect(ctx.status('b.png')).toBe('queued');
+    expect(ctx.batch.hasUnsaved).toBe(true);
+  });
+
+  it('removing an opening photo starts the next', async () => {
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      loadSegmenter: () => new Promise(() => {}),
+    });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await settle();
+    ctx.batch.remove(ctx.idOf('a.png'));
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('opening'));
+  });
+
+  it('changing the quality restarts an opening photo', async () => {
+    const segment = controlledSegmenter();
+    let load: (engine: Segmenter) => void = () => {};
+    const loading = new Promise<Segmenter>((resolve) => (load = resolve));
+    const ctx = setup(instantComposer, segment, {
+      loadSegmenter: () => loading,
+    });
+    ctx.batch.add([file('a.png')], 'normal');
+    await settle();
+    ctx.batch.setQuality('fast');
+    load(segment.segmenter);
+    await vi.waitFor(() => expect(segment.qualities).toEqual(['fast']));
+  });
+
+  // Review Focus 1: nunca queda atascada en `opening`.
+  it('a photo that cannot be read while opening fails and the queue goes on', async () => {
+    const reads = readsByName();
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      readPhoto: (f) =>
+        f.name === 'a.png'
+          ? Promise.resolve({ ok: false, error: { kind: 'decode-failed' } })
+          : reads(f),
+    });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+  });
+
+  it('measures removing the background', async () => {
+    const ctx = timed();
+    expect(ctx.batch.measured).toEqual({});
+    ctx.batch.add([file('a.png')], 'normal');
+    await measure(ctx, 'a.png', 6);
+    expect(ctx.batch.measured).toEqual({ normal: 6 });
+  });
+
+  it('averages per quality', async () => {
+    const ctx = timed();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await measure(ctx, 'a.png', 2);
+    await measure(ctx, 'b.png', 4);
+    expect(ctx.batch.measured).toEqual({ normal: 3 });
+  });
+
+  it('a failed photo is not measured', async () => {
+    const ctx = timed();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.clock.now += 5000;
+    ctx.segment.finish({ ok: false, error: { kind: 'no-subject' } });
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.measured).toEqual({});
+  });
+
+  // Review Focus 2.
+  it('a photo restarted by the quality change is not measured', async () => {
+    const ctx = timed();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.clock.now += 5000;
+    ctx.batch.setQuality('fast');
+    await measure(ctx, 'a.png', 1);
+    expect(ctx.batch.measured.normal).toBeUndefined();
+    expect(ctx.batch.measured.fast).toBe(1);
+  });
+
+  // Review Focus 5.
+  it('measures with the photo quality', async () => {
+    const ctx = timed();
+    ctx.batch.add([file('a.png')], 'normal');
+    await measure(ctx, 'a.png', 2);
+    ctx.batch.redo(ctx.idOf('a.png'), 'fast');
+    await measure(ctx, 'a.png', 3);
+    expect(ctx.batch.measured).toEqual({ normal: 2, fast: 3 });
+  });
+
+  it('the bar uses the measured time', async () => {
+    const ctx = timed();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await measure(ctx, 'a.png', 2);
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    ctx.clock.now += 1000;
+    await vi.waitFor(() =>
+      expect(photoOf(ctx, 'b.png').fraction).toBeCloseTo(0.5, 1),
+    );
   });
 });
