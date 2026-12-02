@@ -10,6 +10,7 @@ import type {
   Mask,
   ModelError,
   ModelState,
+  PrepareProgress,
   Quality,
   Result,
   Segmenter,
@@ -1469,15 +1470,21 @@ describe('createBatch: warm up', () => {
   function stored(state: ModelState = 'stored') {
     const segment = controlledSegmenter();
     const calls: Quality[] = [];
+    const signals: AbortSignal[] = [];
+    const progress: ((progress: PrepareProgress) => void)[] = [];
     const answers: ((result: Result<void, ModelError>) => void)[] = [];
-    let current = state;
-    segment.segmenter.status = () => current;
-    segment.segmenter.prepare = (quality) => {
+    // Un estado por calidad: preparar una no cambia las otras.
+    const states = new Map<Quality, ModelState>();
+    segment.segmenter.status = (quality) => states.get(quality) ?? state;
+    segment.segmenter.prepare = (quality, onProgress, signal) => {
       calls.push(quality);
-      current = 'assembling';
+      signals.push(signal);
+      progress.push(onProgress);
+      states.set(quality, 'assembling');
       return new Promise((resolve) =>
         answers.push((result) => {
-          current = result.ok ? 'ready' : 'failed';
+          // Como el motor: un fallo deja la calidad guardada.
+          states.set(quality, result.ok ? 'ready' : state);
           resolve(result);
         }),
       );
@@ -1492,6 +1499,8 @@ describe('createBatch: warm up', () => {
     return {
       ...ctx,
       calls,
+      signals,
+      progress,
       loads: () => loads,
       answer: (result: Result<void, ModelError>) => answers.shift()?.(result),
     };
@@ -1541,6 +1550,66 @@ describe('createBatch: warm up', () => {
     ctx.answer({ ok: false, error: { kind: 'offline' } });
     await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
     expect(ctx.batch.items[0]?.error).toEqual({ kind: 'offline' });
+  });
+
+  // Revisión final del 52b, hallazgo 3: no saca la sesión de la foto en
+  // curso ni se suma a la memoria de su inferencia.
+  it('warmUp does nothing while a photo runs', async () => {
+    const ctx = stored();
+    ctx.batch.add([file('a.png')], 'fast');
+    await vi.waitFor(() => expect(ctx.calls).toEqual(['fast']));
+    ctx.batch.warmUp('normal');
+    await settle();
+    expect(ctx.calls).toEqual(['fast']);
+  });
+
+  // Hallazgo 3: no repite el armado que se quedó sin memoria.
+  it('warmUp skips a paused quality', async () => {
+    const ctx = stored();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.calls).toEqual(['normal']));
+    ctx.answer({ ok: false, error: { kind: 'out-of-memory' } });
+    await vi.waitFor(() => expect(ctx.batch.paused).toBe(true));
+    ctx.batch.warmUp('normal');
+    await settle();
+    expect(ctx.calls).toEqual(['normal']);
+  });
+
+  // Hallazgo 2: cambiar el chip deja de armar la calidad anterior.
+  it('changing the chip stops the warm-up of the other quality', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.batch.setQuality('normal');
+    expect(ctx.signals[0]?.aborted).toBe(false);
+    ctx.batch.setQuality('fast');
+    expect(ctx.signals[0]?.aborted).toBe(true);
+  });
+
+  // Hallazgo 2: cancelar la última foto de esa calidad corta el armado.
+  it('removing the last photo of the warmed quality stops the warm-up', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.calls).toHaveLength(2));
+    const [a, b] = ctx.batch.items;
+    ctx.batch.remove(a?.id ?? -1);
+    // Todavía la espera b.
+    expect(ctx.signals[0]?.aborted).toBe(false);
+    ctx.batch.remove(b?.id ?? -1);
+    expect(ctx.signals[0]?.aborted).toBe(true);
+  });
+
+  // Hallazgo 4: un estado `stored` viejo no baja 73 MB sin que nadie lo vea.
+  it('the warm-up stops if the engine starts a download', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.progress[0]?.({ phase: 'assemble' });
+    expect(ctx.signals[0]?.aborted).toBe(false);
+    ctx.progress[0]?.({ phase: 'download', loaded: 0, total: 10 });
+    expect(ctx.signals[0]?.aborted).toBe(true);
   });
 
   it('a failed engine load in warmUp is tried again', async () => {

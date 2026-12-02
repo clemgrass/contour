@@ -127,9 +127,10 @@ export function createBatch(
   const controllers = new Map<number, AbortController>();
   // Las composiciones que fallaron con un fondo: no se reintentan en bucle.
   const failedWith = new Map<number, string>();
-  // Las calidades que se están preparando antes de tiempo (52b).
-  const warming = new Set<Quality>();
   /* eslint-enable svelte/prefer-svelte-reactivity */
+  // El armado adelantado (52b) con su propio controlador: se corta cuando
+  // el lote deja esa calidad (revisión final).
+  let warm: { quality: Quality; controller: AbortController } | null = null;
 
   // Si cargar el motor falla, no queda guardado: la próxima foto lo vuelve a
   // intentar (#52).
@@ -510,6 +511,21 @@ export function createBatch(
     pump();
   }
 
+  // Corta el armado adelantado si ya nadie lo espera: ni el chip (`keep`)
+  // ni una foto pendiente de esa calidad. Si una foto se sumó, cortarlo solo
+  // baja la cuenta de quienes esperan en el motor.
+  function releaseWarm(keep?: Quality) {
+    if (!warm || warm.quality === keep) return;
+    const { quality } = warm;
+    const waiting = items.some(
+      (photo) =>
+        photo.quality === quality &&
+        photo.status !== 'done' &&
+        photo.status !== 'failed',
+    );
+    if (!waiting) warm.controller.abort();
+  }
+
   // Reintentar: un error inesperado o de memoria vuelve al final de la cola;
   // uno de la calidad, a su lugar, y reanuda la cola.
   function retry(id: number) {
@@ -615,6 +631,7 @@ export function createBatch(
       // Quitar la foto que pausó su calidad la reanuda: la siguiente lo
       // vuelve a intentar, y si falla igual, queda ella con su Reintentar.
       unpause(id);
+      releaseWarm();
       pump();
     },
     retry,
@@ -632,13 +649,28 @@ export function createBatch(
     // La foto que llega se suma a este prepare dentro del motor.
     warmUp(quality: Quality) {
       void (segmenter ??= loadEngine()).then((engine) => {
-        if (!engine || warming.has(quality)) return;
+        // Nunca con una foto en curso: el armado sacaría su sesión o se
+        // sumaría a la memoria de su inferencia. Tampoco con la calidad en
+        // pausa: repetiría el armado que acaba de fallar (revisión final).
+        if (!engine || warm || runningId !== null) return;
+        if (pausedBy[quality] !== undefined) return;
         if (engine.status(quality) !== 'stored') return;
-        warming.add(quality);
+        const controller = new AbortController();
+        const current = (warm = { quality, controller });
         void engine
-          .prepare(quality, () => {}, new AbortController().signal)
+          .prepare(
+            quality,
+            // `stored` puede ser un estado viejo (otra pestaña borró el
+            // modelo): no baja nada que la persona no vea.
+            (progress) => {
+              if (progress.phase === 'download') controller.abort();
+            },
+            controller.signal,
+          )
           .catch(() => undefined)
-          .finally(() => warming.delete(quality));
+          .finally(() => {
+            if (warm === current) warm = null;
+          });
       });
     },
     reconnected() {
@@ -691,6 +723,8 @@ export function createBatch(
           }
         }
       }
+      // El armado adelantado de otra calidad ya no sirve.
+      releaseWarm(quality);
       // Otra calidad puede funcionar: la cola se reanuda. La foto fallida
       // conserva su error y su Reintentar.
       resume();
