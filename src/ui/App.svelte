@@ -17,6 +17,7 @@
   import { createSaver } from './save.svelte';
   import { readSaveModel, writeSaveModel } from './save-model';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
+  import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
 
   // El idioma llega como prop para que el HTML del prerender y el del
@@ -83,6 +84,16 @@
     batch.setQuality(next);
   }
   const openRedo = (id: number) => (dialog = { kind: 'redo', id });
+  // "Rehacer con Rápido" tras quedarse sin memoria (#52): como elegir Rápido
+  // en el diálogo de rehacer, sin abrirlo.
+  async function redoFast(id: number) {
+    if (wide) batch.select(id);
+    batch.redo(id, 'fast');
+    await tick();
+    view?.focusHeading();
+  }
+  // La nota de "sin espacio" se cierra una vez por visita.
+  let storageNoteClosed = $state(false);
   // El evento `close` llega en una tarea aparte, cuando la vista ya cambió.
   async function closeDialog() {
     dialog = null;
@@ -260,6 +271,9 @@ se está mirando, para no tapar nada. -->
       bytes={downloadBytes(promptQuality)}
       onanswer={answerSave}
     />
+  {:else if batch.storageFull && !storageNoteClosed}
+    <!-- Sin espacio para guardar: una nota, una vez por visita (#52). -->
+    <StorageFullNote {lang} ondismiss={() => (storageNoteClosed = true)} />
   {/if}
 {/snippet}
 
@@ -303,6 +317,8 @@ el celular. Cada uno se oculta en el ancho del otro. -->
               onremove={() => shown && remove(shown.id)}
               onretry={() => shown && batch.retry(shown.id)}
               onredo={() => shown && openRedo(shown.id)}
+              onredofast={() => shown && redoFast(shown.id)}
+              paused={batch.paused}
               onback={count > 1 && !wide ? back : undefined}
               onadd={count === 1 ? add : undefined}
               notice={saveNotice}
@@ -323,6 +339,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
               onfiles={add}
               notice={shown ? undefined : saveNotice}
               chip={shown ? undefined : contentChip}
+              paused={batch.paused}
             />
           </div>
         {/if}

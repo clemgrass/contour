@@ -24,6 +24,8 @@
     onremove,
     onretry,
     onredo,
+    onredofast,
+    paused = false,
     onback,
     onadd,
     notice,
@@ -41,6 +43,10 @@
     onretry: () => void;
     // "Rehacer con…": App abre el diálogo para esta foto.
     onredo: () => void;
+    // "Rehacer con Rápido" tras quedarse sin memoria (#52).
+    onredofast: () => void;
+    // La cola está en pausa por un error de la calidad.
+    paused?: boolean;
     onback?: () => void;
     // Con una sola foto: sumar más sin volver al inicio.
     onadd?: (files: FileList) => void;
@@ -50,6 +56,14 @@
     chip?: Snippet;
   } = $props();
   const messages = $derived(t(lang));
+  // Los errores que se reintentan (docs/specs/2026-12-02-errores-motor.md).
+  const RETRYABLE: readonly string[] = [
+    'unexpected',
+    'out-of-memory',
+    'offline',
+    'download-failed',
+    'integrity-failed',
+  ];
 
   // La vista previa reducida se dibuja en un canvas (spec de la app,
   // "Memoria": nunca el original completo).
@@ -171,7 +185,13 @@
     <div class="error">
       <p role="alert">{photoErrorMessage(photo.error, messages)}</p>
       <div class="actions">
-        {#if photo.error.kind === 'unexpected'}
+        <!-- Sin memoria y la foto no era Rápido: probar con Rápido (#52). -->
+        {#if photo.error.kind === 'out-of-memory' && photo.quality !== 'fast'}
+          <button class="btn secondary" type="button" onclick={onredofast}>
+            {messages.redoFast}
+          </button>
+        {/if}
+        {#if RETRYABLE.includes(photo.error.kind)}
           <button class="btn secondary" type="button" onclick={onretry}>
             {messages.retry}
           </button>
@@ -191,9 +211,11 @@
     <!-- En cola: todavía no se decodifica (docs/specs/2026-11-30-lote.md). -->
     <div class="waiting">
       <p>
-        {position === null
-          ? messages.statusQueued
-          : messages.statusQueuedAt.replace('{n}', String(position))}
+        {paused
+          ? messages.statusPaused
+          : position === null
+            ? messages.statusQueued
+            : messages.statusQueuedAt.replace('{n}', String(position))}
       </p>
       <button class="btn secondary" type="button" onclick={onremove}>
         {messages.remove}

@@ -439,11 +439,14 @@ export function createBatch(
     pump();
   }
 
-  // Sin conexión, la cola se reanuda sola al volver internet.
-  window.addEventListener('online', () => {
-    const photo = pausedBy === null ? undefined : find(pausedBy);
-    if (photo?.error?.kind === 'offline') retry(photo.id);
-  });
+  // Sin conexión, la cola se reanuda sola al volver internet. El prerender
+  // crea el lote en Node, sin `window`.
+  if (typeof window !== 'undefined') {
+    window.addEventListener('online', () => {
+      const photo = pausedBy === null ? undefined : find(pausedBy);
+      if (photo?.error?.kind === 'offline') retry(photo.id);
+    });
+  }
 
   // Reintentar: un error inesperado o de memoria vuelve al final de la cola;
   // uno de la calidad, a su lugar, y reanuda la cola.

@@ -20,6 +20,7 @@
     onfiles,
     notice,
     chip,
+    paused = false,
   }: {
     lang: Lang;
     items: BatchPhoto[];
@@ -35,6 +36,8 @@
     notice?: Snippet;
     // El chip "Calidad: …" del celular, en la fila del título.
     chip?: Snippet;
+    // La cola está en pausa por un error de la calidad (#52).
+    paused?: boolean;
   } = $props();
   const messages = $derived(t(lang));
   const uid = $props.id();
@@ -64,6 +67,7 @@
         current={photo.id === selectedId}
         inNextSave={saver.nextIds.includes(photo.id)}
         focusOnMount={photo.id === focusId}
+        {paused}
         onselect={() => onselect(photo.id)}
       />
     {/each}
