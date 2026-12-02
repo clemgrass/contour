@@ -83,6 +83,11 @@ describe('stepsFor', () => {
 describe('overallProgress', () => {
   const steps = stepsFor('absent');
 
+  // Revisión final del 52b: una foto reintentada se abre sin pasos.
+  it('is 0 without steps, never NaN', () => {
+    expect(overallProgress([], { step: 'segment', fraction: 0 })).toBe(0);
+  });
+
   it('grows with each step and never goes back', () => {
     const points = [
       overallProgress(steps, { step: 'download', fraction: 0 }),

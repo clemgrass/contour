@@ -84,6 +84,8 @@ export function overallProgress(
 ): number {
   if (current.step === 'ready') return 1;
   const total = steps.reduce((sum, step) => sum + WEIGHTS[step], 0);
+  // Sin pasos todavía (la foto se está abriendo): 0, nunca NaN.
+  if (total === 0) return 0;
   let done = 0;
   for (const step of steps) {
     if (step === current.step) break;
