@@ -28,6 +28,9 @@ export interface StoreDeps {
   // La carpeta donde vive `modelo/`, o null si no hay OPFS.
   root: () => Promise<FileSystemDirectoryHandle | null>;
   online: () => boolean;
+  // Escribir en OPFS lanzó `QuotaExceededError` (#52). Otros errores se
+  // ignoran: la calidad sigue desde la memoria.
+  onStorageFull?: () => void;
 }
 
 const MODELS = 'modelo';
@@ -108,6 +111,13 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
   const memory = new Map<string, Uint8Array>();
   const keyOf = (file: ModelFile, chunk: ModelChunk) =>
     `${file.dir}/${chunk.name}`;
+  // Guardar es opcional: un error al escribir nunca corta la carga. Solo la
+  // falta de espacio se avisa (#52).
+  const storageError = (error: unknown) => {
+    if (error instanceof DOMException && error.name === 'QuotaExceededError') {
+      deps.onStorageFull?.();
+    }
+  };
 
   async function modelsDir(create: boolean) {
     try {
@@ -226,7 +236,9 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
           // "Guardar" mientras el trozo bajaba. Sin espacio u OPFS roto, se
           // sigue desde la memoria.
           const folder = keep === true ? await folderOf(file, true) : null;
-          if (folder) await writeFile(folder, chunk.name, data).catch(() => {});
+          if (folder) {
+            await writeFile(folder, chunk.name, data).catch(storageError);
+          }
         }
         memory.set(key, data);
         chunks.push(data);
@@ -264,7 +276,7 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
         const [dir, name] = key.split('/') as [string, string];
         const file = Object.values(files).find((each) => each.dir === dir);
         const folder = file ? await folderOf(file, true) : null;
-        if (folder) await writeFile(folder, name, data).catch(() => {});
+        if (folder) await writeFile(folder, name, data).catch(storageError);
       }
     },
     // Archivos con todos sus trozos en OPFS. No verifica: eso pasa al leer.

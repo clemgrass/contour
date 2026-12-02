@@ -42,6 +42,18 @@ async function bitmap(width: number, height: number) {
 const signal = () => new AbortController().signal;
 
 describe('remote segmenter', () => {
+  it('calls onStorageFull when the worker reports it', async () => {
+    const workers = fakeWorkers({ storageFull: true });
+    let reported = 0;
+    const segmenter = await createRemoteSegmenter({
+      keep: true,
+      makeWorker: workers.make,
+      onStorageFull: () => reported++,
+    });
+    expect((await segmenter.prepare('fast', () => {}, signal())).ok).toBe(true);
+    expect(reported).toBe(1);
+  });
+
   it('waits for hello and mirrors stored states', async () => {
     const workers = fakeWorkers({ stored: ['fast'] });
     const segmenter = await createRemoteSegmenter({

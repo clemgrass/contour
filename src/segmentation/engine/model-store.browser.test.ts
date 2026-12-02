@@ -71,7 +71,15 @@ async function fileOf(
 
 // `keep`: la respuesta a "¿Guardar la calidad?" (ADR 0023). Los tests del
 // #50 que leen o escriben OPFS la ponen en `true`.
-async function setup(options: { opfs?: boolean; keep?: boolean | null } = {}) {
+async function setup(
+  options: {
+    opfs?: boolean;
+    keep?: boolean | null;
+    // Escribir en OPFS lanza un DOMException con este nombre (#52).
+    writeError?: string;
+    onStorageFull?: () => void;
+  } = {},
+) {
   const served = new Map<string, Uint8Array>();
   const modnetBytes = noise(5000, 1);
   const graphBytes = noise(1200, 2);
@@ -110,11 +118,28 @@ async function setup(options: { opfs?: boolean; keep?: boolean | null } = {}) {
   const root = await base.getDirectoryHandle(`test-${crypto.randomUUID()}`, {
     create: true,
   });
+  const writeError = options.writeError;
+  // Carpetas que existen, pero donde crear un archivo falla.
+  const failing = (): FileSystemDirectoryHandle =>
+    ({
+      getDirectoryHandle: () => Promise.resolve(failing()),
+      getFileHandle: (_name: string, init?: { create?: boolean }) =>
+        Promise.reject(
+          new DOMException(
+            'falla',
+            init?.create ? writeError : 'NotFoundError',
+          ),
+        ),
+    }) as unknown as FileSystemDirectoryHandle;
   const open = async (keep: boolean | null) => {
     const opened = createModelStore(manifest, {
       fetch: fakeFetch,
-      root: () => Promise.resolve(options.opfs === false ? null : root),
+      root: () =>
+        Promise.resolve(
+          options.opfs === false ? null : writeError ? failing() : root,
+        ),
       online: () => online,
+      onStorageFull: options.onStorageFull,
     });
     await opened.setKeep(keep);
     return opened;
@@ -352,5 +377,26 @@ describe('model store', () => {
     expect(await storedNames(root, modnet.dir)).toEqual(
       modnet.chunks.map((chunk) => chunk.name).sort(),
     );
+  });
+
+  // Sin espacio para guardar: se avisa y se sigue desde la memoria (#52).
+  it('reports storage-full when OPFS throws QuotaExceededError', async () => {
+    let reported = 0;
+    const { store, modnetBytes } = await setup({
+      writeError: 'QuotaExceededError',
+      onStorageFull: () => reported++,
+    });
+    expect(await run(store)).toEqual({ ok: true, value: modnetBytes });
+    expect(reported).toBeGreaterThan(0);
+  });
+
+  it('ignores other OPFS write errors', async () => {
+    let reported = 0;
+    const { store, modnetBytes } = await setup({
+      writeError: 'NotAllowedError',
+      onStorageFull: () => reported++,
+    });
+    expect(await run(store)).toEqual({ ok: true, value: modnetBytes });
+    expect(reported).toBe(0);
   });
 });

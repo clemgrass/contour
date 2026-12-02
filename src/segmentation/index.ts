@@ -41,5 +41,8 @@ export async function loadSegmenter(
     });
   }
   const { createRemoteSegmenter } = await import('./engine/remote-segmenter');
-  return createRemoteSegmenter({ keep: options.keep });
+  return createRemoteSegmenter({
+    keep: options.keep,
+    onStorageFull: options.onStorageFull,
+  });
 }

@@ -56,6 +56,8 @@ export async function createRemoteSegmenter(options: {
   // La respuesta guardada a "¿Guardar la calidad?" (ADR 0023).
   keep: boolean | null;
   makeWorker?: () => Worker;
+  // No hubo espacio para guardar la calidad (#52).
+  onStorageFull?: () => void;
 }): Promise<Segmenter & { threads: number; isolated: boolean }> {
   const makeWorker = options.makeWorker ?? defaultWorker;
   let keep = options.keep;
@@ -103,6 +105,8 @@ export async function createRemoteSegmenter(options: {
         states.set(data.quality, data.state);
       } else if (data.type === 'progress') {
         pending.get(data.id)?.onProgress?.(data.progress);
+      } else if (data.type === 'storage-full') {
+        options.onStorageFull?.();
       } else {
         settle(data.id, data.result);
       }

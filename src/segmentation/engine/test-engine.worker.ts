@@ -12,6 +12,8 @@ interface FakeConfig {
   prepareError?: 'unexpected' | 'out-of-memory';
   // `segment` responde que la máscara salió vacía (ADR 0024).
   noSubject?: boolean;
+  // `prepare` avisa que no hubo espacio para guardar (#52).
+  storageFull?: boolean;
 }
 
 const config = JSON.parse(self.name || '{}') as FakeConfig;
@@ -34,6 +36,7 @@ self.onmessage = async ({ data }: MessageEvent<EngineRequest>) => {
       progress: { phase: 'download', loaded: 1, total: 2 },
     });
     await wait(config.prepareMs ?? 20);
+    if (config.storageFull) post({ type: 'storage-full' });
     if (config.prepareError) {
       post({ type: 'state', quality: data.quality, state: 'failed' });
       post({
