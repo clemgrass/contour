@@ -84,7 +84,7 @@ test('redo with another quality keeps the background', async ({ page }) => {
   await page.getByRole('radio', { name: 'Blanco' }).check();
   await page.getByRole('button', { name: 'Rehacer con…' }).click();
   await expect(
-    page.getByRole('dialog', { name: 'Rehacer «retrato.png» con…' }),
+    page.getByRole('dialog', { name: 'Rehacer “retrato.png” con…' }),
   ).toBeVisible();
   // La calidad de la foto viene marcada, y con ella no se puede rehacer.
   await expect(

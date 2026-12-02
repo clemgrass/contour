@@ -76,7 +76,7 @@ test('Cancelar closes without choosing', async () => {
 test('redo mode names the photo', async () => {
   const { onchoose } = open('a.png');
   await expect
-    .element(page.getByRole('dialog', { name: 'Rehacer «a.png» con…' }))
+    .element(page.getByRole('dialog', { name: 'Rehacer “a.png” con…' }))
     .toBeVisible();
   await page.getByRole('radio', { name: /^Máximo detalle/ }).click();
   await page.getByRole('button', { name: 'Rehacer', exact: true }).click();

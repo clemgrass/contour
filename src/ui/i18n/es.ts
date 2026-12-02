@@ -89,7 +89,8 @@ export const es = {
   // Cambiar la calidad y rehacer (docs/specs/2026-12-02-cambiar-calidad.md).
   qualityChip: 'Calidad: {quality}',
   qualityApply: 'Usar esta calidad',
-  redoTitle: 'Rehacer «{name}» con…',
+  // Comillas “ ”: el subset de Figtree no trae « ».
+  redoTitle: 'Rehacer “{name}” con…',
   redo: 'Rehacer',
   redoWith: 'Rehacer con…',
   redoOther: 'Rehacer con otra calidad',

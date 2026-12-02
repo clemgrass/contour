@@ -163,6 +163,34 @@ test('downloads again after OPFS is cleared', async ({ page }) => {
   expect(requests.length).toBeGreaterThan(0);
 });
 
+// Cambiar la calidad a mitad de la descarga (#46): la descarga de Rápido se
+// corta, la foto vuelve a empezar con Normal y termina.
+test('switching from Rápido to Normal mid-download finishes', async ({
+  page,
+}) => {
+  // Cada trozo tarda 1,5 s más: así se alcanza a ver la descarga de Rápido,
+  // que es un solo trozo.
+  await page.route('**/modelo/**', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    await route.continue();
+  });
+  await page.goto('/');
+  await choose(page, 'Rápido');
+  await pick(page);
+  await expect(page.getByText(/^Descargando la calidad Rápido/)).toBeVisible();
+  await page
+    .getByRole('button', { name: /^Calidad: / })
+    .filter({ visible: true })
+    .click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('radio', { name: /^Normal/ }).check();
+  await dialog.getByRole('button', { name: 'Usar esta calidad' }).click();
+  await expect(page.getByText(/^Descargando la calidad Normal/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Descargar PNG' })).toBeVisible(
+    DONE,
+  );
+});
+
 test('rejects a damaged chunk', async ({ page }) => {
   await page.route('**/modelo/**', async (route) => {
     const response = await route.fetch();

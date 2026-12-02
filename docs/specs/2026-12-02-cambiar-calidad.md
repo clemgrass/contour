@@ -47,7 +47,7 @@ Es la parte de "Calidad" de `docs/specs/2026-11-29-app.md` que quedó fuera del 
 - Adentro va la lista de calidades de la pantalla vacía (`QualityList`), siempre en forma de lista vertical, también en escritorio.
 - **La elección se aplica con un botón,** no al marcar el radio: así moverse con las flechas no reinicia nada.
   - Modo calidad global: título "Calidad", botones "Usar esta calidad" y "Cancelar".
-  - Modo de una foto: título "Rehacer «foto.jpg» con…", botones "Rehacer" y "Cancelar". La calidad actual de la foto viene marcada, y con ella marcada "Rehacer" está desactivado: daría el mismo resultado.
+  - Modo de una foto: título "Rehacer “foto.jpg” con…", botones "Rehacer" y "Cancelar". La calidad actual de la foto viene marcada, y con ella marcada "Rehacer" está desactivado: daría el mismo resultado.
 - *Decisión de Claude:* la entrada de la hoja inferior es un `translate` corto, que se apaga con `prefers-reduced-motion`. La pregunta de guardar la calidad (#51) no tiene animación porque su texto quedaba bajo el contraste mínimo durante el fundido. Aquí solo se mueve, sin cambiar la opacidad.
 
 ### Cambiar la calidad global
@@ -77,7 +77,7 @@ Sin cambios. El worker tiene una sesión a la vez y libera la anterior al cambia
 |---|---|---|
 | Chip | Calidad: {quality} | Quality: {quality} |
 | Aplicar | Usar esta calidad | Use this quality |
-| Título al rehacer | Rehacer «{name}» con… | Redo “{name}” with… |
+| Título al rehacer | Rehacer “{name}” con… | Redo “{name}” with… |
 | Botón al rehacer | Rehacer | Redo |
 | En la foto lista | Rehacer con… | Redo with… |
 | Con `no-subject` | Rehacer con otra calidad | Redo with another quality |
