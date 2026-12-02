@@ -138,7 +138,7 @@ export function createBatch(
   const now = deps.now ?? (() => performance.now());
   // Segundos de "Quitando el fondo" de las últimas fotos listas, por
   // calidad. Solo en esta visita (#52, docs/specs/2026-12-02-progreso-motor.md).
-  let samples = $state<Partial<Record<Quality, number[]>>>({});
+  const samples = $state<Partial<Record<Quality, number[]>>>({});
   const measured = $derived.by(() => {
     const result: Partial<Record<Quality, number>> = {};
     for (const [quality, list] of Object.entries(samples)) {
