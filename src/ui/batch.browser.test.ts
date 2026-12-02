@@ -908,6 +908,31 @@ describe('createBatch: quality', () => {
     expect(ctx.batch.items[0]?.download).toBeUndefined();
   });
 
+  // Decisión del usuario (2026-12-02): la calidad elegida al rehacer manda.
+  it('the chip does not change a redone photo still in the queue', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png'), file('b.png')], 'fast');
+    await done(ctx, 'a.png');
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    ctx.batch.redo(ctx.idOf('a.png'), 'detail');
+    ctx.batch.setQuality('normal');
+    expect(qualityOf(ctx, 'a.png')).toBe('detail');
+    expect(qualityOf(ctx, 'b.png')).toBe('normal');
+  });
+
+  it('the chip does not restart a redone photo in progress', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png')], 'fast');
+    await done(ctx, 'a.png');
+    ctx.batch.redo(ctx.idOf('a.png'), 'detail');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.setQuality('normal');
+    expect(ctx.status('a.png')).toBe('processing');
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    expect(ctx.segment.qualities).toEqual(['fast', 'detail']);
+  });
+
   it('redo keeps the batch background', async () => {
     const compose = controlledComposer();
     const ctx = setup(() => compose.composer);

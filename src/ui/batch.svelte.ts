@@ -44,6 +44,9 @@ export interface BatchPhoto {
   status: PhotoStatus;
   error?: PhotoError;
   quality: Quality;
+  // Se rehízo con una calidad propia: el chip ya no la cambia (decisión del
+  // usuario, docs/specs/2026-12-02-cambiar-calidad.md).
+  ownQuality: boolean;
   steps: Step[];
   step: Step;
   fraction: number;
@@ -451,6 +454,7 @@ export function createBatch(
           name: file.name,
           status: 'queued',
           quality,
+          ownQuality: false,
           steps: [],
           step: 'segment',
           fraction: 0,
@@ -495,11 +499,12 @@ export function createBatch(
       requeueAtEnd(photo);
     },
     // El chip "Calidad": vale para las fotos en cola y para la que está en
-    // curso, que vuelve a empezar en su lugar. Las listas y las fallidas no
-    // cambian (docs/specs/2026-12-02-cambiar-calidad.md).
+    // curso, que vuelve a empezar en su lugar. Las listas, las fallidas y
+    // las rehechas con su propia calidad no cambian
+    // (docs/specs/2026-12-02-cambiar-calidad.md).
     setQuality(quality: Quality) {
       const running = runningId === null ? undefined : find(runningId);
-      if (running && running.quality !== quality) {
+      if (running && !running.ownQuality && running.quality !== quality) {
         controllers.get(running.id)?.abort();
         // Mientras se decodifica sigue en `queued`.
         if (running.status !== 'queued') {
@@ -513,7 +518,9 @@ export function createBatch(
         running.quality = quality;
       }
       for (const photo of items) {
-        if (photo.status === 'queued') photo.quality = quality;
+        if (photo.status === 'queued' && !photo.ownQuality) {
+          photo.quality = quality;
+        }
       }
       pump();
     },
@@ -528,6 +535,7 @@ export function createBatch(
       if (!redoable) return;
       photo.status = nextStatus(photo.status, 'redo');
       photo.quality = quality;
+      photo.ownQuality = true;
       photo.result?.preview.close();
       photo.result = null;
       photo.composedWith = null;

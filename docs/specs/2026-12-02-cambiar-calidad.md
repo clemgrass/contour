@@ -20,6 +20,7 @@ Es la parte de "Calidad" de `docs/specs/2026-11-29-app.md` que quedó fuera del 
 - (2026-11-30) El #28 se parte en tres; este es el tercero.
 - (2026-12-02) **El chip en el celular** va arriba de la foto o de la lista, en la misma posición en las dos pantallas. En escritorio va en la barra superior.
 - (2026-12-02) **"Rehacer con…"** es un botón junto a "Descargar PNG". Abre el mismo diálogo, solo para esa foto, con su calidad actual marcada.
+- (2026-12-02, revisión final) **Una foto rehecha con su propia calidad la conserva:** el chip no la cambia, aunque siga en cola o en curso.
 - Siguen vigentes la spec de la app ("Calidad", "Estado de cada foto") y la ADR 0024.
 
 ## Opciones consideradas
@@ -55,6 +56,7 @@ Es la parte de "Calidad" de `docs/specs/2026-11-29-app.md` que quedó fuera del 
 - **La foto en curso** (`waiting-model` o `processing`), si usaba otra calidad, se cancela y vuelve a `queued` en su mismo lugar, con la calidad nueva. Es la primera de la cola, así que empieza de nuevo enseguida.
   - Si se estaba bajando otra calidad, la descarga se corta. Lo que ya llegó queda en memoria durante la visita (ADR 0023), así que volver a esa calidad sigue desde ahí.
 - Las fotos `done` y `failed` no cambian.
+- Las fotos rehechas con "Rehacer con…" tampoco: conservan la calidad que la persona eligió para ellas (decisión del usuario).
 - Elegir la misma calidad no hace nada.
 
 ### Rehacer una foto
