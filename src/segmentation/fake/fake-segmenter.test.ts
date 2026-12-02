@@ -138,3 +138,88 @@ describe('empty masks', () => {
     expect((await segmentWith('?fake=empty-normal', 'fast')).ok).toBe(true);
   });
 });
+
+// Los errores del motor, para los tests de Playwright (#52).
+describe('engine errors', () => {
+  const image = { width: 10, height: 10 } as ImageBitmap;
+  const never = new AbortController().signal;
+
+  async function prepare(
+    segmenter: ReturnType<typeof createFakeSegmenter>,
+    quality: Quality = 'normal',
+  ) {
+    const result = segmenter.prepare(quality, () => {}, never);
+    await vi.runAllTimersAsync();
+    return result;
+  }
+
+  it('reads the error modes from the URL', () => {
+    expect(readFakeOptions('?fake=download-failed')).toEqual({
+      pace: 'fast',
+      fail: 'download-failed',
+    });
+    expect(readFakeOptions('?fake=integrity-failed')).toEqual({
+      pace: 'fast',
+      fail: 'integrity-failed',
+    });
+    expect(readFakeOptions('?fake=oom')).toEqual({ pace: 'fast', oom: true });
+    expect(readFakeOptions('?fake=storage-full')).toEqual({
+      pace: 'fast',
+      storageFull: true,
+    });
+  });
+
+  it.each(['download-failed', 'integrity-failed'] as const)(
+    'fails the first download with %s, then succeeds',
+    async (kind) => {
+      const segmenter = createFakeSegmenter({ pace: 'fast', fail: kind });
+      expect(await prepare(segmenter)).toEqual({
+        ok: false,
+        error: { kind },
+      });
+      expect(segmenter.status('normal')).toBe('failed');
+      expect(await prepare(segmenter)).toEqual({ ok: true, value: undefined });
+    },
+  );
+
+  it('is offline when the browser is offline and the quality is absent', async () => {
+    let online = true;
+    const segmenter = createFakeSegmenter({
+      pace: 'fast',
+      online: () => online,
+    });
+    expect((await prepare(segmenter, 'fast')).ok).toBe(true);
+    online = false;
+    expect(await prepare(segmenter)).toEqual({
+      ok: false,
+      error: { kind: 'offline' },
+    });
+    // Rápido ya está lista: no hace falta internet.
+    expect((await prepare(segmenter, 'fast')).ok).toBe(true);
+  });
+
+  it('oom fails segment except with fast', async () => {
+    const segmenter = createFakeSegmenter({ pace: 'fast', oom: true });
+    const normal = segmenter.segment(image, 'normal', never);
+    const fast = segmenter.segment(image, 'fast', never);
+    await vi.runAllTimersAsync();
+    expect(await normal).toEqual({
+      ok: false,
+      error: { kind: 'out-of-memory' },
+    });
+    expect((await fast).ok).toBe(true);
+  });
+
+  it('storage-full calls onStorageFull when keep turns true', () => {
+    const onStorageFull = vi.fn();
+    const segmenter = createFakeSegmenter({
+      pace: 'fast',
+      storageFull: true,
+      onStorageFull,
+    });
+    segmenter.keepStored(false);
+    expect(onStorageFull).not.toHaveBeenCalled();
+    segmenter.keepStored(true);
+    expect(onStorageFull).toHaveBeenCalledTimes(1);
+  });
+});

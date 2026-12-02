@@ -26,13 +26,19 @@ export function downloadBytes(quality: Quality): number {
 // producción, el worker del motor con ORT (#50). Los dos se cargan con
 // import() al primer uso: nunca entran al bundle inicial (ADR 0011).
 // `keep` es la respuesta guardada a "¿Guardar la calidad?" (ADR 0023).
+// `onStorageFull` avisa que no hubo espacio para guardarla (#52).
 export async function loadSegmenter(
-  options: { keep: boolean | null } = { keep: null },
+  options: { keep: boolean | null; onStorageFull?: () => void } = {
+    keep: null,
+  },
 ): Promise<import('./types').Segmenter | null> {
   if (import.meta.env.MODE === 'e2e') {
     const { createFakeSegmenter, readFakeOptions } =
       await import('./fake/fake-segmenter');
-    return createFakeSegmenter(readFakeOptions(location.search));
+    return createFakeSegmenter({
+      ...readFakeOptions(location.search),
+      onStorageFull: options.onStorageFull,
+    });
   }
   const { createRemoteSegmenter } = await import('./engine/remote-segmenter');
   return createRemoteSegmenter({ keep: options.keep });
