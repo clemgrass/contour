@@ -40,6 +40,24 @@ export const es = {
   // Máscara vacía (ADR 0024).
   errorNoSubject:
     'No encontramos un sujeto claro en esta foto. Prueba con otra calidad.',
+  // Errores del motor (#52): completo y corto para la fila.
+  errorOffline:
+    'Sin conexión. La primera vez hace falta internet para descargar la calidad.',
+  errorDownloadFailed: 'Se cortó la descarga. Retomamos donde quedó.',
+  errorIntegrity: 'La descarga llegó dañada. Vuelve a intentarlo más tarde.',
+  errorOutOfMemory:
+    'Tu equipo se quedó sin memoria. Prueba con Rápido o cierra otras pestañas.',
+  errorOutOfMemoryFast:
+    'Tu equipo se quedó sin memoria. Cierra otras pestañas y vuelve a intentarlo.',
+  shortOffline: 'Sin conexión',
+  shortDownloadFailed: 'Se cortó la descarga',
+  shortIntegrity: 'Descarga dañada',
+  shortOutOfMemory: 'Sin memoria',
+  statusPaused: 'En pausa',
+  redoFast: 'Rehacer con Rápido',
+  storageFull:
+    'No hay espacio para guardar la calidad. Funcionará solo en esta visita.',
+  storageFullOk: 'Entendido',
   stepDownload: 'Descargando la calidad {quality} · {loaded} de {total} MB',
   stepPrepare: 'Preparando',
   stepSegment: 'Quitando el fondo de {name}',

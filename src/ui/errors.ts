@@ -1,5 +1,20 @@
 import type { InputError } from '../image';
+import type { Quality } from '../segmentation';
 import type { Messages } from './i18n';
+
+// Los errores de la calidad: pausan la cola (#52,
+// docs/specs/2026-12-02-errores-motor.md).
+export type EngineErrorKind =
+  'offline' | 'download-failed' | 'integrity-failed';
+
+// El error de una foto. `out-of-memory` lleva la calidad: con Rápido no se
+// sugiere Rápido.
+export type PhotoError =
+  | InputError
+  | { kind: 'unexpected' }
+  | { kind: 'no-subject' }
+  | { kind: EngineErrorKind }
+  | { kind: 'out-of-memory'; quality: Quality };
 
 // El mensaje completo de cada error de entrada (spec de la app, "Errores").
 export function inputErrorMessage(
@@ -18,13 +33,45 @@ export function inputErrorMessage(
   }
 }
 
-// El mensaje de cualquier error de una foto, también el inesperado.
+// El mensaje completo de cualquier error de una foto, para la vista grande.
 export function photoErrorMessage(
-  error: InputError | { kind: 'unexpected' } | { kind: 'no-subject' },
+  error: PhotoError,
   messages: Messages,
 ): string {
-  if (error.kind === 'unexpected') return messages.errorUnexpected;
-  // Máscara vacía: sugiere otra calidad (ADR 0024).
-  if (error.kind === 'no-subject') return messages.errorNoSubject;
-  return inputErrorMessage(error, messages);
+  switch (error.kind) {
+    case 'unexpected':
+      return messages.errorUnexpected;
+    // Máscara vacía: sugiere otra calidad (ADR 0024).
+    case 'no-subject':
+      return messages.errorNoSubject;
+    case 'offline':
+      return messages.errorOffline;
+    case 'download-failed':
+      return messages.errorDownloadFailed;
+    case 'integrity-failed':
+      return messages.errorIntegrity;
+    case 'out-of-memory':
+      return error.quality === 'fast'
+        ? messages.errorOutOfMemoryFast
+        : messages.errorOutOfMemory;
+    default:
+      return inputErrorMessage(error, messages);
+  }
+}
+
+// El mensaje de la fila del lote: corto para los errores del motor; los demás
+// ya son cortos y quedan iguales.
+export function photoErrorShort(error: PhotoError, messages: Messages): string {
+  switch (error.kind) {
+    case 'offline':
+      return messages.shortOffline;
+    case 'download-failed':
+      return messages.shortDownloadFailed;
+    case 'integrity-failed':
+      return messages.shortIntegrity;
+    case 'out-of-memory':
+      return messages.shortOutOfMemory;
+    default:
+      return photoErrorMessage(error, messages);
+  }
 }

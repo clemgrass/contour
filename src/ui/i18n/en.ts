@@ -40,6 +40,24 @@ export const en: Messages = {
   // Máscara vacía (ADR 0024).
   errorNoSubject:
     "We couldn't find a clear subject in this photo. Try another quality.",
+  // Errores del motor (#52): completo y corto para la fila.
+  errorOffline:
+    "You're offline. The first time, you need internet to download the quality.",
+  errorDownloadFailed: "The download stopped. We'll pick up where it left off.",
+  errorIntegrity: 'The download arrived damaged. Try again later.',
+  errorOutOfMemory:
+    'Your device ran out of memory. Try Fast or close other tabs.',
+  errorOutOfMemoryFast:
+    'Your device ran out of memory. Close other tabs and try again.',
+  shortOffline: 'Offline',
+  shortDownloadFailed: 'Download stopped',
+  shortIntegrity: 'Download damaged',
+  shortOutOfMemory: 'Out of memory',
+  statusPaused: 'Paused',
+  redoFast: 'Redo with Fast',
+  storageFull:
+    "There's no space to save the quality. It will work for this visit only.",
+  storageFullOk: 'Got it',
   stepDownload: 'Downloading the {quality} quality · {loaded} of {total} MB',
   stepPrepare: 'Preparing',
   stepSegment: 'Removing the background from {name}',

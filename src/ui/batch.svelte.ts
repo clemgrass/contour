@@ -22,6 +22,7 @@ import {
   type PhotoStatus,
   type Step,
 } from './photo-state';
+import type { PhotoError } from './errors';
 import { SECONDS } from './quality';
 import { readSaveModel } from './save-model';
 
@@ -34,9 +35,8 @@ import { readSaveModel } from './save-model';
 // - una foto en cola es su `File`: se decodifica cuando le toca;
 // - hay un solo carril de composición, con una foto completa a la vez.
 
-// `no-subject`: la máscara salió vacía (ADR 0024).
-export type PhotoError =
-  InputError | { kind: 'unexpected' } | { kind: 'no-subject' };
+// Los tipos viven en errors.ts, junto a sus mensajes (#52).
+export type { EngineErrorKind, PhotoError } from './errors';
 
 export interface BatchPhoto {
   id: number;
