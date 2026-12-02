@@ -1,10 +1,12 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { t, type Lang } from './i18n';
   import { writePref } from './prefs';
   import { pagePath } from './seo';
   import ThemeToggle from './ThemeToggle.svelte';
 
-  let { lang }: { lang: Lang } = $props();
+  // `chip`: el chip "Calidad: …", solo con fotos cargadas.
+  let { lang, chip }: { lang: Lang; chip?: Snippet } = $props();
   const other = $derived<Lang>(lang === 'es' ? 'en' : 'es');
 </script>
 
@@ -24,6 +26,7 @@
     Contour
   </span>
   <span class="actions">
+    {@render chip?.()}
     <!-- Un enlace a la otra versión, nunca una redirección (ADR 0019). -->
     <a
       class="chip"

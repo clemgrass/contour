@@ -19,6 +19,7 @@
     onselect,
     onfiles,
     notice,
+    chip,
   }: {
     lang: Lang;
     items: BatchPhoto[];
@@ -32,6 +33,8 @@
     onfiles: (files: FileList) => void;
     // "¿Guardar la calidad?": App la manda solo a una vista (ADR 0023).
     notice?: Snippet;
+    // El chip "Calidad: …" del celular, en la fila del título.
+    chip?: Snippet;
   } = $props();
   const messages = $derived(t(lang));
   const uid = $props.id();
@@ -40,7 +43,7 @@
 </script>
 
 <aside class="batch" aria-labelledby="{uid}-title">
-  <div class="head">
+  <div class="head" class:with-chip={chip !== undefined}>
     <svelte:element this={standalone ? 'h1' : 'h2'} id="{uid}-title">
       {messages.batchTitle}
     </svelte:element>
@@ -49,6 +52,7 @@
         .replace('{done}', String(counts.done))
         .replace('{total}', String(counts.total))}
     </span>
+    {#if chip}<span class="chip">{@render chip()}</span>{/if}
   </div>
 
   <ul>
@@ -105,10 +109,22 @@
 
   .head {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: baseline;
     gap: var(--space-2);
     padding: 4px 6px 0;
+  }
+
+  /* El chip de calidad del celular: a la derecha del título. Si no cabe en
+     la fila, baja sin mover el título. */
+  .head.with-chip {
+    justify-content: flex-start;
+  }
+
+  .chip {
+    margin-left: auto;
+    align-self: center;
   }
 
   h1,

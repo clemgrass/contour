@@ -197,9 +197,10 @@
   }
 
   /* Escritorio: tres tarjetas lado a lado (spec visual, "Calidad"). En el
-     diálogo (`compact`) sigue siendo una lista. */
+     diálogo (`compact`) sigue siendo una lista. `:where()` no suma
+     especificidad: el `:hover` de arriba sigue ganando. */
   @media (min-width: 768px) {
-    .q:not(.compact) .q-list {
+    :where(.q:not(.compact)) .q-list {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
@@ -209,7 +210,7 @@
 
     /* Las tarjetas se estiran al mismo alto y el tiempo queda abajo en las
        tres. */
-    .q:not(.compact) .q-opt {
+    :where(.q:not(.compact)) .q-opt {
       position: relative;
       grid-template-columns: 18px 1fr;
       grid-template-rows: 1fr auto;
@@ -221,25 +222,25 @@
         background-color var(--dur-fast) var(--ease-out);
     }
 
-    .q:not(.compact) .q-opt + .q-opt {
+    :where(.q:not(.compact)) .q-opt + .q-opt {
       border-top: 1.5px solid transparent;
     }
 
-    .q:not(.compact) .q-opt:has(input:checked) {
+    :where(.q:not(.compact)) .q-opt:has(input:checked) {
       border-color: var(--accent);
     }
 
-    .q:not(.compact) .q-time {
+    :where(.q:not(.compact)) .q-time {
       grid-column: 2;
     }
 
-    .q:not(.compact) .q-list {
+    :where(.q:not(.compact)) .q-list {
       margin-top: 10px;
     }
 
     /* Insignia sobre el borde de la tarjeta: no ocupa lugar, así que no deja
        huecos en las otras ni mueve nada al cambiar de recomendada. */
-    .q:not(.compact) .tag {
+    :where(.q:not(.compact)) .tag {
       position: absolute;
       top: -10px;
       left: 12px;

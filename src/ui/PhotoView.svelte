@@ -23,9 +23,11 @@
     ondownload,
     onremove,
     onretry,
+    onredo,
     onback,
     onadd,
     notice,
+    chip,
   }: {
     lang: Lang;
     photo: BatchPhoto;
@@ -37,11 +39,15 @@
     ondownload: () => void;
     onremove: () => void;
     onretry: () => void;
+    // "Rehacer con…": App abre el diálogo para esta foto.
+    onredo: () => void;
     onback?: () => void;
     // Con una sola foto: sumar más sin volver al inicio.
     onadd?: (files: FileList) => void;
     // "¿Guardar la calidad?": App la manda solo a una vista (ADR 0023).
     notice?: Snippet;
+    // El chip "Calidad: …" del celular.
+    chip?: Snippet;
   } = $props();
   const messages = $derived(t(lang));
 
@@ -109,24 +115,29 @@
 </script>
 
 <section class="view">
-  {#if onback}
-    <button class="back" type="button" onclick={onback}>
-      <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2.2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-        aria-hidden="true"
-      >
-        <path d="M15 5l-7 7 7 7" />
-      </svg>
-      {messages.batchTitle}
-    </button>
-  {/if}
+  <!-- "‹ Lote" a la izquierda y, en el celular, el chip de calidad a la
+  derecha (docs/specs/2026-12-02-cambiar-calidad.md). -->
+  <div class="top" class:alone={!onback}>
+    {#if onback}
+      <button class="back" type="button" onclick={onback}>
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M15 5l-7 7 7 7" />
+        </svg>
+        {messages.batchTitle}
+      </button>
+    {/if}
+    {@render chip?.()}
+  </div>
   <h1 class="sr-only" tabindex="-1" bind:this={heading}>{photo.name}</h1>
   <!-- Sin vista previa (la foto no se pudo leer) no hay marco vacío. Lista,
   la reemplaza el antes y el después. -->
@@ -141,6 +152,7 @@
       clearLabel={inBatch ? messages.remove : messages.startOver}
       {onbackground}
       {ondownload}
+      {onredo}
       onclear={onremove}
     />
   {:else if photo.preview}
@@ -157,6 +169,12 @@
         {#if photo.error.kind === 'unexpected'}
           <button class="btn secondary" type="button" onclick={onretry}>
             {messages.retry}
+          </button>
+        {/if}
+        <!-- Máscara vacía: probar otra calidad (ADR 0024). -->
+        {#if photo.error.kind === 'no-subject'}
+          <button class="btn secondary" type="button" onclick={onredo}>
+            {messages.redoOther}
           </button>
         {/if}
         <button class="btn secondary" type="button" onclick={onremove}>
@@ -366,6 +384,27 @@
     justify-items: start;
     gap: var(--space-3);
     color: var(--muted);
+  }
+
+  .top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-3);
+    min-height: 44px;
+  }
+
+  /* Sin "‹ Lote", el chip queda a la derecha, solo. */
+  .top.alone {
+    justify-content: flex-end;
+  }
+
+  /* Desde 768 px el chip va en la barra: sin "‹ Lote" la fila no ocupa
+     lugar. */
+  @media (min-width: 768px) {
+    .top.alone {
+      display: none;
+    }
   }
 
   .back {

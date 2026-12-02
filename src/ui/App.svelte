@@ -11,6 +11,8 @@
   import { t, type Lang } from './i18n';
   import LangHint from './LangHint.svelte';
   import PhotoView from './PhotoView.svelte';
+  import QualityChip from './QualityChip.svelte';
+  import QualityDialog from './QualityDialog.svelte';
   import QualityList from './QualityList.svelte';
   import { createSaver } from './save.svelte';
   import { readSaveModel, writeSaveModel } from './save-model';
@@ -50,6 +52,30 @@
     writeSaveModel(keep);
     batch.setSaveModel(keep);
   }
+  // El diálogo de calidad (docs/specs/2026-12-02-cambiar-calidad.md): para
+  // el lote, desde el chip, o para rehacer una foto.
+  let dialog = $state<null | { kind: 'lote' } | { kind: 'redo'; id: number }>(
+    null,
+  );
+  const redoPhoto = $derived.by(() => {
+    const open = dialog;
+    if (open?.kind !== 'redo') return undefined;
+    return batch.items.find((photo) => photo.id === open.id);
+  });
+  // Si la foto que se iba a rehacer ya no está, el diálogo no sirve.
+  $effect(() => {
+    if (dialog?.kind === 'redo' && !redoPhoto) dialog = null;
+  });
+  function chooseQuality(next: Quality) {
+    if (dialog?.kind === 'redo') {
+      batch.redo(dialog.id, next);
+      return;
+    }
+    quality = next;
+    batch.setQuality(next);
+  }
+  const openRedo = (id: number) => (dialog = { kind: 'redo', id });
+
   let returning = $state(false);
   // Desde 1024 px el lote es una columna al lado de la foto
   // (docs/specs/2026-11-30-lote.md, "Pantallas").
@@ -221,8 +247,27 @@ se está mirando, para no tapar nada. -->
   {/if}
 {/snippet}
 
+<!-- El chip "Calidad: …": en la barra desde 768 px y arriba del contenido en
+el celular. Cada uno se oculta en el ancho del otro. -->
+{#snippet barChip()}
+  <QualityChip
+    {lang}
+    {quality}
+    place="bar"
+    onopen={() => (dialog = { kind: 'lote' })}
+  />
+{/snippet}
+{#snippet contentChip()}
+  <QualityChip
+    {lang}
+    {quality}
+    place="content"
+    onopen={() => (dialog = { kind: 'lote' })}
+  />
+{/snippet}
+
 <div class="page">
-  <TopBar {lang} />
+  <TopBar {lang} chip={count > 0 ? barChip : undefined} />
 
   <main>
     {#if count > 0}
@@ -240,9 +285,11 @@ se está mirando, para no tapar nada. -->
               ondownload={() => shown && batch.markDownloaded(shown.id)}
               onremove={() => shown && remove(shown.id)}
               onretry={() => shown && batch.retry(shown.id)}
+              onredo={() => shown && openRedo(shown.id)}
               onback={count > 1 && !wide ? back : undefined}
               onadd={count === 1 ? add : undefined}
               notice={saveNotice}
+              chip={contentChip}
             />
           {/key}
         {/if}
@@ -258,6 +305,7 @@ se está mirando, para no tapar nada. -->
               onselect={open}
               onfiles={add}
               notice={shown ? undefined : saveNotice}
+              chip={shown ? undefined : contentChip}
             />
           </div>
         {/if}
@@ -296,6 +344,25 @@ se está mirando, para no tapar nada. -->
 <LangHint {lang} />
 
 {#if dragging > 0}<DropOverlay {lang} />{/if}
+
+{#if dialog?.kind === 'lote' && count > 0}
+  <QualityDialog
+    {lang}
+    {recommended}
+    current={quality}
+    onchoose={chooseQuality}
+    onclose={() => (dialog = null)}
+  />
+{:else if redoPhoto}
+  <QualityDialog
+    {lang}
+    {recommended}
+    current={redoPhoto.quality}
+    redoName={redoPhoto.name}
+    onchoose={chooseQuality}
+    onclose={() => (dialog = null)}
+  />
+{/if}
 
 <style>
   /* Spec visual, "Layout": mobile first, contenido de 1200 px como máximo. */
