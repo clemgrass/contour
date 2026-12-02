@@ -1,9 +1,10 @@
-import type {
-  Mask,
-  ModelState,
-  PrepareProgress,
-  Quality,
-  Segmenter,
+import {
+  QUALITIES,
+  type Mask,
+  type ModelState,
+  type PrepareProgress,
+  type Quality,
+  type Segmenter,
 } from '../types';
 
 // FakeSegmenter: máscaras sintéticas y deterministas para construir y probar
@@ -16,8 +17,9 @@ export const FAKE_MARKER = 'contour-fake-segmenter';
 export interface FakeOptions {
   // `slow` deja ver la pantalla de procesando en los tests.
   pace: 'fast' | 'slow';
-  // `?fake=empty`: toda máscara sale vacía (ADR 0024).
-  empty?: boolean;
+  // Las calidades cuya máscara sale vacía (ADR 0024): todas con
+  // `?fake=empty`, solo Normal con `?fake=empty-normal` (#46).
+  empty?: readonly Quality[];
 }
 
 const SIZE = 320;
@@ -31,7 +33,8 @@ const DELAYS = {
 export function readFakeOptions(search: string): FakeOptions {
   const fake = new URLSearchParams(search).get('fake');
   if (fake === 'slow') return { pace: 'slow' };
-  if (fake === 'empty') return { pace: 'fast', empty: true };
+  if (fake === 'empty') return { pace: 'fast', empty: QUALITIES };
+  if (fake === 'empty-normal') return { pace: 'fast', empty: ['normal'] };
   return { pace: 'fast' };
 }
 
@@ -109,9 +112,10 @@ export function createFakeSegmenter(
       }
       return { ok: true, value: undefined };
     },
-    async segment(_image, _quality, signal) {
+    async segment(_image, quality, signal) {
       if (!(await wait(delays.segment, signal))) return aborted;
-      if (options.empty) return { ok: false, error: { kind: 'no-subject' } };
+      if (options.empty?.includes(quality))
+        return { ok: false, error: { kind: 'no-subject' } };
       return { ok: true, value: ellipseMask() };
     },
     // El fake no guarda nada: la respuesta no cambia lo que hace.
