@@ -7,10 +7,13 @@
   let {
     lang,
     onfiles,
+    onpick,
     focusOnMount = false,
   }: {
     lang: Lang;
     onfiles: (files: FileList) => void;
+    // Se abrió el selector, antes de elegir (52b).
+    onpick?: () => void;
     focusOnMount?: boolean;
   } = $props();
   const messages = $derived(t(lang));
@@ -49,7 +52,10 @@
     bind:this={button}
     class="btn primary"
     type="button"
-    onclick={() => input?.click()}
+    onclick={() => {
+      onpick?.();
+      input?.click();
+    }}
   >
     {messages.pickPhotos}
   </button>

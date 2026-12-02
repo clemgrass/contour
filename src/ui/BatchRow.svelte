@@ -45,16 +45,17 @@
   });
 
   const busy = $derived(
-    photo.status === 'processing' || photo.status === 'waiting-model',
+    photo.status === 'opening' ||
+      photo.status === 'processing' ||
+      photo.status === 'waiting-model',
   );
 
   const status = $derived.by(() => {
     switch (photo.status) {
       case 'queued':
         return pause ? pausedStatus(pause, messages) : messages.statusQueued;
-      // Su texto propio llega en la tarea 5 del 52b.
       case 'opening':
-        return messages.statusQueued;
+        return messages.statusOpening;
       case 'waiting-model':
         return messages.statusWaiting;
       case 'processing':

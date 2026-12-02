@@ -230,8 +230,14 @@
     clearTimeout(dragTimer);
     dragTimer = setTimeout(endDrag, 800);
   }
+  // Preparar antes (52b): al abrir el selector o arrastrar archivos, la
+  // calidad guardada empieza a prepararse.
+  function warm() {
+    batch.warmUp(quality);
+  }
   function dragenter(event: DragEvent) {
     if (!hasFiles(event)) return;
+    warm();
     dragging += 1;
     keepDrag();
   }
@@ -322,6 +328,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
               pause={batch.pauseOf(shown)}
               onback={count > 1 && !wide ? back : undefined}
               onadd={count === 1 ? add : undefined}
+              onpick={warm}
               notice={saveNotice}
               chip={contentChip}
             />
@@ -338,6 +345,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
               {saver}
               onselect={open}
               onfiles={add}
+              onpick={warm}
               notice={shown ? undefined : saveNotice}
               chip={shown ? undefined : contentChip}
               pauseOf={(photo: BatchPhoto) => batch.pauseOf(photo)}
@@ -353,8 +361,13 @@ el celular. Cada uno se oculta en el ancho del otro. -->
 
       <!-- Pantalla vacía (docs/specs/2026-11-29-pantalla-vacia.md). -->
       <div class="empty">
-        <DropZone {lang} onfiles={add} focusOnMount={returning} />
-        <QualityList {lang} {recommended} bind:selected={quality} />
+        <DropZone {lang} onfiles={add} onpick={warm} focusOnMount={returning} />
+        <QualityList
+          {lang}
+          {recommended}
+          measured={batch.measured}
+          bind:selected={quality}
+        />
         <p class="privacy">
           <svg
             width="13"
@@ -390,6 +403,7 @@ inserta ya llena, VoiceOver no siempre la lee. -->
   <QualityDialog
     {lang}
     {recommended}
+    measured={batch.measured}
     current={quality}
     onchoose={chooseQuality}
     onclose={closeDialog}
@@ -398,6 +412,7 @@ inserta ya llena, VoiceOver no siempre la lee. -->
   <QualityDialog
     {lang}
     {recommended}
+    measured={batch.measured}
     current={redoPhoto.quality}
     redoName={redoPhoto.name}
     onchoose={chooseQuality}
