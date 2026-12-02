@@ -252,3 +252,30 @@ describe('engine errors', () => {
     expect(onStorageFull).not.toHaveBeenCalled();
   });
 });
+
+// Una calidad guardada, para probar la preparación anticipada (52b).
+describe('stored qualities', () => {
+  const never = new AbortController().signal;
+
+  it('reads the stored mode', () => {
+    expect(readFakeOptions('?fake=stored')).toEqual({
+      pace: 'fast',
+      stored: true,
+    });
+  });
+
+  it('starts stored and prepares without downloading', async () => {
+    const segmenter = createFakeSegmenter({ pace: 'fast', stored: true });
+    expect(segmenter.status('normal')).toBe('stored');
+    const phases: string[] = [];
+    const result = segmenter.prepare(
+      'normal',
+      (progress) => phases.push(progress.phase),
+      never,
+    );
+    await vi.runAllTimersAsync();
+    expect(await result).toEqual({ ok: true, value: undefined });
+    expect(phases).toEqual(['assemble']);
+    expect(segmenter.status('normal')).toBe('ready');
+  });
+});

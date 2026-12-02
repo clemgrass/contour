@@ -31,6 +31,9 @@ export interface FakeOptions {
   storageFull?: boolean;
   onStorageFull?: () => void;
   keep?: boolean | null;
+  // Todas las calidades empiezan guardadas (`stored`), para probar la
+  // preparación anticipada (52b).
+  stored?: boolean;
   // Sin conexión, una calidad que falta no se puede bajar. Por omisión,
   // `navigator.onLine`.
   online?: () => boolean;
@@ -54,6 +57,7 @@ export function readFakeOptions(search: string): FakeOptions {
   }
   if (fake === 'oom') return { pace: 'fast', oom: true };
   if (fake === 'storage-full') return { pace: 'fast', storageFull: true };
+  if (fake === 'stored') return { pace: 'fast', stored: true };
   return { pace: 'fast' };
 }
 
@@ -96,7 +100,18 @@ export function createFakeSegmenter(
   options: FakeOptions,
 ): Segmenter & { name: string } {
   const delays = DELAYS[options.pace];
-  const states = new Map<Quality, ModelState>();
+  const states = new Map<Quality, ModelState>(
+    options.stored ? QUALITIES.map((quality) => [quality, 'stored']) : [],
+  );
+  // Playwright ve qué calidades quedaron listas en `data-fake-ready` de
+  // `<html>`: así sabe que se prepararon antes de elegir la foto (52b).
+  const markReady = (quality: Quality) => {
+    const root = globalThis.document?.documentElement;
+    if (!root) return;
+    const ready = new Set(root.dataset.fakeReady?.split(' ') ?? []);
+    ready.add(quality);
+    root.dataset.fakeReady = [...ready].join(' ');
+  };
   const status = (quality: Quality): ModelState =>
     states.get(quality) ?? 'absent';
   const aborted = { ok: false, error: { kind: 'aborted' } } as const;
@@ -148,6 +163,7 @@ export function createFakeSegmenter(
           return aborted;
         }
         states.set(quality, 'ready');
+        markReady(quality);
       }
       return { ok: true, value: undefined };
     },

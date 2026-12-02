@@ -35,8 +35,13 @@ export async function loadSegmenter(
   if (import.meta.env.MODE === 'e2e') {
     const { createFakeSegmenter, readFakeOptions } =
       await import('./fake/fake-segmenter');
+    const fake = readFakeOptions(location.search);
+    // Lento, como el import() del motor real: deja ver "Abriendo la foto…".
+    if (fake.pace === 'slow') {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    }
     return createFakeSegmenter({
-      ...readFakeOptions(location.search),
+      ...fake,
       keep: options.keep,
       onStorageFull: options.onStorageFull,
     });

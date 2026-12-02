@@ -9,6 +9,7 @@ import type {
 import type {
   Mask,
   ModelError,
+  ModelState,
   Quality,
   Result,
   Segmenter,
@@ -1457,5 +1458,104 @@ describe('createBatch: progress', () => {
     await vi.waitFor(() =>
       expect(photoOf(ctx, 'b.png').fraction).toBeCloseTo(0.5, 1),
     );
+  });
+});
+
+// Preparar antes (52b, docs/specs/2026-12-02-progreso-motor.md).
+describe('createBatch: warm up', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  // Un motor con la calidad en `state`. `prepare` cuenta las llamadas y
+  // queda pendiente hasta que el test lo resuelve.
+  function stored(state: ModelState = 'stored') {
+    const segment = controlledSegmenter();
+    const calls: Quality[] = [];
+    const answers: ((result: Result<void, ModelError>) => void)[] = [];
+    let current = state;
+    segment.segmenter.status = () => current;
+    segment.segmenter.prepare = (quality) => {
+      calls.push(quality);
+      current = 'assembling';
+      return new Promise((resolve) =>
+        answers.push((result) => {
+          current = result.ok ? 'ready' : 'failed';
+          resolve(result);
+        }),
+      );
+    };
+    let loads = 0;
+    const ctx = setup(instantComposer, segment, {
+      loadSegmenter: () => {
+        loads++;
+        return Promise.resolve(segment.segmenter);
+      },
+    });
+    return {
+      ...ctx,
+      calls,
+      loads: () => loads,
+      answer: (result: Result<void, ModelError>) => answers.shift()?.(result),
+    };
+  }
+
+  // Review Focus 4.
+  it('warmUp prepares a stored quality once', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    ctx.batch.warmUp('normal');
+    await settle();
+    expect(ctx.loads()).toBe(1);
+    expect(ctx.calls).toEqual(['normal']);
+  });
+
+  it('warmUp does not download an absent quality', async () => {
+    const ctx = stored('absent');
+    ctx.batch.warmUp('normal');
+    await settle();
+    expect(ctx.loads()).toBe(1);
+    expect(ctx.calls).toEqual([]);
+  });
+
+  it('a photo after warmUp skips the download step', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('waiting-model'));
+    const photo = ctx.batch.items[0];
+    expect(photo?.steps).toEqual(['prepare', 'segment', 'ready']);
+    expect(ctx.loads()).toBe(1);
+  });
+
+  // Review Focus 3.
+  it('a failed warmUp shows nothing', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.answer({ ok: false, error: { kind: 'offline' } });
+    await settle();
+    expect(ctx.batch.paused).toBe(false);
+    expect(ctx.batch.storageFull).toBe(false);
+    expect(ctx.batch.items).toEqual([]);
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.calls).toEqual(['normal', 'normal']));
+    ctx.answer({ ok: false, error: { kind: 'offline' } });
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.items[0]?.error).toEqual({ kind: 'offline' });
+  });
+
+  it('a failed engine load in warmUp is tried again', async () => {
+    const segment = controlledSegmenter();
+    let loads = 0;
+    const ctx = setup(instantComposer, segment, {
+      loadSegmenter: () =>
+        ++loads === 1
+          ? Promise.reject(new Error('import'))
+          : Promise.resolve(segment.segmenter),
+    });
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect(loads).toBe(2);
   });
 });

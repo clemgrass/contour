@@ -127,6 +127,8 @@ export function createBatch(
   const controllers = new Map<number, AbortController>();
   // Las composiciones que fallaron con un fondo: no se reintentan en bucle.
   const failedWith = new Map<number, string>();
+  // Las calidades que se están preparando antes de tiempo (52b).
+  const warming = new Set<Quality>();
   /* eslint-enable svelte/prefer-svelte-reactivity */
 
   // Si cargar el motor falla, no queda guardado: la próxima foto lo vuelve a
@@ -623,6 +625,22 @@ export function createBatch(
     },
     // Volvió la conexión (App escucha `online` en window): se reintentan
     // las calidades en pausa sin conexión.
+    // Preparar antes (52b, docs/specs/2026-12-02-progreso-motor.md): al abrir
+    // el selector o arrastrar archivos se carga el motor y, si la calidad
+    // está guardada, se prepara. Nunca baja una calidad que falta. Si falla,
+    // no muestra nada: la foto que llegue lo vuelve a intentar con su error.
+    // La foto que llega se suma a este prepare dentro del motor.
+    warmUp(quality: Quality) {
+      void (segmenter ??= loadEngine()).then((engine) => {
+        if (!engine || warming.has(quality)) return;
+        if (engine.status(quality) !== 'stored') return;
+        warming.add(quality);
+        void engine
+          .prepare(quality, () => {}, new AbortController().signal)
+          .catch(() => undefined)
+          .finally(() => warming.delete(quality));
+      });
+    },
     reconnected() {
       for (const id of Object.values(pausedBy)) {
         if (find(id)?.error?.kind === 'offline') retry(id);
