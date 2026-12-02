@@ -8,13 +8,14 @@ import type {
 } from '../image';
 import type {
   Mask,
+  ModelError,
   Quality,
   Result,
   Segmenter,
   SegmentError,
 } from '../segmentation';
 import { queuePosition } from './batch';
-import { createBatch } from './batch.svelte';
+import { createBatch, type SessionDeps } from './batch.svelte';
 
 // El lote en Chromium real (ADR 0009, docs/specs/2026-11-30-lote.md): cola,
 // fondo común, memoria y errores, con dobles propios de readPhoto, Segmenter
@@ -144,12 +145,14 @@ const instantComposer = (): Composer => ({
 function setup(
   composer: () => Composer = instantComposer,
   segment = controlledSegmenter(),
+  deps: Partial<SessionDeps> = {},
 ) {
   const bitmaps = new Map<string, ImageBitmap>();
   const batch = createBatch({
     readPhoto: readsByName(bitmaps),
     loadSegmenter: () => Promise.resolve(segment.segmenter),
     createComposer: composer,
+    ...deps,
   });
   const status = (name: string) =>
     batch.items.find((photo) => photo.name === name)?.status;
@@ -690,7 +693,7 @@ describe('createBatch: empty masks and saving the quality', () => {
     });
     batch.setSaveModel(false);
     batch.add([file('a.png')], 'normal');
-    await vi.waitFor(() => expect(options).toEqual([{ keep: false }]));
+    await vi.waitFor(() => expect(options).toMatchObject([{ keep: false }]));
     batch.setSaveModel(true);
     await vi.waitFor(() => expect(kept).toEqual([true]));
   });
@@ -734,7 +737,7 @@ describe('createBatch: empty masks and saving the quality', () => {
       });
       batch.setSaveModel(null);
       batch.add([file('a.png')], 'normal');
-      await vi.waitFor(() => expect(options).toEqual([{ keep: true }]));
+      await vi.waitFor(() => expect(options).toMatchObject([{ keep: true }]));
     } finally {
       localStorage.removeItem('contour:save-model');
     }
@@ -986,5 +989,201 @@ describe('createBatch: quality', () => {
       ['a.png', 'done'],
       ['b.png', 'failed'],
     ]);
+  });
+});
+
+// Errores reales del motor (#52, docs/specs/2026-12-02-errores-motor.md).
+describe('createBatch: engine errors', () => {
+  // Deja que la cola avance lo que pueda, para ver que algo no empezó.
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  // La calidad falta y `prepare` responde, en orden, estos resultados; después,
+  // `ok`.
+  function preparing(results: Result<void, ModelError>[]) {
+    const segment = controlledSegmenter();
+    let ready = false;
+    segment.segmenter.status = () => (ready ? 'ready' : 'absent');
+    segment.segmenter.prepare = () => {
+      const next = results.shift() ?? { ok: true, value: undefined };
+      if (next.ok) ready = true;
+      return Promise.resolve(next);
+    };
+    return segment;
+  }
+
+  const errorOf = (ctx: ReturnType<typeof setup>, name: string) =>
+    ctx.batch.items.find((photo) => photo.name === name)?.error;
+
+  async function pausedBy(kind: ModelError['kind'], deps = {}) {
+    const ctx = setup(
+      instantComposer,
+      preparing([{ ok: false, error: { kind } }]),
+      deps,
+    );
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    return ctx;
+  }
+
+  it('a quality error pauses the queue', async () => {
+    const ctx = await pausedBy('download-failed');
+    expect(errorOf(ctx, 'a.png')).toEqual({ kind: 'download-failed' });
+    expect(ctx.batch.paused).toBe(true);
+    await settle();
+    expect(ctx.status('b.png')).toBe('queued');
+    expect(ctx.segment.started).toEqual([]);
+  });
+
+  it('retry resumes the queue with the photo in its place', async () => {
+    const ctx = await pausedBy('integrity-failed');
+    ctx.batch.retry(ctx.idOf('a.png'));
+    expect(ctx.batch.paused).toBe(false);
+    expect(queuePosition(ctx.batch.items, ctx.idOf('a.png'))).toBe(1);
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([61]));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([61, 62]));
+  });
+
+  it('online resumes an offline pause', async () => {
+    const ctx = await pausedBy('offline');
+    window.dispatchEvent(new Event('online'));
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([61]));
+    expect(ctx.batch.paused).toBe(false);
+  });
+
+  it('online does not resume a download-failed pause', async () => {
+    const ctx = await pausedBy('download-failed');
+    window.dispatchEvent(new Event('online'));
+    await settle();
+    expect(ctx.batch.paused).toBe(true);
+    expect(ctx.status('a.png')).toBe('failed');
+    expect(ctx.segment.started).toEqual([]);
+  });
+
+  it('online does nothing without a pause', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    window.dispatchEvent(new Event('online'));
+    await settle();
+    expect(ctx.segment.started).toEqual([61]);
+    expect(ctx.status('a.png')).toBe('processing');
+  });
+
+  it('removing the failed photo resumes the queue', async () => {
+    const ctx = await pausedBy('download-failed');
+    ctx.batch.remove(ctx.idOf('a.png'));
+    expect(ctx.batch.paused).toBe(false);
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([62]));
+  });
+
+  it('changing the quality resumes the queue', async () => {
+    const ctx = await pausedBy('download-failed');
+    ctx.batch.setQuality('fast');
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([62]));
+    expect(ctx.segment.qualities).toEqual(['fast']);
+    expect(ctx.status('a.png')).toBe('failed');
+  });
+
+  it('photos added while paused wait', async () => {
+    const ctx = await pausedBy('offline');
+    ctx.batch.add([file('c.png')], 'normal');
+    await settle();
+    expect(ctx.status('c.png')).toBe('queued');
+    expect(ctx.segment.started).toEqual([]);
+  });
+
+  it('out-of-memory fails only that photo', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish({ ok: false, error: { kind: 'out-of-memory' } });
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(errorOf(ctx, 'a.png')).toEqual({
+      kind: 'out-of-memory',
+      quality: 'normal',
+    });
+    expect(ctx.batch.paused).toBe(false);
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+  });
+
+  it('out-of-memory while preparing also fails only that photo', async () => {
+    const ctx = setup(
+      instantComposer,
+      preparing([{ ok: false, error: { kind: 'out-of-memory' } }]),
+    );
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(errorOf(ctx, 'a.png')).toEqual({
+      kind: 'out-of-memory',
+      quality: 'normal',
+    });
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+  });
+
+  async function outOfMemory() {
+    const ctx = setup();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish({ ok: false, error: { kind: 'out-of-memory' } });
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    return ctx;
+  }
+
+  it('redo with fast after out-of-memory goes to the end', async () => {
+    const ctx = await outOfMemory();
+    ctx.batch.redo(ctx.idOf('a.png'), 'fast');
+    expect(ctx.status('a.png')).toBe('queued');
+    expect(ctx.batch.items.at(-1)?.name).toBe('a.png');
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.segment.qualities.at(-1)).toBe('fast'));
+  });
+
+  it('retry after out-of-memory goes to the end', async () => {
+    const ctx = await outOfMemory();
+    ctx.batch.retry(ctx.idOf('a.png'));
+    expect(ctx.status('a.png')).toBe('queued');
+    expect(ctx.batch.items.at(-1)?.name).toBe('a.png');
+  });
+
+  it('a failed loadSegmenter is tried again with the next photo', async () => {
+    const segment = controlledSegmenter();
+    let calls = 0;
+    const ctx = setup(instantComposer, segment, {
+      loadSegmenter: () =>
+        ++calls === 1
+          ? Promise.reject(new Error('import'))
+          : Promise.resolve(segment.segmenter),
+    });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(errorOf(ctx, 'a.png')).toEqual({ kind: 'unexpected' });
+    expect(ctx.batch.paused).toBe(false);
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    expect(calls).toBe(2);
+  });
+
+  it('a failed loadSegmenter while offline pauses as offline', async () => {
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      loadSegmenter: () => Promise.resolve(null),
+      online: () => false,
+    });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(errorOf(ctx, 'a.png')).toEqual({ kind: 'offline' });
+    expect(ctx.batch.paused).toBe(true);
+  });
+
+  it('onStorageFull sets storageFull', async () => {
+    const segment = controlledSegmenter();
+    const ctx = setup(instantComposer, segment, {
+      loadSegmenter: (options) => {
+        options.onStorageFull?.();
+        return Promise.resolve(segment.segmenter);
+      },
+    });
+    expect(ctx.batch.storageFull).toBe(false);
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.batch.storageFull).toBe(true));
   });
 });
