@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import type { Background } from '../image';
   import { downloadBytes, type Quality } from '../segmentation';
   import { queuePosition } from './batch';
@@ -66,15 +66,31 @@
   $effect(() => {
     if (dialog?.kind === 'redo' && !redoPhoto) dialog = null;
   });
+  // Lo que `PhotoView` exporta.
+  let view = $state<{ focusHeading: () => void }>();
+  // Se rehízo una foto: al cerrar el diálogo, el foco va a su título.
+  let redone = false;
   function chooseQuality(next: Quality) {
     if (dialog?.kind === 'redo') {
+      // En escritorio, la foto rehecha sigue a la vista aunque pase al
+      // final de la cola. En el celular ya está elegida, o es la única.
+      if (wide) batch.select(dialog.id);
       batch.redo(dialog.id, next);
+      redone = true;
       return;
     }
     quality = next;
     batch.setQuality(next);
   }
   const openRedo = (id: number) => (dialog = { kind: 'redo', id });
+  // El evento `close` llega en una tarea aparte, cuando la vista ya cambió.
+  async function closeDialog() {
+    dialog = null;
+    if (!redone) return;
+    redone = false;
+    await tick();
+    view?.focusHeading();
+  }
 
   let returning = $state(false);
   // Desde 1024 px el lote es una columna al lado de la foto
@@ -275,6 +291,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
         {#if shown}
           {#key shown.id}
             <PhotoView
+              bind:this={view}
               {lang}
               photo={shown}
               background={batch.background}
@@ -351,7 +368,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     {recommended}
     current={quality}
     onchoose={chooseQuality}
-    onclose={() => (dialog = null)}
+    onclose={closeDialog}
   />
 {:else if redoPhoto}
   <QualityDialog
@@ -360,7 +377,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     current={redoPhoto.quality}
     redoName={redoPhoto.name}
     onchoose={chooseQuality}
-    onclose={() => (dialog = null)}
+    onclose={closeDialog}
   />
 {/if}
 

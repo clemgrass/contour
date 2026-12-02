@@ -122,6 +122,18 @@
     justify-content: flex-start;
   }
 
+  /* Desde 768 px el chip va en la barra: su lugar aquí desaparece y el
+     resumen vuelve a la derecha. */
+  @media (min-width: 768px) {
+    .head.with-chip {
+      justify-content: space-between;
+    }
+
+    .chip {
+      display: none;
+    }
+  }
+
   .chip {
     margin-left: auto;
     align-self: center;

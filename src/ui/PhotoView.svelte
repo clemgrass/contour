@@ -80,6 +80,11 @@
   onMount(() => {
     if (autofocus) heading?.focus();
   });
+  // Después de "Rehacer", el botón que tenía el foco desaparece: App lo
+  // trae de vuelta al título de la foto (WCAG 2.4.3).
+  export function focusHeading() {
+    heading?.focus();
+  }
 
   const megabytes = (bytes: number) => String(Math.round(bytes / 1_000_000));
 

@@ -385,6 +385,8 @@ export function createBatch(
     photo.thumb?.close();
     photo.thumb = null;
     delete photo.error;
+    // Los MB de una descarga anterior no valen para la próxima.
+    delete photo.download;
     photo.steps = [];
     move(photo, 'segment', 0);
     items = [...items.filter((item) => item.id !== photo.id), photo];

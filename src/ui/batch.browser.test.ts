@@ -889,6 +889,25 @@ describe('createBatch: quality', () => {
     expect(ctx.segment.qualities).toEqual(['fast', 'fast', 'normal']);
   });
 
+  // Revisión final: los MB de la descarga anterior no se muestran en el paso
+  // de descarga de la calidad nueva.
+  it('redo forgets the previous download progress', async () => {
+    const ctx = setup();
+    ctx.segment.segmenter.status = () => 'absent';
+    ctx.segment.segmenter.prepare = (_quality, onProgress) => {
+      onProgress({ phase: 'download', loaded: 24, total: 24 });
+      return Promise.resolve({ ok: true, value: undefined });
+    };
+    ctx.batch.add([file('a.png')], 'fast');
+    await done(ctx, 'a.png');
+    expect(ctx.batch.items[0]?.download).toMatchObject({
+      loaded: 24,
+      total: 24,
+    });
+    ctx.batch.redo(ctx.idOf('a.png'), 'detail');
+    expect(ctx.batch.items[0]?.download).toBeUndefined();
+  });
+
   it('redo keeps the batch background', async () => {
     const compose = controlledComposer();
     const ctx = setup(() => compose.composer);

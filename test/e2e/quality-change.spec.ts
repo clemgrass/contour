@@ -111,6 +111,55 @@ test('redo with another quality keeps the background', async ({ page }) => {
   await expect(chip(page)).toHaveText('Calidad: Normal');
 });
 
+// Revisión final: en escritorio la foto rehecha sigue a la vista aunque pase
+// al final de la cola, y el foco queda en ella (WCAG 2.4.3).
+test('redo keeps the photo shown and focused on desktop', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'La columna de escritorio');
+  await start(page, '/', 'a.png', 'b.png');
+  await expect(page.getByText('2 de 2 listas')).toBeVisible({
+    timeout: 15_000,
+  });
+  await page.getByRole('button', { name: 'Rehacer con…' }).click();
+  await choose(page, 'Rápido', 'Rehacer');
+  const heading = page.getByRole('heading', { level: 1, name: 'a.png' });
+  await expect(heading).toBeAttached();
+  await expect(heading).toBeFocused();
+  await done(page);
+  await expect(heading).toBeAttached();
+});
+
+test('redo from no-subject keeps the focus on the photo', async ({ page }) => {
+  await start(page, '/?fake=empty-normal', 'retrato.png');
+  await page
+    .getByRole('button', { name: 'Rehacer con otra calidad' })
+    .click({ timeout: 15_000 });
+  await choose(page, 'Rápido', 'Rehacer');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'retrato.png' }),
+  ).toBeFocused();
+});
+
+// Revisión final: entre 768 y 1023 px el chip de la lista está oculto, y el
+// resumen vuelve a su lugar, a la derecha.
+test('the batch summary stays on the right at tablet width', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'Cambia el ancho de una ventana de escritorio');
+  await page.setViewportSize({ width: 900, height: 800 });
+  await start(page, '/?fake=slow', 'a.png', 'b.png');
+  const list = page.getByRole('complementary', { name: 'Lote' });
+  const summary = list.getByText(/de 2 listas/);
+  await expect(summary).toBeVisible();
+  const box = await summary.boundingBox();
+  const outer = await list.boundingBox();
+  if (!box || !outer) throw new Error('Sin cajas');
+  expect(box.x + box.width).toBeGreaterThan(outer.x + outer.width - 40);
+});
+
 test('redo from no-subject with Rápido', async ({ page }) => {
   await start(page, '/?fake=empty-normal', 'retrato.png');
   await expect(
