@@ -33,8 +33,15 @@ export function defaultQuality(
 }
 
 // Con palabras y no con "≈", que Figtree no trae (decisión del usuario,
-// 2026-11-29). "unos 1 s" no es correcto en español.
-export function aboutSeconds(seconds: number, lang: Lang): string {
-  if (lang === 'en') return `about ${seconds} s`;
-  return seconds === 1 ? '1 s aprox.' : `unos ${seconds} s`;
+// 2026-11-29). "unos 1 s" no es correcto en español. `here`: es el tiempo
+// medido en este equipo (#52), redondeado y nunca menos de 1 s.
+export function aboutSeconds(
+  seconds: number,
+  lang: Lang,
+  here = false,
+): string {
+  const shown = Math.max(1, Math.round(seconds));
+  if (lang === 'en') return `about ${shown} s${here ? ' here' : ''}`;
+  const text = shown === 1 ? '1 s aprox.' : `unos ${shown} s`;
+  return here ? `${text} aquí` : text;
 }
