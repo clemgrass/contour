@@ -119,17 +119,32 @@ async function setup(
     create: true,
   });
   const writeError = options.writeError;
-  // Carpetas que existen, pero donde crear un archivo falla.
+  // Carpetas donde el archivo se crea, pero escribirlo falla, como pasa con
+  // OPFS lleno. Anota lo que se creó y lo que se borró.
+  const created: string[] = [];
+  const removed: string[] = [];
   const failing = (): FileSystemDirectoryHandle =>
     ({
       getDirectoryHandle: () => Promise.resolve(failing()),
-      getFileHandle: (_name: string, init?: { create?: boolean }) =>
-        Promise.reject(
-          new DOMException(
-            'falla',
-            init?.create ? writeError : 'NotFoundError',
-          ),
-        ),
+      getFileHandle: (name: string, init?: { create?: boolean }) => {
+        if (!init?.create) {
+          return Promise.reject(new DOMException('falta', 'NotFoundError'));
+        }
+        created.push(name);
+        return Promise.resolve({
+          createWritable: () =>
+            Promise.resolve({
+              write: () =>
+                Promise.reject(new DOMException('falla', writeError)),
+              close: () => Promise.resolve(),
+              abort: () => Promise.resolve(),
+            }),
+        });
+      },
+      removeEntry: (name: string) => {
+        removed.push(name);
+        return Promise.resolve();
+      },
     }) as unknown as FileSystemDirectoryHandle;
   const open = async (keep: boolean | null) => {
     const opened = createModelStore(manifest, {
@@ -163,6 +178,8 @@ async function setup(
     gates,
     urlOf,
     goOffline: () => (online = false),
+    created,
+    removed,
   };
 }
 
@@ -387,7 +404,19 @@ describe('model store', () => {
       onStorageFull: () => reported++,
     });
     expect(await run(store)).toEqual({ ok: true, value: modnetBytes });
-    expect(reported).toBeGreaterThan(0);
+    expect(reported).toBe(1);
+  });
+
+  // Revisión final: un archivo vacío haría creer a la próxima visita que la
+  // calidad está guardada.
+  it('removes the half-written file and stops storing after storage-full', async () => {
+    const { store, modnet, created, removed } = await setup({
+      writeError: 'QuotaExceededError',
+    });
+    expect(modnet.chunks.length).toBeGreaterThan(1);
+    expect((await run(store)).ok).toBe(true);
+    expect(created).toEqual([modnet.chunks[0]!.name]);
+    expect(removed).toEqual(created);
   });
 
   it('ignores other OPFS write errors', async () => {

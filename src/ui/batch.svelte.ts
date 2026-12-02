@@ -22,7 +22,11 @@ import {
   type PhotoStatus,
   type Step,
 } from './photo-state';
-import type { EngineErrorKind, PhotoError } from './errors';
+import {
+  isQualityError,
+  type EngineErrorKind,
+  type PhotoError,
+} from './errors';
 import { SECONDS } from './quality';
 import { readSaveModel } from './save-model';
 
@@ -182,12 +186,20 @@ export function createBatch(
 
   // Un error del motor, con su tipo. Los de la calidad pausan la cola;
   // `out-of-memory` es solo de esta foto.
-  function failEngine(photo: BatchPhoto, kind: string) {
+  // `loading`: falló al cargar la calidad. Sin memoria ahí también es de la
+  // calidad y pausa (revisión final).
+  function failEngine(photo: BatchPhoto, kind: string, loading = false) {
     if (PAUSING.includes(kind)) {
       fail(photo, { kind: kind as EngineErrorKind });
       pausedBy = photo.id;
     } else if (kind === 'out-of-memory') {
-      fail(photo, { kind: 'out-of-memory', quality: photo.quality });
+      fail(
+        photo,
+        loading
+          ? { kind: 'out-of-memory', quality: photo.quality, loading: true }
+          : { kind: 'out-of-memory', quality: photo.quality },
+      );
+      if (loading) pausedBy = photo.id;
     } else if (kind === 'no-subject') {
       fail(photo, { kind: 'no-subject' });
     } else {
@@ -311,7 +323,7 @@ export function createBatch(
           signal,
         );
         if (signal.aborted) return;
-        if (!prepared.ok) return failEngine(photo, prepared.error.kind);
+        if (!prepared.ok) return failEngine(photo, prepared.error.kind, true);
       }
 
       photo.status = nextStatus(photo.status, 'start');
@@ -454,10 +466,10 @@ export function createBatch(
     const photo = find(id);
     const kind = photo?.error?.kind;
     if (photo?.status !== 'failed' || kind === undefined) return;
-    const pausing = PAUSING.includes(kind);
-    if (!pausing && kind !== 'unexpected' && kind !== 'out-of-memory') return;
+    const ofQuality = isQualityError(photo.error);
+    if (!ofQuality && kind !== 'unexpected' && kind !== 'out-of-memory') return;
     photo.status = nextStatus(photo.status, 'retry');
-    requeueAtEnd(photo, pausing);
+    requeueAtEnd(photo, ofQuality);
   }
 
   function reset() {
@@ -584,8 +596,15 @@ export function createBatch(
         running.quality = quality;
       }
       for (const photo of items) {
-        if (photo.status === 'queued' && !photo.ownQuality) {
+        if (photo.ownQuality) continue;
+        if (photo.status === 'queued') photo.quality = quality;
+        // Una foto fallida por la calidad sigue al chip: su Reintentar usa
+        // la calidad nueva (revisión final).
+        if (photo.status === 'failed' && isQualityError(photo.error)) {
           photo.quality = quality;
+          if (photo.error?.kind === 'out-of-memory') {
+            photo.error = { ...photo.error, quality };
+          }
         }
       }
       // Otra calidad puede funcionar: la cola se reanuda. La foto fallida

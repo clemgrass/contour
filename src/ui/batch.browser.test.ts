@@ -1107,18 +1107,65 @@ describe('createBatch: engine errors', () => {
     await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
   });
 
-  it('out-of-memory while preparing also fails only that photo', async () => {
-    const ctx = setup(
-      instantComposer,
-      preparing([{ ok: false, error: { kind: 'out-of-memory' } }]),
-    );
-    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
-    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+  // Decisión del usuario (revisión final): sin memoria al cargar la calidad
+  // es de la calidad, no de la foto.
+  it('out-of-memory while preparing pauses the queue', async () => {
+    const ctx = await pausedBy('out-of-memory');
     expect(errorOf(ctx, 'a.png')).toEqual({
       kind: 'out-of-memory',
       quality: 'normal',
+      loading: true,
     });
-    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    expect(ctx.batch.paused).toBe(true);
+    await settle();
+    expect(ctx.status('b.png')).toBe('queued');
+  });
+
+  it('retry after out-of-memory while preparing resumes in place', async () => {
+    const ctx = await pausedBy('out-of-memory');
+    ctx.batch.retry(ctx.idOf('a.png'));
+    expect(ctx.batch.paused).toBe(false);
+    expect(queuePosition(ctx.batch.items, ctx.idOf('a.png'))).toBe(1);
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([61]));
+  });
+
+  it('redo with fast after out-of-memory while preparing resumes', async () => {
+    const ctx = await pausedBy('out-of-memory');
+    ctx.batch.redo(ctx.idOf('a.png'), 'fast');
+    expect(ctx.batch.paused).toBe(false);
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([62]));
+  });
+
+  // Decisión del usuario (revisión final): la foto fallida por la calidad
+  // sigue al chip, y su Reintentar usa la calidad nueva.
+  it('a photo failed by the quality follows the chip', async () => {
+    const ctx = await pausedBy('offline');
+    ctx.batch.setQuality('fast');
+    const a = ctx.batch.items.find((photo) => photo.name === 'a.png');
+    expect(a?.quality).toBe('fast');
+    expect(a?.error).toEqual({ kind: 'offline' });
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([62]));
+    ctx.segment.finish();
+    ctx.batch.retry(ctx.idOf('a.png'));
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([62, 61]));
+    expect(ctx.segment.qualities).toEqual(['fast', 'fast']);
+  });
+
+  it('out-of-memory while preparing follows the chip with its message', async () => {
+    const ctx = await pausedBy('out-of-memory');
+    ctx.batch.setQuality('fast');
+    expect(errorOf(ctx, 'a.png')).toEqual({
+      kind: 'out-of-memory',
+      quality: 'fast',
+      loading: true,
+    });
+  });
+
+  it('a photo that failed while processing does not follow the chip', async () => {
+    const ctx = await outOfMemory();
+    ctx.batch.setQuality('fast');
+    const a = ctx.batch.items.find((photo) => photo.name === 'a.png');
+    expect(a?.quality).toBe('normal');
   });
 
   async function outOfMemory() {

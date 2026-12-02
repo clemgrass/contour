@@ -8,13 +8,26 @@ export type EngineErrorKind =
   'offline' | 'download-failed' | 'integrity-failed';
 
 // El error de una foto. `out-of-memory` lleva la calidad: con Rápido no se
-// sugiere Rápido.
+// sugiere Rápido. `loading`: pasó al cargar la calidad, así que es de la
+// calidad y pausa la cola (revisión final del #52).
 export type PhotoError =
   | InputError
   | { kind: 'unexpected' }
   | { kind: 'no-subject' }
   | { kind: EngineErrorKind }
-  | { kind: 'out-of-memory'; quality: Quality };
+  | { kind: 'out-of-memory'; quality: Quality; loading?: true };
+
+// Un error de la calidad, no de la foto: pausa la cola, se reintenta en su
+// lugar y sigue al chip.
+export function isQualityError(error: PhotoError | undefined): boolean {
+  if (!error) return false;
+  if (error.kind === 'out-of-memory') return error.loading === true;
+  return (
+    error.kind === 'offline' ||
+    error.kind === 'download-failed' ||
+    error.kind === 'integrity-failed'
+  );
+}
 
 // El mensaje completo de cada error de entrada (spec de la app, "Errores").
 export function inputErrorMessage(

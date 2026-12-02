@@ -15,8 +15,10 @@ Esta parte cubre las filas de la tabla "Errores" de la spec de la app que tocan 
   - las demás esperan;
   - "Reintentar" reanuda todo;
   - sin conexión, la cola se reanuda sola al volver internet.
-- **`out-of-memory` falla solo esa foto.** La cola sigue.
+- **`out-of-memory` al procesar falla solo esa foto.** La cola sigue.
 - "Copiar diagnóstico" de `integrity-failed` queda para el #30.
+- (2026-12-02, revisión final) **`out-of-memory` al cargar la calidad pausa la cola**, como los errores de descarga: es de la calidad, no de la foto.
+- (2026-12-02, revisión final) **La foto fallida por un error de la calidad sigue al chip**, salvo si se rehízo con su propia calidad. Conserva su mensaje, y su Reintentar usa la calidad nueva.
 
 ## Enfoques considerados
 - **Pausar la cola (elegido):** un problema de la calidad es de todas las fotos que esperan, así que se muestra una vez.
@@ -39,11 +41,11 @@ Mensajes de la spec de la app. La fila del lote muestra uno corto; la vista gran
 - **`unexpected`** sigue como hoy: "Algo salió mal." con Reintentar, al final de la cola.
 
 ### La cola en pausa
-- Un error de la calidad (`offline`, `download-failed`, `integrity-failed`) pausa la cola. Las fotos en cola no empiezan, y su fila dice "En pausa" / "Paused".
+- Un error de la calidad (`offline`, `download-failed`, `integrity-failed`, o `out-of-memory` al cargarla) pausa la cola. Las fotos en cola no empiezan, y su fila dice "En pausa" / "Paused".
 - **Reintentar** en la foto fallida: la foto vuelve a la cola en su lugar (primera) y la cola se reanuda. Con `download-failed`, el motor solo baja los trozos que faltan.
 - **Sin conexión:** al llegar el evento `online`, pasa lo mismo que con Reintentar.
 - **Quitar la foto fallida** también reanuda la cola: la siguiente vuelve a intentar. Si falla igual, queda ella como la foto fallida, con su Reintentar. Así nunca quedan fotos en pausa sin un botón para seguir.
-- **Cambiar la calidad con el chip** también reanuda la cola: la otra calidad puede funcionar. La foto fallida conserva su error y su Reintentar.
+- **Cambiar la calidad con el chip** también reanuda la cola: la otra calidad puede funcionar. La foto fallida por un error de la calidad toma la calidad nueva, salvo si se rehízo con la suya; conserva su error, y su Reintentar usa la calidad nueva.
 - Las fotos que llegan con la cola en pausa entran en pausa.
 
 ### Cargar el motor
@@ -53,6 +55,7 @@ Mensajes de la spec de la app. La fila del lote muestra uno corto; la vista gran
 ### Sin espacio para guardar (`storage-full`)
 - Solo si la persona eligió "Guardar" y escribir en OPFS lanza `QuotaExceededError`. Otros errores de OPFS se siguen ignorando: la calidad funciona desde la memoria.
 - No es un error: la foto sigue. Aparece una nota donde estaba la pregunta "¿Guardar la calidad?", con el texto de la spec y un botón "Entendido" / "Got it". Sale una vez por visita.
+- (Revisión final) El archivo a medio crear se borra, y en esa visita no se intenta guardar nada más: si no, la próxima visita vería la calidad como guardada sin estarlo. El aviso sale una sola vez.
 - El worker avisa con un mensaje nuevo, `storage-full`. `loadSegmenter()` recibe un `onStorageFull` que la interfaz usa para mostrar la nota.
 
 ## FakeSegmenter
