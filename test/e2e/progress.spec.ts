@@ -25,7 +25,7 @@ const prepared = (page: Page) =>
   expect(page.locator('html')).toHaveAttribute('data-fake-ready', /\w/);
 
 test('shows Opening photo while the photo opens', async ({ page }) => {
-  await page.goto('/?fake=slow');
+  await page.goto('/?fake=slow-open');
   await pick(page, 'a.png', 'b.png');
   await expect(page.getByText('Abriendo la foto…').first()).toBeVisible();
 });

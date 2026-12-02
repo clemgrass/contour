@@ -34,6 +34,9 @@ export interface FakeOptions {
   // Todas las calidades empiezan guardadas (`stored`), para probar la
   // preparación anticipada (52b).
   stored?: boolean;
+  // El motor tarda 600 ms en cargar, como el import() del real: deja ver
+  // "Abriendo la foto…" (52b). Lo aplica `loadSegmenter`.
+  slowOpen?: boolean;
   // Sin conexión, una calidad que falta no se puede bajar. Por omisión,
   // `navigator.onLine`.
   online?: () => boolean;
@@ -50,6 +53,7 @@ const DELAYS = {
 export function readFakeOptions(search: string): FakeOptions {
   const fake = new URLSearchParams(search).get('fake');
   if (fake === 'slow') return { pace: 'slow' };
+  if (fake === 'slow-open') return { pace: 'slow', slowOpen: true };
   if (fake === 'empty') return { pace: 'fast', empty: QUALITIES };
   if (fake === 'empty-normal') return { pace: 'fast', empty: ['normal'] };
   if (fake === 'download-failed' || fake === 'integrity-failed') {

@@ -257,6 +257,16 @@ describe('engine errors', () => {
 describe('stored qualities', () => {
   const never = new AbortController().signal;
 
+  // El motor tarda en cargar solo en este modo: `slow` sigue igual para los
+  // tests con el reloj en pausa (revisión final del 52b).
+  it('reads the slow-open mode', () => {
+    expect(readFakeOptions('?fake=slow-open')).toEqual({
+      pace: 'slow',
+      slowOpen: true,
+    });
+    expect(readFakeOptions('?fake=slow')).toEqual({ pace: 'slow' });
+  });
+
   it('reads the stored mode', () => {
     expect(readFakeOptions('?fake=stored')).toEqual({
       pace: 'fast',
