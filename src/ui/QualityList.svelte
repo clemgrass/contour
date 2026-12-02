@@ -5,13 +5,22 @@
   // La calidad elegida sube a App con `bind:selected`: es la que se usa al
   // procesar. La recomendada la calcula App una vez por carga de página, así
   // volver a esta pantalla no pisa lo que la persona eligió.
+  // `compact`: siempre como lista, también en escritorio. Es la forma que
+  // va dentro del diálogo de calidad.
   let {
     lang,
     recommended = 'normal',
     selected = $bindable('normal'),
-  }: { lang: Lang; recommended?: Quality; selected?: Quality } = $props();
+    compact = false,
+  }: {
+    lang: Lang;
+    recommended?: Quality;
+    selected?: Quality;
+    compact?: boolean;
+  } = $props();
   const warnDetail = $derived(recommended === 'fast');
   const messages = $derived(t(lang));
+  const uid = $props.id();
 
   const names = $derived<Record<Quality, string>>({
     fast: messages.fastName,
@@ -25,21 +34,29 @@
   });
 </script>
 
-<div class="q">
-  <div class="q-label">
-    <span id="quality-label">{messages.qualityLegend}</span>
-    <span class="q-hint">{messages.qualityHint}</span>
-  </div>
-  <div class="q-list" role="radiogroup" aria-labelledby="quality-label">
+<div class="q" class:compact>
+  {#if !compact}
+    <div class="q-label">
+      <span id="{uid}-label">{messages.qualityLegend}</span>
+      <span class="q-hint">{messages.qualityHint}</span>
+    </div>
+  {/if}
+  <!-- En el diálogo, el título del diálogo nombra el grupo. -->
+  <div
+    class="q-list"
+    role="radiogroup"
+    aria-labelledby={compact ? undefined : `${uid}-label`}
+    aria-label={compact ? messages.qualityLegend : undefined}
+  >
     {#each QUALITIES as quality (quality)}
       <label class="q-opt">
         <input
           type="radio"
-          name="quality"
+          name={uid}
           value={quality}
           bind:group={selected}
           aria-describedby={quality === 'detail' && warnDetail
-            ? 'quality-note'
+            ? `${uid}-note`
             : undefined}
         />
         <span class="q-text">
@@ -63,7 +80,7 @@
   <!-- Alto reservado: el aviso aparece sin mover la página (CLS). -->
   <!-- Sin aria-live: no cambia después de cargar. El radio de Máximo detalle
   lo lleva como descripción (spec de la app, "Calidad"). -->
-  <p class="q-note" id="quality-note">
+  <p class="q-note" id="{uid}-note">
     {#if warnDetail}{messages.qualityDetailWarning}{/if}
   </p>
 </div>
@@ -179,9 +196,10 @@
     line-height: 1.4;
   }
 
-  /* Escritorio: tres tarjetas lado a lado (spec visual, "Calidad"). */
+  /* Escritorio: tres tarjetas lado a lado (spec visual, "Calidad"). En el
+     diálogo (`compact`) sigue siendo una lista. */
   @media (min-width: 768px) {
-    .q-list {
+    .q:not(.compact) .q-list {
       display: grid;
       grid-template-columns: repeat(3, 1fr);
       gap: 10px;
@@ -191,7 +209,7 @@
 
     /* Las tarjetas se estiran al mismo alto y el tiempo queda abajo en las
        tres. */
-    .q-opt {
+    .q:not(.compact) .q-opt {
       position: relative;
       grid-template-columns: 18px 1fr;
       grid-template-rows: 1fr auto;
@@ -203,25 +221,25 @@
         background-color var(--dur-fast) var(--ease-out);
     }
 
-    .q-opt + .q-opt {
+    .q:not(.compact) .q-opt + .q-opt {
       border-top: 1.5px solid transparent;
     }
 
-    .q-opt:has(input:checked) {
+    .q:not(.compact) .q-opt:has(input:checked) {
       border-color: var(--accent);
     }
 
-    .q-time {
+    .q:not(.compact) .q-time {
       grid-column: 2;
     }
 
-    .q-list {
+    .q:not(.compact) .q-list {
       margin-top: 10px;
     }
 
     /* Insignia sobre el borde de la tarjeta: no ocupa lugar, así que no deja
        huecos en las otras ni mueve nada al cambiar de recomendada. */
-    .tag {
+    .q:not(.compact) .tag {
       position: absolute;
       top: -10px;
       left: 12px;
