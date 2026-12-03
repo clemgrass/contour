@@ -33,11 +33,12 @@
   });
 </script>
 
+<!-- Sin aria-live: la anuncia la región fija de App, porque una región que
+se inserta ya llena no siempre se lee. -->
 <section
   class="offer"
   aria-label={messages.installRegion}
   aria-describedby={titleId}
-  aria-live="polite"
 >
   <p class="title" id={titleId}>{messages.installTitle}</p>
   {#if kind === 'android'}

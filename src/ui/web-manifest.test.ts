@@ -65,6 +65,18 @@ describe('appLinks', () => {
     expect(appLinks(lang)).toContain(`<link rel="manifest" href="${path}">`);
   });
 
+  // El manifest admite un solo color; la barra del sistema sigue el tema del
+  // equipo con estas dos (revisión final).
+  it('colors the system bar with the light and dark backgrounds', () => {
+    const head = appLinks('es');
+    expect(head).toContain(
+      '<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">',
+    );
+    expect(head).toContain(
+      '<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">',
+    );
+  });
+
   it('links the favicon and the iPhone icon', () => {
     const head = appLinks('es');
     expect(head).toContain(

@@ -8,6 +8,9 @@ import { pagePath } from './seo';
 
 // El tema claro (`--bg` de tokens.css): el manifest admite un solo color.
 const BACKGROUND = '#ffffff';
+// `--bg` del tema oscuro: la barra del sistema sigue el tema del equipo con
+// `<meta name="theme-color">`, que sí admite `media`.
+const DARK_BACKGROUND = '#000000';
 
 const ICONS = [
   { src: '/icons/icon-192.png', sizes: '192x192', purpose: 'any' },
@@ -47,6 +50,8 @@ export function webManifest(lang: Lang): string {
 export function appLinks(lang: Lang): string {
   return [
     `<link rel="manifest" href="${manifestPath(lang)}">`,
+    `<meta name="theme-color" content="${BACKGROUND}" media="(prefers-color-scheme: light)">`,
+    `<meta name="theme-color" content="${DARK_BACKGROUND}" media="(prefers-color-scheme: dark)">`,
     '<link rel="icon" type="image/png" href="/icons/icon-192.png">',
     '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
   ].join('\n    ');

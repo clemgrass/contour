@@ -123,6 +123,37 @@ test.describe('Android', () => {
     await expect(offer(page)).toHaveCount(0);
   });
 
+  // Otra pestaña la cerró: esta también la oculta (revisión final).
+  test('Ahora no in another tab hides the offer here', async ({
+    page,
+    context,
+  }) => {
+    await page.goto('/?fake=slow');
+    await fakePromptEvent(page);
+    await answer(page, 'Guardar');
+    await expect(offer(page)).toBeVisible();
+    const other = await context.newPage();
+    await other.goto('/');
+    await other.evaluate(() =>
+      localStorage.setItem('contour:install-offer', 'dismissed'),
+    );
+    await expect(offer(page)).toHaveCount(0);
+  });
+
+  // La región se inserta ya llena, y VoiceOver no siempre la lee: la anuncia
+  // la región fija de la app, como la nota de espacio (revisión final).
+  test('announces the offer in the fixed status region', async ({ page }) => {
+    await page.goto('/?fake=slow');
+    await answer(page, 'Guardar');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await fakePromptEvent(page);
+    await expect(offer(page)).toBeVisible();
+    await expect(offer(page)).not.toHaveAttribute('aria-live');
+    await expect(page.locator('p[role="status"]')).toHaveText(
+      'Agrega Contour a tu pantalla de inicio',
+    );
+  });
+
   test('appinstalled hides the offer', async ({ page }) => {
     await page.goto('/?fake=slow');
     await fakePromptEvent(page);

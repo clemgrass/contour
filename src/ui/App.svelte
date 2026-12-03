@@ -85,6 +85,11 @@
   });
   // Otra pestaña respondió: esta no vuelve a preguntar y el motor lo sabe.
   function storageChanged(event: StorageEvent) {
+    // Otra pestaña cerró la oferta de instalar o instaló: esta la oculta.
+    if (event.key === 'contour:install-offer') {
+      remembered = readInstallOffer();
+      return;
+    }
     if (event.key !== 'contour:save-model') return;
     saveAnswer = readSaveModel();
     batch.setSaveModel(saveAnswer);
@@ -470,10 +475,14 @@ el celular. Cada uno se oculta en el ancho del otro. -->
   </main>
 </div>
 
-<!-- Región viva fija para el aviso de espacio (#52): una región que se
-inserta ya llena, VoiceOver no siempre la lee. -->
+<!-- Región viva fija para el aviso de espacio (#52) y la oferta de instalar
+(#72): una región que se inserta ya llena, VoiceOver no siempre la lee. -->
 <p class="sr-only" role="status">
-  {batch.storageFull && !storageNoteClosed ? messages.storageFull : ''}
+  {batch.storageFull && !storageNoteClosed
+    ? messages.storageFull
+    : offer !== 'none'
+      ? messages.installTitle
+      : ''}
 </p>
 
 <LangHint {lang} />
