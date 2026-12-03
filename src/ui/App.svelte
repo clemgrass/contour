@@ -55,6 +55,9 @@
   let standalone = $state(false);
   let remembered = $state<Remembered>(null);
   let promptReady = $state(false);
+  // Solo si la oferta aparece en respuesta al toque en "Guardar" toma el
+  // foco; vale hasta que se pinta ese cambio (revisión final).
+  let offerFocus = $state(false);
   const offer = $derived(
     installOffer({
       saveAnswer,
@@ -93,6 +96,10 @@
     batch.setSaveModel(keep);
     // Sin conexión solo con "Guardar" (#53); no frena la interfaz.
     void syncOffline(keep);
+    if (keep) {
+      offerFocus = true;
+      setTimeout(() => (offerFocus = false));
+    }
   }
   // El diálogo de calidad (docs/specs/2026-12-02-cambiar-calidad.md): para
   // el lote, desde el chip, o para rehacer una foto.
@@ -351,6 +358,7 @@ se está mirando, para no tapar nada. -->
     <InstallOffer
       {lang}
       kind={offer}
+      focusOnMount={offerFocus}
       oninstall={install}
       ondismiss={() => rememberOffer('dismissed')}
     />

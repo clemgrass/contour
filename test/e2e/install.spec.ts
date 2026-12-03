@@ -64,6 +64,10 @@ test.describe('Android', () => {
     await expect(offer(page)).toContainText(
       'Agrega Contour a tu pantalla de inicio',
     );
+    // Aparece al tocar "Guardar", que ya no existe: el foco viene aquí.
+    await expect(
+      offer(page).getByRole('button', { name: 'Instalar' }),
+    ).toBeFocused();
     await offer(page).getByRole('button', { name: 'Instalar' }).click();
     await expect(offer(page)).toHaveCount(0);
     expect(await prompts(page)).toBe(1);
@@ -72,6 +76,25 @@ test.describe('Android', () => {
     await fakePromptEvent(page);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(offer(page)).toHaveCount(0);
+  });
+
+  // Lo común en Chrome: el evento llega segundos después de "Guardar",
+  // cuando la persona ya volvió a mirar la foto. La oferta aparece sin
+  // mover la página ni el foco (revisión final).
+  test('a late offer does not move the page or the focus', async ({ page }) => {
+    await page.goto('/?fake=slow');
+    await answer(page, 'Guardar');
+    await expect(
+      page.getByRole('region', { name: 'Guardar la calidad' }),
+    ).toHaveCount(0);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    const before = await page.evaluate(() => document.activeElement?.tagName);
+    await fakePromptEvent(page);
+    await expect(offer(page)).toHaveCount(1);
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(
+      before,
+    );
   });
 
   test('Ahora no closes the offer for good', async ({ page }) => {
@@ -143,6 +166,9 @@ test.describe('iPhone', () => {
     await expect(
       offer(page).getByRole('button', { name: 'Instalar' }),
     ).toHaveCount(0);
+    await expect(
+      offer(page).getByRole('button', { name: 'Entendido' }),
+    ).toBeFocused();
     await offer(page).getByRole('button', { name: 'Entendido' }).click();
     await expect(offer(page)).toHaveCount(0);
     await page.reload();

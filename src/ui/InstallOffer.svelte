@@ -10,20 +10,24 @@
   let {
     lang,
     kind,
+    focusOnMount,
     oninstall,
     ondismiss,
   }: {
     lang: Lang;
     kind: 'android' | 'ios';
+    focusOnMount: boolean;
     oninstall: () => void;
     ondismiss: () => void;
   } = $props();
   const messages = $derived(t(lang));
   const titleId = $props.id();
   let first = $state<HTMLButtonElement>();
-  // Aparece justo después de tocar "Guardar", que ya no existe: el foco viene
-  // aquí en vez de perderse en el body.
+  // Si aparece justo al tocar "Guardar", ese botón ya no existe: el foco viene
+  // aquí en vez de perderse en el body. Si aparece después (Chrome manda el
+  // evento cuando quiere), no mueve ni el foco ni la página.
   onMount(() => {
+    if (!focusOnMount) return;
     const active = document.activeElement;
     if (active === null || active === document.body) first?.focus();
   });
