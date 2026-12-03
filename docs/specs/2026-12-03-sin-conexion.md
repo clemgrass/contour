@@ -37,7 +37,8 @@ Quien guardó una calidad tiene que poder abrir Contour sin internet y quitar el
 - La mayor parte ya está en el caché HTTP del navegador, porque `/assets/*` es `immutable`. Guardar al elegir "Guardar" casi no usa la red.
 
 ### Cómo responde
-- **Páginas (navegación) y `/theme.js`:** primero la red; sin red, la copia guardada. Quien tiene internet ve la versión nueva.
+- **Páginas (navegación):** primero la red; sin red, la copia guardada. Quien tiene internet ve la versión nueva.
+- **`/theme.js`:** la copia guardada, como `/assets/`. *Cambio después de la revisión final (decisión de Claude):* va en el `<head>` y bloquea el pintado; si fuera primero a la red, con señal débil sumaría otros 3 s a los de la página. Un cambio de `theme.js` cambia el nombre del caché y llega con el service worker nuevo, al cerrar todas las pestañas.
 - **Con señal débil** (decidido por el usuario, 2026-12-03): si la red no responde en 3 segundos, se usa la copia guardada. Así, con una barra de señal, Contour abre igual de rápido. El costo: si justo hubo un deploy, esa persona ve una vez la versión anterior, que funciona completa. Si no hay copia guardada de esa ruta, se espera a la red sin límite.
 - La copia guardada de las páginas es la de la instalación; no se actualiza en cada visita. Así las páginas guardadas siempre calzan con los `/assets/` guardados. *Decisión de Claude.*
 - **Archivos bajo `/assets/`:** la copia guardada, buscada en todos los cachés de Contour (no solo el del service worker activo). Sus nombres llevan el hash y nunca cambian. Si no está guardada, la red. *Decisión de Claude:* buscar en todos los cachés deja que una pestaña con la página nueva encuentre sus archivos aunque el service worker nuevo todavía no se active.
@@ -45,9 +46,10 @@ Quien guardó una calidad tiene que poder abrir Contour sin internet y quitar el
 - La copia guardada conserva las cabeceras, también COOP y COEP: sin conexión la página sigue aislada (`crossOriginIsolated`) y el motor con hilos funciona.
 
 ### Actualizaciones
-- Cada deploy cambia la lista y, con ella, `sw.js`. El navegador baja el service worker nuevo en la próxima visita en línea, y este guarda la versión nueva.
+- Cada deploy que cambia un archivo guardado (su nombre o su contenido, también `_headers`) cambia el nombre del caché y, con él, `sw.js`. El navegador baja el service worker nuevo en la próxima visita en línea, y este guarda la versión nueva.
 - El nuevo **no se activa mientras quede abierta alguna pestaña de Contour** (sin `skipWaiting`). Recargar no basta: se activa cuando se cierran todas, y ahí borra los cachés viejos. Así una pestaña vieja nunca pierde sus archivos a mitad de uso.
-- *Decisión de Claude:* mientras tanto, quien tiene internet ve igual la versión nueva, porque las páginas van primero a la red. Lo único que se atrasa es la copia sin conexión, y en ese tiempo quedan guardadas las dos versiones (unos 30 MB en vez de 15). En un celular, donde las pestañas casi no se cierran, eso puede durar días.
+- *Decisión de Claude:* mientras tanto, quien tiene internet ve igual la versión nueva, porque las páginas van primero a la red. Lo único que se atrasa es la copia sin conexión, y en ese tiempo quedan guardadas dos versiones (unos 30 MB en vez de 15). En un celular, donde las pestañas casi no se cierran, eso puede durar días.
+- **Nunca más de dos** (revisión final): al instalarse, el service worker nuevo borra los cachés de deploys que esperaban sin activarse. Solo deja el suyo y el del activo, que la pestaña abierta sigue usando.
 
 ### El texto de "Guardar"
 La ADR 0023 dejó pendiente sumar lo de usar la app sin conexión. Se agrega una oración al final del primer párrafo:
