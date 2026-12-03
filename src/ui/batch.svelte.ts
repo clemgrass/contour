@@ -26,6 +26,7 @@ import {
 } from './photo-state';
 import { isQualityError, type PhotoError } from './errors';
 import { SECONDS } from './quality';
+import { addSample, average } from './timing';
 import { readSaveModel } from './save-model';
 
 // El lote (docs/specs/2026-11-30-lote.md): fotos en el orden en que llegaron,
@@ -77,6 +78,18 @@ export interface SessionDeps {
   createComposer: () => Composer;
   // Por omisión, `navigator.onLine`.
   online?: () => boolean;
+  // Reloj en ms para medir "Quitando el fondo". Por omisión,
+  // `performance.now()`.
+  now?: () => number;
+  // Avisa cada vez que la página se oculta. Por omisión, `visibilitychange`.
+  onHidden?: (listener: () => void) => void;
+}
+
+function onPageHidden(listener: () => void) {
+  if (typeof document === 'undefined') return;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') listener();
+  });
 }
 
 // La vista previa mide como máximo esto por lado (spec de la app, "Salida" >
@@ -124,6 +137,9 @@ export function createBatch(
   // Las composiciones que fallaron con un fondo: no se reintentan en bucle.
   const failedWith = new Map<number, string>();
   /* eslint-enable svelte/prefer-svelte-reactivity */
+  // El armado adelantado (52b) con su propio controlador: se corta cuando
+  // el lote deja esa calidad (revisión final).
+  let warm: { quality: Quality; controller: AbortController } | null = null;
 
   // Si cargar el motor falla, no queda guardado: la próxima foto lo vuelve a
   // intentar (#52).
@@ -131,6 +147,22 @@ export function createBatch(
   // El último error al cargar el motor, para "Copiar diagnóstico" (#30).
   let lastEngineError: unknown = null;
   const online = deps.online ?? (() => navigator.onLine);
+  const now = deps.now ?? (() => performance.now());
+  // Las veces que la página se ocultó: con la pestaña atrás el celular la
+  // congela, y una medida que lo cruza no es el tiempo del equipo.
+  let hides = 0;
+  (deps.onHidden ?? onPageHidden)(() => hides++);
+  // Segundos de "Quitando el fondo" de las últimas fotos listas, por
+  // calidad. Solo en esta visita (#52, docs/specs/2026-12-02-progreso-motor.md).
+  const samples = $state<Partial<Record<Quality, number[]>>>({});
+  const measured = $derived.by(() => {
+    const result: Partial<Record<Quality, number>> = {};
+    for (const [quality, list] of Object.entries(samples)) {
+      const value = average(list);
+      if (value !== null) result[quality as Quality] = value;
+    }
+    return result;
+  });
   // Por calidad, la foto cuyo error de la calidad la pausó. Solo esperan las
   // fotos en cola con esa calidad: las de otra calidad siguen.
   let pausedBy = $state<Partial<Record<Quality, number>>>({});
@@ -337,7 +369,12 @@ export function createBatch(
       photo.steps = stepsFor(engine.status(quality));
       if (engine.status(quality) !== 'ready') {
         photo.status = nextStatus(photo.status, 'model-needed');
-        move(photo, photo.steps[0] ?? 'prepare', 0);
+        // Si el armado adelantado ya va (`assembling`), no parte de cero.
+        if (engine.status(quality) === 'assembling') {
+          move(photo, 'prepare', 0.5);
+        } else {
+          move(photo, photo.steps[0] ?? 'prepare', 0);
+        }
         const prepared = await engine.prepare(
           quality,
           (progress) => {
@@ -356,15 +393,18 @@ export function createBatch(
 
       photo.status = nextStatus(photo.status, 'start');
       move(photo, 'segment', 0);
-      // La inferencia no informa avance: se estima con el tiempo esperado de
-      // la calidad y nunca llega al final antes de terminar.
-      const started = performance.now();
+      // La inferencia no informa avance: se estima con el tiempo de este
+      // equipo, o el de referencia, y nunca llega al final antes de terminar.
+      const expected = measured[quality] ?? SECONDS[quality];
+      const started = now();
+      const hidesAtStart = hides;
       ticker = setInterval(() => {
-        const elapsed = (performance.now() - started) / 1000;
-        move(photo, 'segment', Math.min(0.95, elapsed / SECONDS[quality]));
+        const elapsed = (now() - started) / 1000;
+        move(photo, 'segment', Math.min(0.95, elapsed / expected));
       }, 100);
       const mask = await engine.segment(bitmap, quality, signal);
       clearInterval(ticker);
+      const seconds = (now() - started) / 1000;
       // El worker decodifica su propia copia: esta ya no hace falta.
       release();
       if (signal.aborted) return;
@@ -381,6 +421,10 @@ export function createBatch(
       setResult(photo, done.composed.value, done.used);
       photo.status = nextStatus(photo.status, 'finish');
       move(photo, 'ready', 1);
+      // Solo cuenta una foto que llegó a lista, con la página a la vista.
+      if (hides === hidesAtStart) {
+        samples[quality] = addSample(samples[quality] ?? [], seconds);
+      }
       // Si el fondo cambió mientras componía, se pone al día.
       void recomposeAll();
     } catch {
@@ -412,6 +456,9 @@ export function createBatch(
     );
     if (id === null) return;
     runningId = id;
+    // Le toca: se abre (decodificar y cargar el motor) antes de procesarse.
+    const next = find(id);
+    if (next) next.status = nextStatus(next.status, 'open');
     const mine = ++turn;
     void process(id).finally(() => {
       if (mine !== turn) return;
@@ -483,6 +530,21 @@ export function createBatch(
     }
     unpause(photo.id);
     pump();
+  }
+
+  // Corta el armado adelantado si ya nadie lo espera: ni el chip (`keep`)
+  // ni una foto pendiente de esa calidad. Si una foto se sumó, cortarlo solo
+  // baja la cuenta de quienes esperan en el motor.
+  function releaseWarm(keep?: Quality) {
+    if (!warm || warm.quality === keep) return;
+    const { quality } = warm;
+    const waiting = items.some(
+      (photo) =>
+        photo.quality === quality &&
+        photo.status !== 'done' &&
+        photo.status !== 'failed',
+    );
+    if (!waiting) warm.controller.abort();
   }
 
   // Reintentar: un error inesperado o de memoria vuelve al final de la cola;
@@ -590,11 +652,48 @@ export function createBatch(
       // Quitar la foto que pausó su calidad la reanuda: la siguiente lo
       // vuelve a intentar, y si falla igual, queda ella con su Reintentar.
       unpause(id);
+      releaseWarm();
       pump();
     },
     retry,
+    // El promedio en segundos de "Quitando el fondo" de cada calidad medida
+    // en esta visita.
+    get measured() {
+      return measured;
+    },
     // Volvió la conexión (App escucha `online` en window): se reintentan
     // las calidades en pausa sin conexión.
+    // Preparar antes (52b, docs/specs/2026-12-02-progreso-motor.md): al abrir
+    // el selector o arrastrar archivos se carga el motor y, si la calidad
+    // está guardada, se prepara. Nunca baja una calidad que falta. Si falla,
+    // no muestra nada: la foto que llegue lo vuelve a intentar con su error.
+    // La foto que llega se suma a este prepare dentro del motor.
+    warmUp(quality: Quality) {
+      void (segmenter ??= loadEngine()).then((engine) => {
+        // Nunca con una foto en curso: el armado sacaría su sesión o se
+        // sumaría a la memoria de su inferencia. Tampoco con la calidad en
+        // pausa: repetiría el armado que acaba de fallar (revisión final).
+        if (!engine || warm || runningId !== null) return;
+        if (pausedBy[quality] !== undefined) return;
+        if (engine.status(quality) !== 'stored') return;
+        const controller = new AbortController();
+        const current = (warm = { quality, controller });
+        void engine
+          .prepare(
+            quality,
+            // `stored` puede ser un estado viejo (otra pestaña borró el
+            // modelo): no baja nada que la persona no vea.
+            (progress) => {
+              if (progress.phase === 'download') controller.abort();
+            },
+            controller.signal,
+          )
+          .catch(() => undefined)
+          .finally(() => {
+            if (warm === current) warm = null;
+          });
+      });
+    },
     reconnected() {
       for (const id of Object.values(pausedBy)) {
         if (find(id)?.error?.kind === 'offline') retry(id);
@@ -625,10 +724,7 @@ export function createBatch(
       const running = runningId === null ? undefined : find(runningId);
       if (running && !running.ownQuality && running.quality !== quality) {
         controllers.get(running.id)?.abort();
-        // Mientras se decodifica sigue en `queued`.
-        if (running.status !== 'queued') {
-          running.status = nextStatus(running.status, 'requeue');
-        }
+        running.status = nextStatus(running.status, 'requeue');
         running.steps = [];
         delete running.download;
         move(running, 'segment', 0);
@@ -648,6 +744,8 @@ export function createBatch(
           }
         }
       }
+      // El armado adelantado de otra calidad ya no sirve.
+      releaseWarm(quality);
       // Otra calidad puede funcionar: la cola se reanuda. La foto fallida
       // conserva su error y su Reintentar.
       resume();

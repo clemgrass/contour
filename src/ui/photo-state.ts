@@ -4,18 +4,32 @@ import type { ModelState } from '../segmentation';
 // "Estado de cada foto" y "Pasos que se muestran al procesar").
 
 export type PhotoStatus =
-  'queued' | 'waiting-model' | 'processing' | 'done' | 'failed';
+  'queued' | 'opening' | 'waiting-model' | 'processing' | 'done' | 'failed';
 
 export type PhotoEvent =
-  'model-needed' | 'start' | 'finish' | 'fail' | 'retry' | 'redo' | 'requeue';
+  | 'open'
+  | 'model-needed'
+  | 'start'
+  | 'finish'
+  | 'fail'
+  | 'retry'
+  | 'redo'
+  | 'requeue';
 
 // `requeue`: cambió la calidad global y la foto en curso vuelve a empezar.
 // `redo` desde `failed`: una foto sin sujeto se rehace con otra calidad
 // (docs/specs/2026-12-02-cambiar-calidad.md).
+// `open`: le toca su turno; mientras se decodifica y se carga el motor está
+// en `opening` (#52, docs/specs/2026-12-02-progreso-motor.md).
 const TRANSITIONS: Partial<
   Record<PhotoStatus, Partial<Record<PhotoEvent, PhotoStatus>>>
 > = {
-  queued: { 'model-needed': 'waiting-model', start: 'processing' },
+  queued: { open: 'opening' },
+  opening: {
+    'model-needed': 'waiting-model',
+    start: 'processing',
+    requeue: 'queued',
+  },
   'waiting-model': { start: 'processing', requeue: 'queued' },
   processing: { finish: 'done', requeue: 'queued' },
   failed: { retry: 'queued', redo: 'queued' },
@@ -70,6 +84,8 @@ export function overallProgress(
 ): number {
   if (current.step === 'ready') return 1;
   const total = steps.reduce((sum, step) => sum + WEIGHTS[step], 0);
+  // Sin pasos todavía (la foto se está abriendo): 0, nunca NaN.
+  if (total === 0) return 0;
   let done = 0;
   for (const step of steps) {
     if (step === current.step) break;

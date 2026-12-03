@@ -81,6 +81,7 @@ export const en: Messages = {
   batchSummary: '{done} of {total} ready',
   addPhotos: 'Add photos',
   statusQueued: 'Queued',
+  statusOpening: 'Opening photo…',
   statusQueuedAt: 'Queued · {n}',
   statusWaiting: 'Waiting for the quality…',
   statusProcessing: 'Removing the background…',

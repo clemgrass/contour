@@ -2,9 +2,17 @@
   import { t, type Lang } from './i18n';
 
   // "Agregar fotos": en la lista del lote y en la vista de una sola foto,
-  // donde en el celular no hay otra forma de sumar más.
-  let { lang, onfiles }: { lang: Lang; onfiles: (files: FileList) => void } =
-    $props();
+  // donde en el celular no hay otra forma de sumar más. `onpick`: se abrió el
+  // selector, antes de elegir (52b).
+  let {
+    lang,
+    onfiles,
+    onpick,
+  }: {
+    lang: Lang;
+    onfiles: (files: FileList) => void;
+    onpick?: () => void;
+  } = $props();
   const messages = $derived(t(lang));
   let input = $state<HTMLInputElement>();
 
@@ -15,7 +23,14 @@
   }
 </script>
 
-<button class="btn ghost" type="button" onclick={() => input?.click()}>
+<button
+  class="btn ghost"
+  type="button"
+  onclick={() => {
+    onpick?.();
+    input?.click();
+  }}
+>
   {messages.addPhotos}
 </button>
 <!-- El tipo real se revisa por los bytes (ADR 0010): `accept` solo ordena el

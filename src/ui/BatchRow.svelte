@@ -45,13 +45,17 @@
   });
 
   const busy = $derived(
-    photo.status === 'processing' || photo.status === 'waiting-model',
+    photo.status === 'opening' ||
+      photo.status === 'processing' ||
+      photo.status === 'waiting-model',
   );
 
   const status = $derived.by(() => {
     switch (photo.status) {
       case 'queued':
         return pause ? pausedStatus(pause, messages) : messages.statusQueued;
+      case 'opening':
+        return messages.statusOpening;
       case 'waiting-model':
         return messages.statusWaiting;
       case 'processing':

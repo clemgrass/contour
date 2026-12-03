@@ -11,8 +11,6 @@ import {
 // Tabla "Estado de cada foto" de la spec de la app.
 describe('nextStatus', () => {
   it.each([
-    ['queued', 'model-needed', 'waiting-model'],
-    ['queued', 'start', 'processing'],
     ['waiting-model', 'start', 'processing'],
     ['processing', 'finish', 'done'],
     ['failed', 'retry', 'queued'],
@@ -22,16 +20,24 @@ describe('nextStatus', () => {
     ['waiting-model', 'requeue', 'queued'],
     ['processing', 'requeue', 'queued'],
     ['failed', 'redo', 'queued'],
+    // La foto en turno se abre: decodificar y cargar el motor (#52).
+    ['queued', 'open', 'opening'],
+    ['opening', 'model-needed', 'waiting-model'],
+    ['opening', 'start', 'processing'],
+    ['opening', 'requeue', 'queued'],
   ] as const)('%s + %s → %s', (status, event, expected) => {
     expect(nextStatus(status, event)).toBe(expected);
   });
 
-  it.each(['queued', 'waiting-model', 'processing', 'done'] as const)(
-    'fails from %s',
-    (status) => {
-      expect(nextStatus(status, 'fail')).toBe('failed');
-    },
-  );
+  it.each([
+    'queued',
+    'opening',
+    'waiting-model',
+    'processing',
+    'done',
+  ] as const)('fails from %s', (status) => {
+    expect(nextStatus(status, 'fail')).toBe('failed');
+  });
 
   it.each([
     ['done', 'start'],
@@ -41,6 +47,11 @@ describe('nextStatus', () => {
     ['waiting-model', 'redo'],
     ['queued', 'requeue'],
     ['done', 'requeue'],
+    ['opening', 'finish'],
+    ['opening', 'open'],
+    // La foto en turno siempre pasa por `opening` (#52).
+    ['queued', 'model-needed'],
+    ['queued', 'start'],
   ] as [PhotoStatus, PhotoEvent][])(
     'rejects %s + %s, naming both',
     (status, event) => {
@@ -71,6 +82,11 @@ describe('stepsFor', () => {
 
 describe('overallProgress', () => {
   const steps = stepsFor('absent');
+
+  // Revisión final del 52b: una foto reintentada se abre sin pasos.
+  it('is 0 without steps, never NaN', () => {
+    expect(overallProgress([], { step: 'segment', fraction: 0 })).toBe(0);
+  });
 
   it('grows with each step and never goes back', () => {
     const points = [

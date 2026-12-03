@@ -19,6 +19,7 @@
     saver,
     onselect,
     onfiles,
+    onpick,
     notice,
     chip,
     pauseOf = () => null,
@@ -33,6 +34,8 @@
     saver: Saver;
     onselect: (id: number) => void;
     onfiles: (files: FileList) => void;
+    // Se abrió el selector: App prepara la calidad (52b).
+    onpick?: () => void;
     // "¿Guardar la calidad?": App la manda solo a una vista (ADR 0023).
     notice?: Snippet;
     // El chip "Calidad: …" del celular, en la fila del título.
@@ -98,7 +101,7 @@
       </button>
     </div>
   {/if}
-  <AddPhotos {lang} {onfiles} />
+  <AddPhotos {lang} {onfiles} {onpick} />
   {@render notice?.()}
 </aside>
 

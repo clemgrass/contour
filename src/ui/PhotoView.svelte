@@ -28,6 +28,7 @@
     pause = null,
     onback,
     onadd,
+    onpick,
     notice,
     chip,
   }: {
@@ -50,6 +51,8 @@
     onback?: () => void;
     // Con una sola foto: sumar más sin volver al inicio.
     onadd?: (files: FileList) => void;
+    // Se abrió el selector: App prepara la calidad (52b).
+    onpick?: () => void;
     // "¿Guardar la calidad?": App la manda solo a una vista (ADR 0023).
     notice?: Snippet;
     // El chip "Calidad: …" del celular.
@@ -80,7 +83,9 @@
   // Lectores de pantalla: cada 25 % y al terminar, no cada punto.
   const announced = $derived(Math.floor(percent / 25) * 25);
   const working = $derived(
-    photo.status === 'processing' || photo.status === 'waiting-model',
+    photo.status === 'opening' ||
+      photo.status === 'processing' ||
+      photo.status === 'waiting-model',
   );
   const names = $derived({
     fast: messages.fastName,
@@ -240,9 +245,14 @@
     </p>
 
     <ol class="steps">
-      {#each photo.steps as step (step)}
-        <li class={stepState(step)}>{label(step)}</li>
-      {/each}
+      <!-- Mientras se abre todavía no hay pasos (52b). -->
+      {#if photo.status === 'opening'}
+        <li class="current">{messages.statusOpening}</li>
+      {:else}
+        {#each photo.steps as step (step)}
+          <li class={stepState(step)}>{label(step)}</li>
+        {/each}
+      {/if}
     </ol>
 
     <button class="btn secondary" type="button" onclick={onremove}>
@@ -251,7 +261,7 @@
   {/if}
 
   {#if onadd}
-    <div class="add"><AddPhotos {lang} onfiles={onadd} /></div>
+    <div class="add"><AddPhotos {lang} onfiles={onadd} {onpick} /></div>
   {/if}
   {@render notice?.()}
 </section>

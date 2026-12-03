@@ -9,6 +9,8 @@ import type {
 import type {
   Mask,
   ModelError,
+  ModelState,
+  PrepareProgress,
   Quality,
   Result,
   Segmenter,
@@ -774,8 +776,9 @@ describe('createBatch: quality', () => {
     ctx.batch.add([file('a.png'), file('b.png')], 'fast');
     await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
     ctx.batch.setQuality('normal');
-    expect(ctx.status('a.png')).toBe('queued');
-    expect(queuePosition(ctx.batch.items, ctx.idOf('a.png'))).toBe(1);
+    // Vuelve a empezar primera: toma el turno de nuevo y b sigue esperando.
+    expect(ctx.status('a.png')).toBe('opening');
+    expect(queuePosition(ctx.batch.items, ctx.idOf('b.png'))).toBe(1);
     await vi.waitFor(() => expect(ctx.segment.started).toEqual([61, 61]));
     expect(ctx.segment.qualities).toEqual(['fast', 'normal']);
     await done(ctx, 'a.png');
@@ -1038,7 +1041,9 @@ describe('createBatch: engine errors', () => {
     const ctx = await pausedBy('integrity-failed');
     ctx.batch.retry(ctx.idOf('a.png'));
     expect(ctx.batch.paused).toBe(false);
-    expect(queuePosition(ctx.batch.items, ctx.idOf('a.png'))).toBe(1);
+    // En su lugar: toma el turno antes que b (desde el 52b, en `opening`).
+    expect(ctx.status('a.png')).toBe('opening');
+    expect(queuePosition(ctx.batch.items, ctx.idOf('b.png'))).toBe(1);
     await vi.waitFor(() => expect(ctx.segment.started).toEqual([61]));
     ctx.segment.finish();
     await vi.waitFor(() => expect(ctx.segment.started).toEqual([61, 62]));
@@ -1125,7 +1130,9 @@ describe('createBatch: engine errors', () => {
     const ctx = await pausedBy('out-of-memory');
     ctx.batch.retry(ctx.idOf('a.png'));
     expect(ctx.batch.paused).toBe(false);
-    expect(queuePosition(ctx.batch.items, ctx.idOf('a.png'))).toBe(1);
+    // En su lugar: toma el turno antes que b (desde el 52b, en `opening`).
+    expect(ctx.status('a.png')).toBe('opening');
+    expect(queuePosition(ctx.batch.items, ctx.idOf('b.png'))).toBe(1);
     await vi.waitFor(() => expect(ctx.segment.started).toEqual([61]));
   });
 
@@ -1306,5 +1313,345 @@ describe('createBatch: engine errors', () => {
     expect(ctx.batch.paused).toBe(false);
     expect(ctx.status('a.png')).not.toBe('failed');
     expect(ctx.status('c.png')).not.toBe('failed');
+  });
+});
+
+// Progreso del motor (52b, docs/specs/2026-12-02-progreso-motor.md).
+describe('createBatch: progress', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  const photoOf = (ctx: ReturnType<typeof setup>, name: string) => {
+    const found = ctx.batch.items.find((item) => item.name === name);
+    if (!found) throw new Error(`No está ${name}`);
+    return found;
+  };
+  // Un reloj que el test mueve: `now` en ms.
+  function timed(deps: Partial<SessionDeps> = {}) {
+    const clock = { now: 0 };
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      now: () => clock.now,
+      ...deps,
+    });
+    return { ...ctx, clock };
+  }
+  // Una foto de `seconds` segundos hasta `done`.
+  async function measure(
+    ctx: ReturnType<typeof timed>,
+    name: string,
+    seconds: number,
+  ) {
+    await vi.waitFor(() => expect(ctx.status(name)).toBe('processing'));
+    ctx.clock.now += seconds * 1000;
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status(name)).toBe('done'));
+  }
+
+  it('the photo whose turn it is opens first', () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    expect(ctx.status('a.png')).toBe('opening');
+    expect(ctx.status('b.png')).toBe('queued');
+    expect(queuePosition(ctx.batch.items, ctx.idOf('b.png'))).toBe(1);
+  });
+
+  it('stays opening while the engine loads', async () => {
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      loadSegmenter: () => new Promise(() => {}),
+    });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await settle();
+    expect(ctx.status('a.png')).toBe('opening');
+    expect(ctx.status('b.png')).toBe('queued');
+    expect(ctx.batch.hasUnsaved).toBe(true);
+  });
+
+  it('removing an opening photo starts the next', async () => {
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      loadSegmenter: () => new Promise(() => {}),
+    });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await settle();
+    ctx.batch.remove(ctx.idOf('a.png'));
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('opening'));
+  });
+
+  it('changing the quality restarts an opening photo', async () => {
+    const segment = controlledSegmenter();
+    let load: (engine: Segmenter) => void = () => {};
+    const loading = new Promise<Segmenter>((resolve) => (load = resolve));
+    const ctx = setup(instantComposer, segment, {
+      loadSegmenter: () => loading,
+    });
+    ctx.batch.add([file('a.png')], 'normal');
+    await settle();
+    ctx.batch.setQuality('fast');
+    load(segment.segmenter);
+    await vi.waitFor(() => expect(segment.qualities).toEqual(['fast']));
+  });
+
+  // Review Focus 1: nunca queda atascada en `opening`.
+  it('a photo that cannot be read while opening fails and the queue goes on', async () => {
+    const reads = readsByName();
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      readPhoto: (f) =>
+        f.name === 'a.png'
+          ? Promise.resolve({ ok: false, error: { kind: 'decode-failed' } })
+          : reads(f),
+    });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+  });
+
+  it('measures removing the background', async () => {
+    const ctx = timed();
+    expect(ctx.batch.measured).toEqual({});
+    ctx.batch.add([file('a.png')], 'normal');
+    await measure(ctx, 'a.png', 6);
+    expect(ctx.batch.measured).toEqual({ normal: 6 });
+  });
+
+  it('averages per quality', async () => {
+    const ctx = timed();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await measure(ctx, 'a.png', 2);
+    await measure(ctx, 'b.png', 4);
+    expect(ctx.batch.measured).toEqual({ normal: 3 });
+  });
+
+  it('a failed photo is not measured', async () => {
+    const ctx = timed();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.clock.now += 5000;
+    ctx.segment.finish({ ok: false, error: { kind: 'no-subject' } });
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.measured).toEqual({});
+  });
+
+  // Review Focus 2.
+  it('a photo restarted by the quality change is not measured', async () => {
+    const ctx = timed();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.clock.now += 5000;
+    ctx.batch.setQuality('fast');
+    await measure(ctx, 'a.png', 1);
+    expect(ctx.batch.measured.normal).toBeUndefined();
+    expect(ctx.batch.measured.fast).toBe(1);
+  });
+
+  // Menor de la revisión final: con la pestaña oculta el celular congela la
+  // página, y ese tiempo no es del equipo.
+  it('a photo while the page was hidden is not measured', async () => {
+    let hide = () => {};
+    const ctx = timed({ onHidden: (listener) => (hide = listener) });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    hide();
+    ctx.clock.now += 300_000;
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    expect(ctx.batch.measured).toEqual({});
+    await measure(ctx, 'b.png', 4);
+    expect(ctx.batch.measured).toEqual({ normal: 4 });
+  });
+
+  // Review Focus 5.
+  it('measures with the photo quality', async () => {
+    const ctx = timed();
+    ctx.batch.add([file('a.png')], 'normal');
+    await measure(ctx, 'a.png', 2);
+    ctx.batch.redo(ctx.idOf('a.png'), 'fast');
+    await measure(ctx, 'a.png', 3);
+    expect(ctx.batch.measured).toEqual({ normal: 2, fast: 3 });
+  });
+
+  it('the bar uses the measured time', async () => {
+    const ctx = timed();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await measure(ctx, 'a.png', 2);
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    ctx.clock.now += 1000;
+    await vi.waitFor(() =>
+      expect(photoOf(ctx, 'b.png').fraction).toBeCloseTo(0.5, 1),
+    );
+  });
+});
+
+// Preparar antes (52b, docs/specs/2026-12-02-progreso-motor.md).
+describe('createBatch: warm up', () => {
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+  // Un motor con la calidad en `state`. `prepare` cuenta las llamadas y
+  // queda pendiente hasta que el test lo resuelve.
+  function stored(state: ModelState = 'stored') {
+    const segment = controlledSegmenter();
+    const calls: Quality[] = [];
+    const signals: AbortSignal[] = [];
+    const progress: ((progress: PrepareProgress) => void)[] = [];
+    const answers: ((result: Result<void, ModelError>) => void)[] = [];
+    // Un estado por calidad: preparar una no cambia las otras.
+    const states = new Map<Quality, ModelState>();
+    segment.segmenter.status = (quality) => states.get(quality) ?? state;
+    segment.segmenter.prepare = (quality, onProgress, signal) => {
+      calls.push(quality);
+      signals.push(signal);
+      progress.push(onProgress);
+      states.set(quality, 'assembling');
+      return new Promise((resolve) =>
+        answers.push((result) => {
+          // Como el motor: un fallo deja la calidad guardada.
+          states.set(quality, result.ok ? 'ready' : state);
+          resolve(result);
+        }),
+      );
+    };
+    let loads = 0;
+    const ctx = setup(instantComposer, segment, {
+      loadSegmenter: () => {
+        loads++;
+        return Promise.resolve(segment.segmenter);
+      },
+    });
+    return {
+      ...ctx,
+      calls,
+      signals,
+      progress,
+      loads: () => loads,
+      answer: (result: Result<void, ModelError>) => answers.shift()?.(result),
+    };
+  }
+
+  // Review Focus 4.
+  it('warmUp prepares a stored quality once', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    ctx.batch.warmUp('normal');
+    await settle();
+    expect(ctx.loads()).toBe(1);
+    expect(ctx.calls).toEqual(['normal']);
+  });
+
+  it('warmUp does not download an absent quality', async () => {
+    const ctx = stored('absent');
+    ctx.batch.warmUp('normal');
+    await settle();
+    expect(ctx.loads()).toBe(1);
+    expect(ctx.calls).toEqual([]);
+  });
+
+  it('a photo after warmUp skips the download step', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('waiting-model'));
+    const photo = ctx.batch.items[0];
+    expect(photo?.steps).toEqual(['prepare', 'segment', 'ready']);
+    expect(ctx.loads()).toBe(1);
+  });
+
+  // Review Focus 3.
+  it('a failed warmUp shows nothing', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.answer({ ok: false, error: { kind: 'offline' } });
+    await settle();
+    expect(ctx.batch.paused).toBe(false);
+    expect(ctx.batch.storageFull).toBe(false);
+    expect(ctx.batch.items).toEqual([]);
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.calls).toEqual(['normal', 'normal']));
+    ctx.answer({ ok: false, error: { kind: 'offline' } });
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.items[0]?.error).toEqual({ kind: 'offline' });
+  });
+
+  // Revisión final del 52b, hallazgo 3: no saca la sesión de la foto en
+  // curso ni se suma a la memoria de su inferencia.
+  it('warmUp does nothing while a photo runs', async () => {
+    const ctx = stored();
+    ctx.batch.add([file('a.png')], 'fast');
+    await vi.waitFor(() => expect(ctx.calls).toEqual(['fast']));
+    ctx.batch.warmUp('normal');
+    await settle();
+    expect(ctx.calls).toEqual(['fast']);
+  });
+
+  // Hallazgo 3: no repite el armado que se quedó sin memoria.
+  it('warmUp skips a paused quality', async () => {
+    const ctx = stored();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.calls).toEqual(['normal']));
+    ctx.answer({ ok: false, error: { kind: 'out-of-memory' } });
+    await vi.waitFor(() => expect(ctx.batch.paused).toBe(true));
+    ctx.batch.warmUp('normal');
+    await settle();
+    expect(ctx.calls).toEqual(['normal']);
+  });
+
+  // Hallazgo 2: cambiar el chip deja de armar la calidad anterior.
+  it('changing the chip stops the warm-up of the other quality', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.batch.setQuality('normal');
+    expect(ctx.signals[0]?.aborted).toBe(false);
+    ctx.batch.setQuality('fast');
+    expect(ctx.signals[0]?.aborted).toBe(true);
+  });
+
+  // Hallazgo 2: cancelar la última foto de esa calidad corta el armado.
+  it('removing the last photo of the warmed quality stops the warm-up', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.calls).toHaveLength(2));
+    const [a, b] = ctx.batch.items;
+    ctx.batch.remove(a?.id ?? -1);
+    // Todavía la espera b.
+    expect(ctx.signals[0]?.aborted).toBe(false);
+    ctx.batch.remove(b?.id ?? -1);
+    expect(ctx.signals[0]?.aborted).toBe(true);
+  });
+
+  // Hallazgo 4: un estado `stored` viejo no baja 73 MB sin que nadie lo vea.
+  it('the warm-up stops if the engine starts a download', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.progress[0]?.({ phase: 'assemble' });
+    expect(ctx.signals[0]?.aborted).toBe(false);
+    ctx.progress[0]?.({ phase: 'download', loaded: 0, total: 10 });
+    expect(ctx.signals[0]?.aborted).toBe(true);
+  });
+
+  // Menor de la revisión final: el armado ya va avanzado, no en cero.
+  it('a photo that joins a warm-up shows it under way', async () => {
+    const ctx = stored();
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('waiting-model'));
+    expect(ctx.batch.items[0]?.step).toBe('prepare');
+    expect(ctx.batch.items[0]?.fraction).toBe(0.5);
+  });
+
+  it('a failed engine load in warmUp is tried again', async () => {
+    const segment = controlledSegmenter();
+    let loads = 0;
+    const ctx = setup(instantComposer, segment, {
+      loadSegmenter: () =>
+        ++loads === 1
+          ? Promise.reject(new Error('import'))
+          : Promise.resolve(segment.segmenter),
+    });
+    ctx.batch.warmUp('normal');
+    await settle();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect(loads).toBe(2);
   });
 });

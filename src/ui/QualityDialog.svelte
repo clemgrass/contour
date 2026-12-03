@@ -17,9 +17,12 @@
     redoName,
     onchoose,
     onclose,
+    measured = {},
   }: {
     lang: Lang;
     recommended: Quality;
+    // El tiempo de este equipo por calidad, en segundos (52b).
+    measured?: Partial<Record<Quality, number>>;
     current: Quality;
     redoName?: string;
     onchoose: (quality: Quality) => void;
@@ -62,7 +65,7 @@ puntero. -->
         ? messages.qualityLegend
         : messages.redoTitle.replace('{name}', redoName)}
     </h2>
-    <QualityList {lang} {recommended} bind:selected compact />
+    <QualityList {lang} {recommended} {measured} bind:selected compact />
     <div class="actions">
       <button
         class="btn primary"

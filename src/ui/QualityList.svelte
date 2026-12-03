@@ -12,11 +12,15 @@
     recommended = 'normal',
     selected = $bindable('normal'),
     compact = false,
+    measured = {},
   }: {
     lang: Lang;
     recommended?: Quality;
     selected?: Quality;
     compact?: boolean;
+    // El tiempo de este equipo por calidad, en segundos: con medida, "unos
+    // 6 s aquí"; sin ella, el de referencia (52b).
+    measured?: Partial<Record<Quality, number>>;
   } = $props();
   const warnDetail = $derived(recommended === 'fast');
   const messages = $derived(t(lang));
@@ -73,7 +77,11 @@
           </span>
           <span class="q-desc">{descriptions[quality]}</span>
         </span>
-        <span class="q-time">{aboutSeconds(SECONDS[quality], lang)}</span>
+        <span class="q-time">
+          {measured[quality] === undefined
+            ? aboutSeconds(SECONDS[quality], lang)
+            : aboutSeconds(measured[quality], lang, true)}
+        </span>
       </label>
     {/each}
   </div>

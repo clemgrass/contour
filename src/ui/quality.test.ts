@@ -67,3 +67,16 @@ describe('defaultQuality with the available qualities', () => {
     ).toBe('normal');
   });
 });
+
+// Con el tiempo medido en este equipo (#52).
+describe('aboutSeconds here', () => {
+  it('rounds and says here in Spanish', () => {
+    expect(aboutSeconds(6.4, 'es', true)).toBe('unos 6 s aquí');
+    expect(aboutSeconds(0.6, 'es', true)).toBe('1 s aprox. aquí');
+  });
+
+  it('rounds and says here in English', () => {
+    expect(aboutSeconds(6.4, 'en', true)).toBe('about 6 s here');
+    expect(aboutSeconds(1.2, 'en', true)).toBe('about 1 s here');
+  });
+});

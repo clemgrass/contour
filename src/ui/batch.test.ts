@@ -24,6 +24,7 @@ describe('nextQueued', () => {
   it('gives null while another photo is processing or waiting', () => {
     expect(nextQueued(items('processing', 'queued'))).toBeNull();
     expect(nextQueued(items('queued', 'waiting-model', 'queued'))).toBeNull();
+    expect(nextQueued(items('opening', 'queued'))).toBeNull();
   });
 });
 

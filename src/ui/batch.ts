@@ -9,7 +9,7 @@ export interface QueueItem {
 }
 
 const busy = (status: PhotoStatus) =>
-  status === 'processing' || status === 'waiting-model';
+  status === 'opening' || status === 'processing' || status === 'waiting-model';
 
 // Una foto a la vez (ADR 0005): la siguiente solo si ninguna está en curso.
 export function nextQueued(items: readonly QueueItem[]): number | null {

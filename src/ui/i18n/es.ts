@@ -81,6 +81,7 @@ export const es = {
   batchSummary: '{done} de {total} listas',
   addPhotos: 'Agregar fotos',
   statusQueued: 'En cola',
+  statusOpening: 'Abriendo la foto…',
   statusQueuedAt: 'En cola · {n}',
   statusWaiting: 'Esperando la calidad…',
   statusProcessing: 'Quitando el fondo…',
