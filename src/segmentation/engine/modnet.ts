@@ -6,23 +6,45 @@ import type { Mask } from '../types';
 // salida es la máscara entre 0 y 1, del mismo tamaño que la entrada.
 
 export const MODNET_SHORT_SIDE = 512;
+// Tope de píxeles de entrada (52c, docs/specs/2026-12-03-tope-rapido.md): la
+// memoria de la inferencia crece con los píxeles, y una foto muy alargada
+// entera se queda sin memoria en un celular de 4 GB. 512 × 1024 deja igual
+// toda foto de hasta 2:1.
+export const MODNET_MAX_PIXELS = 512 * 1024;
 const MULTIPLE = 32;
 
+// Redondea hacia abajo a un múltiplo de 32, con un mínimo de 32.
+const toMultiple = (side: number) =>
+  Math.max(MULTIPLE, Math.floor(side / MULTIPLE) * MULTIPLE);
+
 // El lado menor pasa a 512, también si la foto es más chica. El mayor se
-// escala igual y se redondea hacia abajo a un múltiplo de 32.
+// escala igual y se redondea hacia abajo a un múltiplo de 32. Si eso pasa
+// del tope, la foto se achica entera hasta el tope, con su proporción.
 export function modnetInputSize(
   width: number,
   height: number,
 ): { width: number; height: number } {
   const scale = MODNET_SHORT_SIDE / Math.min(width, height);
-  const long = (side: number) =>
-    Math.max(
-      MULTIPLE,
-      Math.floor(Math.round(side * scale) / MULTIPLE) * MULTIPLE,
-    );
-  return width <= height
-    ? { width: MODNET_SHORT_SIDE, height: long(height) }
-    : { width: long(width), height: MODNET_SHORT_SIDE };
+  const long = (side: number) => toMultiple(Math.round(side * scale));
+  const full =
+    width <= height
+      ? { width: MODNET_SHORT_SIDE, height: long(height) }
+      : { width: long(width), height: MODNET_SHORT_SIDE };
+  if (full.width * full.height <= MODNET_MAX_PIXELS) return full;
+
+  // Hacia abajo, sin redondear al más cercano: así el área nunca pasa.
+  const fit = Math.sqrt(MODNET_MAX_PIXELS / (width * height));
+  const capped = {
+    width: toMultiple(width * fit),
+    height: toMultiple(height * fit),
+  };
+  if (capped.width * capped.height <= MODNET_MAX_PIXELS) return capped;
+  // Más de 512:1: el lado menor quedó en el mínimo de 32 y el mayor se
+  // limita para que el área no pase del tope.
+  const longest = toMultiple(MODNET_MAX_PIXELS / MULTIPLE);
+  return capped.width > capped.height
+    ? { width: longest, height: MULTIPLE }
+    : { width: MULTIPLE, height: longest };
 }
 
 export function toInputTensor(
