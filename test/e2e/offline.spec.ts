@@ -228,8 +228,28 @@ test.describe('offline', () => {
       ).toBe(true);
 
       // Sin pestañas de Contour, el nuevo se activa y borra el caché viejo.
+      // Si la pestaña nueva navega antes de que se active, la controla el
+      // viejo y el nuevo sigue esperando (lo correcto). Así que se espera la
+      // activación, vista por CDP desde una pestaña en blanco.
       const next = await context.newPage();
+      const cdp = await context.newCDPSession(next);
+      const activated = new Promise<void>((resolve) => {
+        let newest = -1;
+        cdp.on('ServiceWorker.workerVersionUpdated', ({ versions }) => {
+          for (const version of versions) {
+            newest = Math.max(newest, Number(version.versionId));
+          }
+          const done = versions.some(
+            (version) =>
+              Number(version.versionId) === newest &&
+              version.status === 'activated',
+          );
+          if (done) resolve();
+        });
+      });
+      await cdp.send('ServiceWorker.enable');
       await page.close();
+      await activated;
       await next.goto('/');
       await expect
         .poll(async () => (await offlineState(next)).caches)
