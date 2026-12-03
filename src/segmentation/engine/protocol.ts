@@ -26,6 +26,8 @@ export type EngineResponse =
   | { type: 'hello'; stored: Quality[]; threads: number; isolated: boolean }
   | { type: 'state'; quality: Quality; state: ModelState }
   | { type: 'progress'; id: number; progress: PrepareProgress }
+  // No hubo espacio para guardar la calidad en OPFS (#52).
+  | { type: 'storage-full' }
   | {
       type: 'done';
       id: number;

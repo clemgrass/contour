@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { t } from './i18n';
-import { inputErrorMessage, photoErrorMessage } from './errors';
+import {
+  inputErrorMessage,
+  photoErrorMessage,
+  photoErrorShort,
+  pausedStatus,
+  type PhotoError,
+} from './errors';
 
 describe('inputErrorMessage', () => {
   const es = t('es');
@@ -42,5 +48,89 @@ describe('no-subject', () => {
     expect(photoErrorMessage({ kind: 'no-subject' }, t('en'))).toBe(
       "We couldn't find a clear subject in this photo. Try another quality.",
     );
+  });
+});
+
+// Errores del motor (#52; spec de la app, "Errores"): completo para la vista
+// grande, corto para la fila.
+describe('engine errors', () => {
+  const cases: [PhotoError, string, string, string, string][] = [
+    [
+      { kind: 'offline' },
+      'Sin conexión. La primera vez hace falta internet para descargar la calidad.',
+      'Sin conexión',
+      "You're offline. The first time, you need internet to download the quality.",
+      'Offline',
+    ],
+    [
+      { kind: 'download-failed' },
+      'Se cortó la descarga. Retomamos donde quedó.',
+      'Se cortó la descarga',
+      "The download stopped. We'll pick up where it left off.",
+      'Download stopped',
+    ],
+    [
+      { kind: 'integrity-failed' },
+      'La descarga llegó dañada. Vuelve a intentarlo más tarde.',
+      'Descarga dañada',
+      'The download arrived damaged. Try again later.',
+      'Download damaged',
+    ],
+    [
+      { kind: 'out-of-memory', quality: 'normal' },
+      'Tu equipo se quedó sin memoria. Prueba con Rápido o cierra otras pestañas.',
+      'Sin memoria',
+      'Your device ran out of memory. Try Fast or close other tabs.',
+      'Out of memory',
+    ],
+    // Con Rápido no tiene sentido sugerir Rápido.
+    [
+      { kind: 'out-of-memory', quality: 'fast' },
+      'Tu equipo se quedó sin memoria. Cierra otras pestañas y vuelve a intentarlo.',
+      'Sin memoria',
+      'Your device ran out of memory. Close other tabs and try again.',
+      'Out of memory',
+    ],
+  ];
+
+  it.each(cases)('%o', (error, es, esShort, en, enShort) => {
+    expect(photoErrorMessage(error, t('es'))).toBe(es);
+    expect(photoErrorShort(error, t('es'))).toBe(esShort);
+    expect(photoErrorMessage(error, t('en'))).toBe(en);
+    expect(photoErrorShort(error, t('en'))).toBe(enShort);
+  });
+
+  it('keeps the full message in the row for the other errors', () => {
+    const others: PhotoError[] = [
+      { kind: 'decode-failed' },
+      { kind: 'no-subject' },
+      { kind: 'unexpected' },
+    ];
+    for (const error of others) {
+      expect(photoErrorShort(error, t('es'))).toBe(
+        photoErrorMessage(error, t('es')),
+      );
+    }
+  });
+});
+
+// Revisión final del 52a: una foto en cola dice por qué espera.
+describe('pausedStatus', () => {
+  it('names the reason of the pause', () => {
+    expect(pausedStatus({ kind: 'offline' }, t('es'))).toBe(
+      'En pausa · Sin conexión',
+    );
+    expect(pausedStatus({ kind: 'download-failed' }, t('en'))).toBe(
+      'Paused · Download stopped',
+    );
+  });
+
+  it('uses the short message for out of memory while loading', () => {
+    expect(
+      pausedStatus(
+        { kind: 'out-of-memory', quality: 'normal', loading: true },
+        t('es'),
+      ),
+    ).toBe('En pausa · Sin memoria');
   });
 });

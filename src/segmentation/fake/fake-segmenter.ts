@@ -20,6 +20,20 @@ export interface FakeOptions {
   // Las calidades cuya máscara sale vacía (ADR 0024): todas con
   // `?fake=empty`, solo Normal con `?fake=empty-normal` (#46).
   empty?: readonly Quality[];
+  // Errores del motor (#52). `fail`: la primera descarga falla así y la
+  // siguiente funciona, para probar Reintentar.
+  fail?: 'download-failed' | 'integrity-failed';
+  // `segment` se queda sin memoria, salvo con Rápido.
+  oom?: boolean;
+  // Con "Guardar", avisa que no hay espacio (`onStorageFull`), una vez: al
+  // responder "Guardar", o al terminar una descarga si ya estaba respondido
+  // (`keep`), como el motor real.
+  storageFull?: boolean;
+  onStorageFull?: () => void;
+  keep?: boolean | null;
+  // Sin conexión, una calidad que falta no se puede bajar. Por omisión,
+  // `navigator.onLine`.
+  online?: () => boolean;
 }
 
 const SIZE = 320;
@@ -35,6 +49,11 @@ export function readFakeOptions(search: string): FakeOptions {
   if (fake === 'slow') return { pace: 'slow' };
   if (fake === 'empty') return { pace: 'fast', empty: QUALITIES };
   if (fake === 'empty-normal') return { pace: 'fast', empty: ['normal'] };
+  if (fake === 'download-failed' || fake === 'integrity-failed') {
+    return { pace: 'fast', fail: fake };
+  }
+  if (fake === 'oom') return { pace: 'fast', oom: true };
+  if (fake === 'storage-full') return { pace: 'fast', storageFull: true };
   return { pace: 'fast' };
 }
 
@@ -81,12 +100,26 @@ export function createFakeSegmenter(
   const status = (quality: Quality): ModelState =>
     states.get(quality) ?? 'absent';
   const aborted = { ok: false, error: { kind: 'aborted' } } as const;
+  const online =
+    options.online ?? (() => globalThis.navigator?.onLine !== false);
+  let failed = false;
+  let keep = options.keep ?? null;
+  let warned = false;
+  const warnFull = () => {
+    if (keep !== true || !options.storageFull || warned) return;
+    warned = true;
+    options.onStorageFull?.();
+  };
 
   return {
     name: FAKE_MARKER,
     status,
     async prepare(quality, onProgress, signal) {
       if (status(quality) === 'absent' || status(quality) === 'failed') {
+        if (!online()) {
+          states.set(quality, 'failed');
+          return { ok: false, error: { kind: 'offline' } };
+        }
         states.set(quality, 'downloading');
         for (let step = 1; step <= DOWNLOAD_STEPS; step++) {
           if (!(await wait(delays.download, signal))) {
@@ -100,6 +133,12 @@ export function createFakeSegmenter(
           };
           onProgress(progress);
         }
+        if (options.fail && !failed) {
+          failed = true;
+          states.set(quality, 'failed');
+          return { ok: false, error: { kind: options.fail } };
+        }
+        warnFull();
       }
       if (status(quality) !== 'ready') {
         states.set(quality, 'assembling');
@@ -116,10 +155,16 @@ export function createFakeSegmenter(
       if (!(await wait(delays.segment, signal))) return aborted;
       if (options.empty?.includes(quality))
         return { ok: false, error: { kind: 'no-subject' } };
+      if (options.oom && quality !== 'fast')
+        return { ok: false, error: { kind: 'out-of-memory' } };
       return { ok: true, value: ellipseMask() };
     },
-    // El fake no guarda nada: la respuesta no cambia lo que hace.
-    keepStored() {},
+    // El fake no guarda nada; con `storageFull`, "Guardar" avisa que no hay
+    // espacio.
+    keepStored(value) {
+      keep = value;
+      warnFull();
+    },
     release(quality) {
       if (status(quality) === 'ready') states.set(quality, 'stored');
     },

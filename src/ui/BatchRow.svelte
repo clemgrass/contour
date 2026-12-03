@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import type { BatchPhoto } from './batch.svelte';
-  import { photoErrorMessage } from './errors';
+  import { pausedStatus, photoErrorShort, type PhotoError } from './errors';
   import { t, type Lang } from './i18n';
 
   // Fila del lote (spec visual, "Fila del lote"): miniatura de 40 px, nombre,
@@ -13,6 +13,7 @@
     current,
     inNextSave = false,
     focusOnMount = false,
+    pause = null,
     onselect,
   }: {
     lang: Lang;
@@ -22,6 +23,8 @@
     // La foto entra en el próximo "Guardar…": se ve seleccionada.
     inNextSave?: boolean;
     focusOnMount?: boolean;
+    // Por qué espera, si su calidad está en pausa (#52).
+    pause?: PhotoError | null;
     onselect: () => void;
   } = $props();
   const messages = $derived(t(lang));
@@ -48,7 +51,7 @@
   const status = $derived.by(() => {
     switch (photo.status) {
       case 'queued':
-        return messages.statusQueued;
+        return pause ? pausedStatus(pause, messages) : messages.statusQueued;
       case 'waiting-model':
         return messages.statusWaiting;
       case 'processing':
@@ -57,7 +60,7 @@
         return photo.downloaded ? messages.statusSaved : messages.statusDone;
       case 'failed':
         return photo.error
-          ? photoErrorMessage(photo.error, messages)
+          ? photoErrorShort(photo.error, messages)
           : messages.errorUnexpected;
     }
   });

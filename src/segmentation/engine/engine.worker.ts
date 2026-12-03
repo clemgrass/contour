@@ -41,6 +41,7 @@ const store = createModelStore(MANIFEST, {
     }
   },
   online: () => navigator.onLine,
+  onStorageFull: () => post({ type: 'storage-full' }),
 });
 
 // Una sola sesión en memoria, de cualquier calidad (ADR 0014).

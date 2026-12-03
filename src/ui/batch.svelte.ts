@@ -10,8 +10,10 @@ import {
 } from '../image';
 import {
   loadSegmenter,
+  type ModelError,
   type Quality,
   type Result,
+  type SegmentError,
   type Segmenter,
 } from '../segmentation';
 import { nextQueued, recomposeOrder } from './batch';
@@ -22,6 +24,7 @@ import {
   type PhotoStatus,
   type Step,
 } from './photo-state';
+import { isQualityError, type PhotoError } from './errors';
 import { SECONDS } from './quality';
 import { readSaveModel } from './save-model';
 
@@ -34,9 +37,8 @@ import { readSaveModel } from './save-model';
 // - una foto en cola es su `File`: se decodifica cuando le toca;
 // - hay un solo carril de composición, con una foto completa a la vez.
 
-// `no-subject`: la máscara salió vacía (ADR 0024).
-export type PhotoError =
-  InputError | { kind: 'unexpected' } | { kind: 'no-subject' };
+// Los tipos viven en errors.ts, junto a sus mensajes (#52).
+export type { DownloadErrorKind, PhotoError } from './errors';
 
 export interface BatchPhoto {
   id: number;
@@ -67,10 +69,14 @@ export interface BatchPhoto {
 export interface SessionDeps {
   readPhoto: (file: File) => Promise<Result<Photo, InputError>>;
   // `keep`: la respuesta guardada a "¿Guardar la calidad?" (ADR 0023).
+  // `onStorageFull`: no hubo espacio para guardar la calidad (#52).
   loadSegmenter: (options: {
     keep: boolean | null;
+    onStorageFull?: () => void;
   }) => Promise<Segmenter | null>;
   createComposer: () => Composer;
+  // Por omisión, `navigator.onLine`.
+  online?: () => boolean;
 }
 
 // La vista previa mide como máximo esto por lado (spec de la app, "Salida" >
@@ -119,7 +125,27 @@ export function createBatch(
   const failedWith = new Map<number, string>();
   /* eslint-enable svelte/prefer-svelte-reactivity */
 
+  // Si cargar el motor falla, no queda guardado: la próxima foto lo vuelve a
+  // intentar (#52).
   let segmenter: Promise<Segmenter | null> | null = null;
+  // El último error al cargar el motor, para "Copiar diagnóstico" (#30).
+  let lastEngineError: unknown = null;
+  const online = deps.online ?? (() => navigator.onLine);
+  // Por calidad, la foto cuyo error de la calidad la pausó. Solo esperan las
+  // fotos en cola con esa calidad: las de otra calidad siguen.
+  let pausedBy = $state<Partial<Record<Quality, number>>>({});
+  const pauseHolder = (quality: Quality) => {
+    const id = pausedBy[quality];
+    return id === undefined ? undefined : find(id);
+  };
+  // Quita la pausa que sostiene esta foto, si sostiene alguna.
+  function unpause(id: number) {
+    for (const [quality, holder] of Object.entries(pausedBy)) {
+      if (holder === id) delete pausedBy[quality as Quality];
+    }
+  }
+  // No hubo espacio para guardar la calidad en esta visita.
+  let storageFull = $state(false);
   let composer: Composer | null = null;
   const getComposer = () => (composer ??= deps.createComposer());
 
@@ -159,6 +185,66 @@ export function createBatch(
   function fail(photo: BatchPhoto, error: PhotoError) {
     photo.status = nextStatus(photo.status, 'fail');
     photo.error = error;
+  }
+
+  // Un error del motor, con su tipo. Los de la calidad pausan las fotos en
+  // cola con esa calidad; `out-of-memory` al procesar es solo de esta foto.
+  // `loading`: falló al cargar la calidad. Sin memoria ahí también es de la
+  // calidad y pausa (revisión final).
+  function failEngine(
+    photo: BatchPhoto,
+    kind: ModelError['kind'] | SegmentError['kind'],
+    loading = false,
+  ) {
+    switch (kind) {
+      case 'offline':
+      case 'download-failed':
+      case 'integrity-failed':
+        fail(photo, { kind });
+        pausedBy[photo.quality] = photo.id;
+        return;
+      case 'out-of-memory':
+        if (loading) {
+          fail(photo, { kind, quality: photo.quality, loading: true });
+          pausedBy[photo.quality] = photo.id;
+        } else {
+          fail(photo, { kind, quality: photo.quality });
+        }
+        return;
+      case 'no-subject':
+        fail(photo, { kind });
+        return;
+      // `aborted` no llega aquí: la foto ya se quitó o volvió a la cola.
+      case 'aborted':
+      case 'unexpected':
+        fail(photo, { kind: 'unexpected' });
+        return;
+    }
+  }
+
+  function resume() {
+    pausedBy = {};
+    pump();
+  }
+
+  // Si la carga falla, no queda guardada: la próxima foto lo vuelve a
+  // intentar, aunque la foto que la pidió ya no esté (#52).
+  function loadEngine(): Promise<Segmenter | null> {
+    const attempt: Promise<Segmenter | null> = deps
+      .loadSegmenter({
+        // Sin respuesta, se lee de nuevo: otra pestaña pudo responder.
+        keep: saveModel ?? readSaveModel(),
+        onStorageFull: () => (storageFull = true),
+      })
+      .catch((error: unknown) => {
+        lastEngineError = error;
+        return null;
+      })
+      .then((engine) => {
+        if (engine === null && segmenter === attempt) segmenter = null;
+        return engine;
+      });
+    return attempt;
   }
 
   // Compone en el carril con el fondo vigente al momento de empezar. Si la
@@ -240,12 +326,12 @@ export function createBatch(
 
     let ticker: ReturnType<typeof setInterval> | undefined;
     try {
-      // Sin respuesta, se lee de nuevo: otra pestaña pudo responder.
-      const engine = await (segmenter ??= deps.loadSegmenter({
-        keep: saveModel ?? readSaveModel(),
-      }));
+      const engine = await (segmenter ??= loadEngine());
       if (signal.aborted) return;
-      if (engine === null) return fail(photo, { kind: 'unexpected' });
+      // Sin conexión, el import() del motor tampoco llega: pausa.
+      if (engine === null) {
+        return failEngine(photo, online() ? 'unexpected' : 'offline');
+      }
 
       const { quality } = photo;
       photo.steps = stepsFor(engine.status(quality));
@@ -265,7 +351,7 @@ export function createBatch(
           signal,
         );
         if (signal.aborted) return;
-        if (!prepared.ok) return fail(photo, { kind: 'unexpected' });
+        if (!prepared.ok) return failEngine(photo, prepared.error.kind, true);
       }
 
       photo.status = nextStatus(photo.status, 'start');
@@ -282,14 +368,7 @@ export function createBatch(
       // El worker decodifica su propia copia: esta ya no hace falta.
       release();
       if (signal.aborted) return;
-      if (!mask.ok) {
-        return fail(
-          photo,
-          mask.error.kind === 'no-subject'
-            ? { kind: 'no-subject' }
-            : { kind: 'unexpected' },
-        );
-      }
+      if (!mask.ok) return failEngine(photo, mask.error.kind);
 
       // Compone y codifica antes de marcarla lista.
       masks.set(id, mask.value);
@@ -324,7 +403,13 @@ export function createBatch(
   let decoding = 0;
   function pump() {
     if (runningId !== null || decoding > 0) return;
-    const id = nextQueued(items);
+    // Las fotos en cola de una calidad en pausa esperan; las demás siguen.
+    const id = nextQueued(
+      items.filter(
+        (photo) =>
+          photo.status !== 'queued' || pausedBy[photo.quality] === undefined,
+      ),
+    );
     if (id === null) return;
     runningId = id;
     const mine = ++turn;
@@ -382,7 +467,8 @@ export function createBatch(
 
   // Vuelve a la cola, al final. Se vuelve a decodificar en su turno: la
   // vista previa y la miniatura anteriores se liberan ya.
-  function requeueAtEnd(photo: BatchPhoto) {
+  // `inPlace`: un error de la calidad se reintenta en su lugar (#52).
+  function requeueAtEnd(photo: BatchPhoto, inPlace = false) {
     photo.preview?.close();
     photo.preview = null;
     photo.thumb?.close();
@@ -392,8 +478,23 @@ export function createBatch(
     delete photo.download;
     photo.steps = [];
     move(photo, 'segment', 0);
-    items = [...items.filter((item) => item.id !== photo.id), photo];
+    if (!inPlace) {
+      items = [...items.filter((item) => item.id !== photo.id), photo];
+    }
+    unpause(photo.id);
     pump();
+  }
+
+  // Reintentar: un error inesperado o de memoria vuelve al final de la cola;
+  // uno de la calidad, a su lugar, y reanuda la cola.
+  function retry(id: number) {
+    const photo = find(id);
+    const kind = photo?.error?.kind;
+    if (photo?.status !== 'failed' || kind === undefined) return;
+    const ofQuality = isQualityError(photo.error);
+    if (!ofQuality && kind !== 'unexpected' && kind !== 'out-of-memory') return;
+    photo.status = nextStatus(photo.status, 'retry');
+    requeueAtEnd(photo, ofQuality);
   }
 
   function reset() {
@@ -485,18 +586,36 @@ export function createBatch(
       if (runningId === id) {
         runningId = null;
         turn += 1;
-        pump();
+      }
+      // Quitar la foto que pausó su calidad la reanuda: la siguiente lo
+      // vuelve a intentar, y si falla igual, queda ella con su Reintentar.
+      unpause(id);
+      pump();
+    },
+    retry,
+    // Volvió la conexión (App escucha `online` en window): se reintentan
+    // las calidades en pausa sin conexión.
+    reconnected() {
+      for (const id of Object.values(pausedBy)) {
+        if (find(id)?.error?.kind === 'offline') retry(id);
       }
     },
-    // Solo un error inesperado se reintenta: vuelve al final de la cola, con
-    // la misma calidad.
-    retry(id: number) {
-      const photo = find(id);
-      if (photo?.status !== 'failed' || photo.error?.kind !== 'unexpected') {
-        return;
-      }
-      photo.status = nextStatus(photo.status, 'retry');
-      requeueAtEnd(photo);
+    // Alguna calidad está en pausa por un error de la calidad (#52).
+    get paused() {
+      return Object.keys(pausedBy).length > 0;
+    },
+    // Por qué espera una foto en cola: el error de la foto que pausó su
+    // calidad, o null si no está en pausa.
+    pauseOf(photo: BatchPhoto): PhotoError | null {
+      if (photo.status !== 'queued') return null;
+      return pauseHolder(photo.quality)?.error ?? null;
+    },
+    get lastEngineError() {
+      return lastEngineError;
+    },
+    // No hubo espacio para guardar la calidad: la interfaz muestra una nota.
+    get storageFull() {
+      return storageFull;
     },
     // El chip "Calidad": vale para las fotos en cola y para la que está en
     // curso, que vuelve a empezar en su lugar. Las listas, las fallidas y
@@ -518,11 +637,20 @@ export function createBatch(
         running.quality = quality;
       }
       for (const photo of items) {
-        if (photo.status === 'queued' && !photo.ownQuality) {
+        if (photo.ownQuality) continue;
+        if (photo.status === 'queued') photo.quality = quality;
+        // Una foto fallida por la calidad sigue al chip: su Reintentar usa
+        // la calidad nueva (revisión final).
+        if (photo.status === 'failed' && isQualityError(photo.error)) {
           photo.quality = quality;
+          if (photo.error?.kind === 'out-of-memory') {
+            photo.error = { ...photo.error, quality };
+          }
         }
       }
-      pump();
+      // Otra calidad puede funcionar: la cola se reanuda. La foto fallida
+      // conserva su error y su Reintentar.
+      resume();
     },
     // "Rehacer con…": solo esa foto, al final de la cola. El fondo del lote
     // se conserva, y el resultado anterior se libera ya (memoria).
@@ -531,7 +659,9 @@ export function createBatch(
       if (!photo || photo.quality === quality) return;
       const redoable =
         photo.status === 'done' ||
-        (photo.status === 'failed' && photo.error?.kind === 'no-subject');
+        (photo.status === 'failed' &&
+          (photo.error?.kind === 'no-subject' ||
+            photo.error?.kind === 'out-of-memory'));
       if (!redoable) return;
       photo.status = nextStatus(photo.status, 'redo');
       photo.quality = quality;

@@ -28,6 +28,9 @@ export interface StoreDeps {
   // La carpeta donde vive `modelo/`, o null si no hay OPFS.
   root: () => Promise<FileSystemDirectoryHandle | null>;
   online: () => boolean;
+  // Escribir en OPFS lanzó `QuotaExceededError` (#52). Otros errores se
+  // ignoran: la calidad sigue desde la memoria.
+  onStorageFull?: () => void;
 }
 
 const MODELS = 'modelo';
@@ -108,6 +111,30 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
   const memory = new Map<string, Uint8Array>();
   const keyOf = (file: ModelFile, chunk: ModelChunk) =>
     `${file.dir}/${chunk.name}`;
+  // Sin espacio, no se intenta guardar nada más en esta visita.
+  let full = false;
+  // Guardar es opcional: un error al escribir nunca corta la carga. Solo la
+  // falta de espacio se avisa, una vez (#52). El archivo a medio crear se
+  // borra: si no, la próxima visita creería que la calidad está guardada.
+  async function store(
+    folder: FileSystemDirectoryHandle,
+    name: string,
+    data: Uint8Array,
+  ) {
+    if (full) return;
+    try {
+      await writeFile(folder, name, data);
+    } catch (error) {
+      if (
+        error instanceof DOMException &&
+        error.name === 'QuotaExceededError'
+      ) {
+        full = true;
+        await folder.removeEntry(name).catch(() => {});
+        deps.onStorageFull?.();
+      }
+    }
+  }
 
   async function modelsDir(create: boolean) {
     try {
@@ -226,7 +253,9 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
           // "Guardar" mientras el trozo bajaba. Sin espacio u OPFS roto, se
           // sigue desde la memoria.
           const folder = keep === true ? await folderOf(file, true) : null;
-          if (folder) await writeFile(folder, chunk.name, data).catch(() => {});
+          if (folder) {
+            await store(folder, chunk.name, data);
+          }
         }
         memory.set(key, data);
         chunks.push(data);
@@ -264,7 +293,7 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
         const [dir, name] = key.split('/') as [string, string];
         const file = Object.values(files).find((each) => each.dir === dir);
         const folder = file ? await folderOf(file, true) : null;
-        if (folder) await writeFile(folder, name, data).catch(() => {});
+        if (folder) await store(folder, name, data);
       }
     },
     // Archivos con todos sus trozos en OPFS. No verifica: eso pasa al leer.

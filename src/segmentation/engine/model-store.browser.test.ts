@@ -71,7 +71,15 @@ async function fileOf(
 
 // `keep`: la respuesta a "¿Guardar la calidad?" (ADR 0023). Los tests del
 // #50 que leen o escriben OPFS la ponen en `true`.
-async function setup(options: { opfs?: boolean; keep?: boolean | null } = {}) {
+async function setup(
+  options: {
+    opfs?: boolean;
+    keep?: boolean | null;
+    // Escribir en OPFS lanza un DOMException con este nombre (#52).
+    writeError?: string;
+    onStorageFull?: () => void;
+  } = {},
+) {
   const served = new Map<string, Uint8Array>();
   const modnetBytes = noise(5000, 1);
   const graphBytes = noise(1200, 2);
@@ -110,11 +118,43 @@ async function setup(options: { opfs?: boolean; keep?: boolean | null } = {}) {
   const root = await base.getDirectoryHandle(`test-${crypto.randomUUID()}`, {
     create: true,
   });
+  const writeError = options.writeError;
+  // Carpetas donde el archivo se crea, pero escribirlo falla, como pasa con
+  // OPFS lleno. Anota lo que se creó y lo que se borró.
+  const created: string[] = [];
+  const removed: string[] = [];
+  const failing = (): FileSystemDirectoryHandle =>
+    ({
+      getDirectoryHandle: () => Promise.resolve(failing()),
+      getFileHandle: (name: string, init?: { create?: boolean }) => {
+        if (!init?.create) {
+          return Promise.reject(new DOMException('falta', 'NotFoundError'));
+        }
+        created.push(name);
+        return Promise.resolve({
+          createWritable: () =>
+            Promise.resolve({
+              write: () =>
+                Promise.reject(new DOMException('falla', writeError)),
+              close: () => Promise.resolve(),
+              abort: () => Promise.resolve(),
+            }),
+        });
+      },
+      removeEntry: (name: string) => {
+        removed.push(name);
+        return Promise.resolve();
+      },
+    }) as unknown as FileSystemDirectoryHandle;
   const open = async (keep: boolean | null) => {
     const opened = createModelStore(manifest, {
       fetch: fakeFetch,
-      root: () => Promise.resolve(options.opfs === false ? null : root),
+      root: () =>
+        Promise.resolve(
+          options.opfs === false ? null : writeError ? failing() : root,
+        ),
       online: () => online,
+      onStorageFull: options.onStorageFull,
     });
     await opened.setKeep(keep);
     return opened;
@@ -138,6 +178,8 @@ async function setup(options: { opfs?: boolean; keep?: boolean | null } = {}) {
     gates,
     urlOf,
     goOffline: () => (online = false),
+    created,
+    removed,
   };
 }
 
@@ -352,5 +394,38 @@ describe('model store', () => {
     expect(await storedNames(root, modnet.dir)).toEqual(
       modnet.chunks.map((chunk) => chunk.name).sort(),
     );
+  });
+
+  // Sin espacio para guardar: se avisa y se sigue desde la memoria (#52).
+  it('reports storage-full when OPFS throws QuotaExceededError', async () => {
+    let reported = 0;
+    const { store, modnetBytes } = await setup({
+      writeError: 'QuotaExceededError',
+      onStorageFull: () => reported++,
+    });
+    expect(await run(store)).toEqual({ ok: true, value: modnetBytes });
+    expect(reported).toBe(1);
+  });
+
+  // Revisión final: un archivo vacío haría creer a la próxima visita que la
+  // calidad está guardada.
+  it('removes the half-written file and stops storing after storage-full', async () => {
+    const { store, modnet, created, removed } = await setup({
+      writeError: 'QuotaExceededError',
+    });
+    expect(modnet.chunks.length).toBeGreaterThan(1);
+    expect((await run(store)).ok).toBe(true);
+    expect(created).toEqual([modnet.chunks[0]!.name]);
+    expect(removed).toEqual(created);
+  });
+
+  it('ignores other OPFS write errors', async () => {
+    let reported = 0;
+    const { store, modnetBytes } = await setup({
+      writeError: 'NotAllowedError',
+      onStorageFull: () => reported++,
+    });
+    expect(await run(store)).toEqual({ ok: true, value: modnetBytes });
+    expect(reported).toBe(0);
   });
 });
