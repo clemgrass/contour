@@ -1,6 +1,6 @@
 # Sección de privacidad (#75)
 
-Estado: propuesta, 2026-12-03.
+Estado: aprobada por el usuario, 2026-12-03.
 
 ## Qué y por qué
 La promesa de privacidad tiene que estar escrita en la página y ser verificable (ADR 0007). Es la primera parte del #30 y del paso 5 de `docs/specs/2026-11-29-app.md`, que ya fija el contenido (sección "Privacidad"). Esta spec fija lo que esa no dice: los textos exactos, cómo borrar a mano y los enlaces.
