@@ -18,6 +18,7 @@
     clearLabel,
     onbackground,
     ondownload,
+    onredo,
     onclear,
   }: {
     lang: Lang;
@@ -29,6 +30,8 @@
     clearLabel: string;
     onbackground: (next: Background) => void;
     ondownload: () => void;
+    // "Rehacer con…" (docs/specs/2026-12-02-cambiar-calidad.md).
+    onredo: () => void;
     onclear: () => void;
   } = $props();
   const messages = $derived(t(lang));
@@ -143,6 +146,9 @@
       onclick={save}
     >
       {canShare ? messages.savePng : messages.download}
+    </button>
+    <button class="btn secondary" type="button" onclick={onredo}>
+      {messages.redoWith}
     </button>
     <button class="btn secondary" type="button" onclick={onclear}>
       {clearLabel}

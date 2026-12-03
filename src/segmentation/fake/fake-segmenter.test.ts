@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { PrepareProgress } from '../types';
+import type { PrepareProgress, Quality } from '../types';
 import {
   createFakeSegmenter,
   FAKE_MARKER,
@@ -98,19 +98,43 @@ describe('readFakeOptions', () => {
     expect(readFakeOptions('')).toEqual({ pace: 'fast' });
     expect(readFakeOptions('?fake=empty')).toEqual({
       pace: 'fast',
-      empty: true,
+      empty: ['fast', 'normal', 'detail'],
+    });
+    expect(readFakeOptions('?fake=empty-normal')).toEqual({
+      pace: 'fast',
+      empty: ['normal'],
     });
     expect(readFakeOptions('?fake=otro')).toEqual({ pace: 'fast' });
   });
 });
 
 describe('empty masks', () => {
-  it('returns no-subject with ?fake=empty', async () => {
-    const segmenter = createFakeSegmenter(readFakeOptions('?fake=empty'));
-    const signal = new AbortController().signal;
-    const image = { width: 10, height: 10 } as ImageBitmap;
-    const result = segmenter.segment(image, 'fast', signal);
+  const image = { width: 10, height: 10 } as ImageBitmap;
+
+  async function segmentWith(search: string, quality: Quality) {
+    const segmenter = createFakeSegmenter(readFakeOptions(search));
+    const result = segmenter.segment(
+      image,
+      quality,
+      new AbortController().signal,
+    );
     await vi.runAllTimersAsync();
-    expect(await result).toEqual({ ok: false, error: { kind: 'no-subject' } });
+    return result;
+  }
+
+  it('returns no-subject with ?fake=empty', async () => {
+    expect(await segmentWith('?fake=empty', 'fast')).toEqual({
+      ok: false,
+      error: { kind: 'no-subject' },
+    });
+  });
+
+  // Para rehacer con otra calidad (#46): solo Normal sale vacía.
+  it('returns no-subject only for Normal with ?fake=empty-normal', async () => {
+    expect(await segmentWith('?fake=empty-normal', 'normal')).toEqual({
+      ok: false,
+      error: { kind: 'no-subject' },
+    });
+    expect((await segmentWith('?fake=empty-normal', 'fast')).ok).toBe(true);
   });
 });

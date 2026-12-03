@@ -36,9 +36,10 @@ test('enables picking in production', () => {
 test('offers every quality in production', () => {
   const html = readFileSync(join(PRODUCTION, 'index.html'), 'utf8');
   expect(html).not.toContain('Muy pronto');
-  const radios = [...html.matchAll(/<input[^>]*name="quality"[^>]*>/g)].map(
-    ([tag]) => tag,
-  );
+  // Por el valor: el `name` del grupo es un id único (#46).
+  const radios = [
+    ...html.matchAll(/<input[^>]*value="(?:fast|normal|detail)"[^>]*>/g),
+  ].map(([tag]) => tag);
   expect(radios).toHaveLength(3);
   expect(radios.filter((tag) => /\sdisabled/.test(tag))).toEqual([]);
   expect(radios.find((tag) => tag.includes('value="normal"'))).toMatch(

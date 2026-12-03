@@ -86,6 +86,14 @@ export const es = {
     'Si la guardas, normalmente no tendrás que descargarla de nuevo ({mb} MB) cuando vuelvas a abrir Contour, aunque cierres la pestaña o el navegador. El navegador puede borrarla por su cuenta, por ejemplo si le falta espacio. Si no la guardas, se descarga cada vez que abras la página. Mientras decides, seguimos quitando el fondo.',
   saveModelYes: 'Guardar',
   saveModelNo: 'No guardar',
+  // Cambiar la calidad y rehacer (docs/specs/2026-12-02-cambiar-calidad.md).
+  qualityChip: 'Calidad: {quality}',
+  qualityApply: 'Usar esta calidad',
+  // Comillas “ ”: el subset de Figtree no trae « ».
+  redoTitle: 'Rehacer “{name}” con…',
+  redo: 'Rehacer',
+  redoWith: 'Rehacer con…',
+  redoOther: 'Rehacer con otra calidad',
 };
 
 export type Messages = Record<keyof typeof es, string>;

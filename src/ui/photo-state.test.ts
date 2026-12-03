@@ -17,6 +17,11 @@ describe('nextStatus', () => {
     ['processing', 'finish', 'done'],
     ['failed', 'retry', 'queued'],
     ['done', 'redo', 'queued'],
+    // Cambiar la calidad global reinicia la foto en curso, y una foto sin
+    // sujeto se rehace con otra (#46).
+    ['waiting-model', 'requeue', 'queued'],
+    ['processing', 'requeue', 'queued'],
+    ['failed', 'redo', 'queued'],
   ] as const)('%s + %s → %s', (status, event, expected) => {
     expect(nextStatus(status, event)).toBe(expected);
   });
@@ -34,6 +39,8 @@ describe('nextStatus', () => {
     ['processing', 'retry'],
     ['failed', 'finish'],
     ['waiting-model', 'redo'],
+    ['queued', 'requeue'],
+    ['done', 'requeue'],
   ] as [PhotoStatus, PhotoEvent][])(
     'rejects %s + %s, naming both',
     (status, event) => {

@@ -44,6 +44,9 @@ export interface BatchPhoto {
   status: PhotoStatus;
   error?: PhotoError;
   quality: Quality;
+  // Se rehízo con una calidad propia: el chip ya no la cambia (decisión del
+  // usuario, docs/specs/2026-12-02-cambiar-calidad.md).
+  ownQuality: boolean;
   steps: Step[];
   step: Step;
   fraction: number;
@@ -307,7 +310,9 @@ export function createBatch(
       // También si el motor lanza: el intervalo nunca queda corriendo.
       clearInterval(ticker);
       release();
-      controllers.delete(id);
+      // Si la foto ya volvió a empezar (otra calidad), el controller es el de
+      // la ejecución nueva: no se toca.
+      if (controllers.get(id) === controller) controllers.delete(id);
     }
   }
 
@@ -375,6 +380,22 @@ export function createBatch(
     }
   }
 
+  // Vuelve a la cola, al final. Se vuelve a decodificar en su turno: la
+  // vista previa y la miniatura anteriores se liberan ya.
+  function requeueAtEnd(photo: BatchPhoto) {
+    photo.preview?.close();
+    photo.preview = null;
+    photo.thumb?.close();
+    photo.thumb = null;
+    delete photo.error;
+    // Los MB de una descarga anterior no valen para la próxima.
+    delete photo.download;
+    photo.steps = [];
+    move(photo, 'segment', 0);
+    items = [...items.filter((item) => item.id !== photo.id), photo];
+    pump();
+  }
+
   function reset() {
     composer?.dispose();
     composer = null;
@@ -433,6 +454,7 @@ export function createBatch(
           name: file.name,
           status: 'queued',
           quality,
+          ownQuality: false,
           steps: [],
           step: 'segment',
           fraction: 0,
@@ -466,23 +488,62 @@ export function createBatch(
         pump();
       }
     },
-    // Solo un error inesperado se reintenta: vuelve al final de la cola.
+    // Solo un error inesperado se reintenta: vuelve al final de la cola, con
+    // la misma calidad.
     retry(id: number) {
       const photo = find(id);
       if (photo?.status !== 'failed' || photo.error?.kind !== 'unexpected') {
         return;
       }
       photo.status = nextStatus(photo.status, 'retry');
-      // Se vuelve a decodificar en su turno: lo anterior se libera ya.
-      photo.preview?.close();
-      photo.preview = null;
-      photo.thumb?.close();
-      photo.thumb = null;
-      delete photo.error;
-      photo.steps = [];
-      move(photo, 'segment', 0);
-      items = [...items.filter((item) => item.id !== id), photo];
+      requeueAtEnd(photo);
+    },
+    // El chip "Calidad": vale para las fotos en cola y para la que está en
+    // curso, que vuelve a empezar en su lugar. Las listas, las fallidas y
+    // las rehechas con su propia calidad no cambian
+    // (docs/specs/2026-12-02-cambiar-calidad.md).
+    setQuality(quality: Quality) {
+      const running = runningId === null ? undefined : find(runningId);
+      if (running && !running.ownQuality && running.quality !== quality) {
+        controllers.get(running.id)?.abort();
+        // Mientras se decodifica sigue en `queued`.
+        if (running.status !== 'queued') {
+          running.status = nextStatus(running.status, 'requeue');
+        }
+        running.steps = [];
+        delete running.download;
+        move(running, 'segment', 0);
+        runningId = null;
+        turn += 1;
+        running.quality = quality;
+      }
+      for (const photo of items) {
+        if (photo.status === 'queued' && !photo.ownQuality) {
+          photo.quality = quality;
+        }
+      }
       pump();
+    },
+    // "Rehacer con…": solo esa foto, al final de la cola. El fondo del lote
+    // se conserva, y el resultado anterior se libera ya (memoria).
+    redo(id: number, quality: Quality) {
+      const photo = find(id);
+      if (!photo || photo.quality === quality) return;
+      const redoable =
+        photo.status === 'done' ||
+        (photo.status === 'failed' && photo.error?.kind === 'no-subject');
+      if (!redoable) return;
+      photo.status = nextStatus(photo.status, 'redo');
+      photo.quality = quality;
+      photo.ownQuality = true;
+      photo.result?.preview.close();
+      photo.result = null;
+      photo.composedWith = null;
+      photo.composing = false;
+      photo.downloaded = false;
+      masks.delete(id);
+      failedWith.delete(id);
+      requeueAtEnd(photo);
     },
     markDownloaded(id: number) {
       const photo = find(id);

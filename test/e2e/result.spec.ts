@@ -12,12 +12,15 @@ const PHOTO = {
   buffer: readFileSync('test/fixtures/photos/photo.png'),
 };
 
+// Procesar es real (composición y corrección del halo en un worker): con la
+// suite completa en paralelo, una foto supera los 5 s por defecto. Como en
+// batch.spec.ts y save-model.spec.ts, la espera se calcula con eso.
 async function ready(page: Page, path = '/') {
   await page.goto(path);
   await page.locator('input[type="file"]').setInputFiles(PHOTO);
-  await expect(
-    page.getByRole('button', { name: 'Descargar PNG' }),
-  ).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Descargar PNG' })).toBeEnabled(
+    { timeout: 15_000 },
+  );
 }
 
 const slider = (page: Page) =>

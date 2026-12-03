@@ -86,4 +86,11 @@ export const en: Messages = {
     "If you save it, you usually won't need to download it again ({mb} MB) when you open Contour again, even after closing the tab or the browser. The browser may delete it on its own, for example if it runs low on space. If you don't save it, it downloads every time you open the page. While you decide, we keep removing the background.",
   saveModelYes: 'Save',
   saveModelNo: "Don't save",
+  // Cambiar la calidad y rehacer (docs/specs/2026-12-02-cambiar-calidad.md).
+  qualityChip: 'Quality: {quality}',
+  qualityApply: 'Use this quality',
+  redoTitle: 'Redo “{name}” with…',
+  redo: 'Redo',
+  redoWith: 'Redo with…',
+  redoOther: 'Redo with another quality',
 };

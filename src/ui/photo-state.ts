@@ -7,15 +7,18 @@ export type PhotoStatus =
   'queued' | 'waiting-model' | 'processing' | 'done' | 'failed';
 
 export type PhotoEvent =
-  'model-needed' | 'start' | 'finish' | 'fail' | 'retry' | 'redo';
+  'model-needed' | 'start' | 'finish' | 'fail' | 'retry' | 'redo' | 'requeue';
 
+// `requeue`: cambió la calidad global y la foto en curso vuelve a empezar.
+// `redo` desde `failed`: una foto sin sujeto se rehace con otra calidad
+// (docs/specs/2026-12-02-cambiar-calidad.md).
 const TRANSITIONS: Partial<
   Record<PhotoStatus, Partial<Record<PhotoEvent, PhotoStatus>>>
 > = {
   queued: { 'model-needed': 'waiting-model', start: 'processing' },
-  'waiting-model': { start: 'processing' },
-  processing: { finish: 'done' },
-  failed: { retry: 'queued' },
+  'waiting-model': { start: 'processing', requeue: 'queued' },
+  processing: { finish: 'done', requeue: 'queued' },
+  failed: { retry: 'queued', redo: 'queued' },
   done: { redo: 'queued' },
 };
 
