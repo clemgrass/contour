@@ -169,6 +169,18 @@ export function estimateForeground(
 // escalan con ese factor (`upscale` = lado mayor de la foto / de la máscara):
 // la grande es 24 veces un borde suave de 2 px de la máscara. Nunca menos
 // de 3. Se ajusta con el modelo real en el #29.
+// Cuánto se agranda la máscara para cubrir la foto. Si no tiene la forma de
+// la foto (Rápido con el tope de píxeles, 52c), cada eje crece distinto: se
+// toma el que más crece, para que la franja del borde quede cubierta en los
+// dos ejes.
+export function maskUpscale(
+  width: number,
+  height: number,
+  mask: { width: number; height: number },
+): number {
+  return Math.max(width / mask.width, height / mask.height);
+}
+
 export function kernelSizes(upscale: number): { large: number; small: number } {
   return {
     large: Math.max(3, Math.round(48 * upscale)),

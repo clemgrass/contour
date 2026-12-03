@@ -88,6 +88,19 @@ test('runs MODNet with 4 threads, isolated', async ({ page }) => {
   );
 });
 
+// 10:1 pasa el tope de píxeles de Rápido (MODNET_MAX_PIXELS) y entra a
+// 2240 × 224: la máscara, sin 512 en el lado menor, se escala a la foto
+// (52c, docs/specs/2026-12-03-tope-rapido.md).
+test('Rápido removes the background of a very wide photo', async ({ page }) => {
+  await page.goto('/');
+  await choose(page, 'Rápido');
+  await pick(page, photo('panoramica.png', 'wide.png'));
+  await expect(page.getByRole('button', { name: 'Descargar PNG' })).toBeVisible(
+    DONE,
+  );
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('removes the background with Normal', async ({ page }) => {
   const requests = modelRequests(page);
   await page.goto('/');

@@ -1,5 +1,5 @@
 import type { MaskData } from './mask';
-import { blurFusion, kernelSizes } from './foreground';
+import { blurFusion, kernelSizes, maskUpscale } from './foreground';
 
 // Corrección del halo en el worker (docs/specs/2026-11-30-halo.md): estima el
 // color del sujeto en la franja del borde con Blur-Fusion x2 y lo escribe en
@@ -146,8 +146,7 @@ export function refineEdges(
   const reducedSide = options.reducedSide ?? 1024;
   const { width, height } = canvas;
   const longSide = Math.max(width, height);
-  const upscale = longSide / Math.max(mask.width, mask.height);
-  const { large, small } = kernelSizes(upscale);
+  const { large, small } = kernelSizes(maskUpscale(width, height, mask));
   const alphaSource = maskCanvas(mask);
 
   // Primera pasada, reducida: F = B = I y la caja grande, escalada.

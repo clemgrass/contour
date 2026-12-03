@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { boxBlur, estimateForeground, kernelSizes } from './foreground';
+import {
+  boxBlur,
+  estimateForeground,
+  kernelSizes,
+  maskUpscale,
+} from './foreground';
 
 // Blur-Fusion x2 (Forte, ICIP 2021), docs/investigacion/2026-11-30-halo.md.
 
@@ -175,5 +180,22 @@ describe('kernelSizes', () => {
 
   it('never goes under 3', () => {
     expect(kernelSizes(0.05)).toEqual({ large: 3, small: 3 });
+  });
+});
+
+// Menor de la revisión del 52c: una máscara que no tiene la forma de la foto
+// se agranda distinto en cada eje; las cajas siguen al eje que más crece.
+describe('maskUpscale', () => {
+  it('is the photo over the mask when both have the same shape', () => {
+    expect(maskUpscale(2048, 1024, { width: 1024, height: 512 })).toBe(2);
+  });
+
+  it('follows the axis that grows the most', () => {
+    expect(maskUpscale(1000, 1000, { width: 100, height: 50 })).toBe(20);
+    expect(maskUpscale(1000, 1000, { width: 50, height: 100 })).toBe(20);
+  });
+
+  it('is under 1 when the photo is smaller than the mask', () => {
+    expect(maskUpscale(256, 256, { width: 512, height: 512 })).toBe(0.5);
   });
 });
