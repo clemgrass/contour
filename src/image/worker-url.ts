@@ -1,8 +1,8 @@
 // La CSP exige Trusted Types (`require-trusted-types-for 'script'`), y
 // `new Worker(url)` es uno de sus puntos de control. La política
 // `contour-worker`, nombrada en public/_headers, solo acepta scripts del
-// propio sitio bajo /assets/ (los que genera el build). No abre la CSP a
-// ningún otro origen.
+// propio sitio bajo /assets/ (los que genera el build) y el service worker
+// `/sw.js`. No abre la CSP a ningún otro origen.
 
 const POLICY = 'contour-worker';
 
@@ -18,6 +18,8 @@ export function isAllowedWorkerUrl(
     return false;
   }
   if (parsed.origin !== origin) return false;
+  // El service worker sin conexión (#53): solo esa ruta exacta, sin query.
+  if (parsed.pathname === '/sw.js') return parsed.search === '';
   // `vite dev` sirve el worker desde src/; ahí no hay CSP.
   return parsed.pathname.startsWith('/assets/') || dev;
 }

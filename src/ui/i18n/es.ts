@@ -102,7 +102,7 @@ export const es = {
   saveModelRegion: 'Guardar la calidad',
   saveModelTitle: '¿Guardar la calidad {quality} para tus próximas visitas?',
   saveModelBody:
-    'Si la guardas, normalmente no tendrás que descargarla de nuevo ({mb} MB) cuando vuelvas a abrir Contour, aunque cierres la pestaña o el navegador. El navegador puede borrarla por su cuenta, por ejemplo si le falta espacio. Si no la guardas, se descarga cada vez que abras la página. Mientras decides, seguimos quitando el fondo.',
+    'Si la guardas, normalmente no tendrás que descargarla de nuevo ({mb} MB) cuando vuelvas a abrir Contour, aunque cierres la pestaña o el navegador. El navegador puede borrarla por su cuenta, por ejemplo si le falta espacio. Si no la guardas, se descarga cada vez que abras la página. Mientras decides, seguimos quitando el fondo. También podrás usar Contour sin conexión.',
   saveModelYes: 'Guardar',
   saveModelNo: 'No guardar',
   // Cambiar la calidad y rehacer (docs/specs/2026-12-02-cambiar-calidad.md).

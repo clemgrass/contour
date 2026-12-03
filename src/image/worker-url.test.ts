@@ -24,6 +24,16 @@ describe('isAllowedWorkerUrl', () => {
     ).toBe(false);
   });
 
+  // El service worker sin conexión (#53): solo esa ruta exacta.
+  it('accepts exactly /sw.js', () => {
+    expect(isAllowedWorkerUrl('/sw.js', ORIGIN, false)).toBe(true);
+    expect(isAllowedWorkerUrl('/sw.js?x=1', ORIGIN, false)).toBe(false);
+    expect(isAllowedWorkerUrl('/otro/sw.js', ORIGIN, false)).toBe(false);
+    expect(
+      isAllowedWorkerUrl('https://otro.example/sw.js', ORIGIN, false),
+    ).toBe(false);
+  });
+
   it('rejects a path outside /assets/ and non-http schemes', () => {
     expect(isAllowedWorkerUrl('/theme.js', ORIGIN, false)).toBe(false);
     expect(isAllowedWorkerUrl('/assets/../theme.js', ORIGIN, false)).toBe(

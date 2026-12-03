@@ -102,7 +102,7 @@ export const en: Messages = {
   saveModelRegion: 'Save the quality',
   saveModelTitle: 'Save the {quality} quality for your next visits?',
   saveModelBody:
-    "If you save it, you usually won't need to download it again ({mb} MB) when you open Contour again, even after closing the tab or the browser. The browser may delete it on its own, for example if it runs low on space. If you don't save it, it downloads every time you open the page. While you decide, we keep removing the background.",
+    "If you save it, you usually won't need to download it again ({mb} MB) when you open Contour again, even after closing the tab or the browser. The browser may delete it on its own, for example if it runs low on space. If you don't save it, it downloads every time you open the page. While you decide, we keep removing the background. You'll also be able to use Contour offline.",
   saveModelYes: 'Save',
   saveModelNo: "Don't save",
   // Cambiar la calidad y rehacer (docs/specs/2026-12-02-cambiar-calidad.md).
