@@ -17,11 +17,12 @@ describe('modnetInputSize', () => {
     // Más chica que 512: también se agranda, y también está en el tope.
     [100, 50, 1024, 512],
     // Más alargada que 2:1: se achica entera hasta el tope
-    // (docs/specs/2026-12-03-tope-rapido.md).
+    // (docs/specs/2026-12-03-tope-rapido.md). La primera que lo cruza:
+    [2063, 1000, 992, 480],
     [6000, 2000, 1248, 416],
     [2000, 6000, 416, 1248],
-    [10000, 1000, 2272, 224],
-    [20000, 500, 4576, 96],
+    [10000, 1000, 2240, 224],
+    [20000, 500, 3840, 96],
     // Más de 512:1: el lado menor queda en 32 y el mayor se limita.
     [160000, 300, 16384, 32],
   ])('%i×%i → %i×%i', (width, height, outWidth, outHeight) => {
@@ -51,6 +52,23 @@ describe('modnetInputSize', () => {
       expect(size.width >= size.height).toBe(width >= height);
     },
   );
+
+  // Menor de la revisión final: el modelo ve la foto con su forma, no
+  // aplastada. Hasta 40:1, la proporción de la entrada difiere menos de 2 %.
+  it.each([
+    [2063, 1000],
+    [3000, 1000],
+    [6000, 2000],
+    [4000, 400],
+    [10000, 1000],
+    [20000, 500],
+    [500, 20000],
+    [100, 10],
+  ])('%i×%i keeps its shape within 2 %', (width, height) => {
+    const size = modnetInputSize(width, height);
+    const ratio = size.width / size.height / (width / height);
+    expect(Math.max(ratio, 1 / ratio)).toBeLessThan(1.02);
+  });
 });
 
 describe('toInputTensor', () => {
