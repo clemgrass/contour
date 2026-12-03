@@ -45,6 +45,20 @@ Rápido (MODNet) lleva el lado menor de la foto a 512 px y escala el mayor con l
 - **Memoria:** RAM de la pestaña en Chromium con el motor real, con una foto 2:1 y una 40:1, contra el presupuesto de Rápido (≤ 500 MB, ADR 0015). Las medidas quedan en el PR.
 - **Prueba manual:** una panorámica en un celular real (toca la memoria).
 
+## Medidas (2026-12-03)
+Memoria de la pestaña con Rápido y el motor real, ya con el tope, medida con `node scripts/measure-memory.ts <ancho> <alto>` contra el build de producción (`vite preview --outDir dist --port 4174`). Equipo: notebook Linux de 8 hilos y 7 GB de RAM, con Chrome for Testing 159 headless (carga 0,75).
+
+| Foto | Entrada a MODNet | Resultado | Memoria después de procesar |
+|---|---|---|---|
+| 4000×3000 (4:3) | 672×512 | lista | 200 MB |
+| 2000×1000 (2:1) | 1024×512 | lista | 259 MB |
+| 8000×800 (10:1) | 2272×224 | lista | 252 MB |
+| 20000×500 (40:1) | 4576×96 | lista | 219 MB |
+
+- Todas quedan bajo el presupuesto de Rápido (≤ 500 MB, ADR 0015).
+- `measureUserAgentSpecificMemory` cuenta la página y sus workers, incluida la memoria wasm de ORT, pero no el proceso entero. Por eso da menos que el RSS del informe del modelo (~450 MB). Sirve para comparar formas de foto, no para comparar con ese número.
+- Sin el tope no se midió: con 10 millones de píxeles de entrada se pasaría de la memoria de esta máquina.
+
 ## Lo que queda a quien construya
 - Dónde vive la constante del tope (`modnet.ts`, junto a `MODNET_SHORT_SIDE`) y su nombre.
 - Cómo se mide la RAM, mientras quede escrito y se pueda repetir.
