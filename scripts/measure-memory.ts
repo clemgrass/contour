@@ -1,14 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 
 // Memoria de la pestaña con Rápido y el motor real, para una foto del tamaño
 // pedido (52c, docs/specs/2026-12-03-tope-rapido.md). La foto es sintética: la
 // silueta de `figure.png` a toda la altura, sobre un degradado.
 //
-// Mide con `performance.measureUserAgentSpecificMemory()`, que cuenta la
-// página y sus workers, incluida la memoria wasm de ORT. Esa memoria no se
-// achica después de la inferencia, así que la medida de después incluye el
-// pico. Solo funciona con la página aislada (COOP y COEP), como el build de
-// producción.
+// Dos medidas:
+// - **Pico de RSS del renderer** (`VmHWM` en /proc, solo Linux): la métrica
+//   del presupuesto de RAM de la ADR 0015. Incluye todo lo que pasó por el
+//   proceso: la foto decodificada, los canvas, los workers y el wasm de ORT.
+// - `performance.measureUserAgentSpecificMemory()`: la página y sus workers
+//   al terminar, sin el resto del proceso. No sirve para el presupuesto, pero
+//   muestra cuánto queda retenido. Pide la página aislada (COOP y COEP).
 //
 // Uso, con `pnpm build` y `pnpm exec vite preview --outDir dist --port 4174`
 // corriendo:
@@ -25,6 +28,25 @@ const URL = 'http://localhost:4174/';
 // El Chromium completo: `chrome-headless-shell` no trae
 // measureUserAgentSpecificMemory.
 const browser = await chromium.launch({ channel: 'chromium' });
+
+// El mayor `VmHWM` (pico de RSS) entre los procesos renderer: con una sola
+// página, es el de la pestaña.
+async function rendererPeak(): Promise<number> {
+  const cdp = await browser.newBrowserCDPSession();
+  const { processInfo } = (await cdp.send('SystemInfo.getProcessInfo')) as {
+    processInfo: { type: string; id: number }[];
+  };
+  let peak = 0;
+  for (const { type, id } of processInfo) {
+    if (type !== 'renderer') continue;
+    const status = readFileSync(`/proc/${id}/status`, 'utf8');
+    const kb = Number(/^VmHWM:\s+(\d+) kB$/m.exec(status)?.[1] ?? 0);
+    peak = Math.max(peak, kb * 1024);
+  }
+  if (peak === 0) throw new Error('No encontré el proceso renderer.');
+  return peak;
+}
+
 try {
   const page = await browser.newPage();
   await page.goto(URL);
@@ -91,11 +113,13 @@ try {
   await done.or(failed).first().waitFor({ timeout: 180_000 });
   const outcome = (await done.isVisible()) ? 'lista' : await failed.innerText();
   const after = await measure();
+  const peak = await rendererPeak();
 
   const mb = (bytes: number) => (bytes / 1024 / 1024).toFixed(0);
   console.log(`Foto ${width}×${height}: ${outcome}`);
-  console.log(`Antes de elegir la foto: ${mb(before)} MB`);
-  console.log(`Después de procesarla: ${mb(after)} MB`);
+  console.log(`Pico de RSS del renderer: ${mb(peak)} MB`);
+  console.log(`Página y workers antes de elegir la foto: ${mb(before)} MB`);
+  console.log(`Página y workers después de procesarla: ${mb(after)} MB`);
 } finally {
   await browser.close();
 }
