@@ -28,7 +28,7 @@
 
 ---
 
-### Tarea 1: tope en `modnetInputSize`
+### Task 1: tope en `modnetInputSize`
 
 **Archivos:**
 - Modificar: `src/segmentation/engine/modnet.ts`
@@ -65,7 +65,7 @@
 
 - [ ] **Paso 6: commit.** `feat: tope de píxeles para la entrada de Rápido`
 
-### Tarea 2: foto alargada con el motor real
+### Task 2: foto alargada con el motor real
 
 **Archivos:**
 - Modificar: `scripts/fixtures/photos.ts` (genera `wide.png`)
@@ -85,7 +85,7 @@
 
 - [ ] **Paso 4: commit.** `test: una foto alargada con Rápido y el motor real`
 
-### Tarea 3: medir la memoria
+### Task 3: medir la memoria
 
 **Archivos:**
 - Crear: `scripts/measure-memory.ts`
