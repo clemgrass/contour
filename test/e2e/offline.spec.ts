@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
@@ -151,11 +151,16 @@ test.describe('offline', () => {
     await answer(page, 'Guardar');
     await savedPaths(page);
     let held = 0;
-    await context.route(/^http:\/\/localhost:4173\/(\?.*)?$/, async (route) => {
-      held += 1;
-      await new Promise((resolve) => setTimeout(resolve, 10_000));
-      await route.continue().catch(() => {});
-    });
+    // Todo el sitio menos `/assets/`: también `/theme.js`, que bloquea el
+    // pintado y no puede sumar otros 3 s (revisión final).
+    await context.route(
+      /^http:\/\/localhost:4173\/(?!assets\/)/,
+      async (route) => {
+        held += 1;
+        await new Promise((resolve) => setTimeout(resolve, 10_000));
+        await route.continue().catch(() => {});
+      },
+    );
     const start = Date.now();
     await page.goto('/');
     const elapsed = Date.now() - start;
@@ -167,11 +172,72 @@ test.describe('offline', () => {
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
-  // Un deploy nuevo (el service worker nuevo espera a que se cierren las
-  // pestañas del viejo) no tiene e2e: Playwright no ve la petición con que
-  // el navegador busca un `sw.js` nuevo, así que no puede reemplazarlo. Lo
-  // cubren test/offline.test.ts (sin `skipWaiting` ni `clients.claim`) y
-  // `staleCaches` en src/ui/offline/respond.test.ts.
+  // Dos deploys con una pestaña abierta. Playwright no ve la petición con que
+  // el navegador busca un `sw.js` nuevo, así que el test lo reescribe en el
+  // build de pruebas, con el mismo largo (`vite preview` guarda el tamaño al
+  // partir), y lo deja como estaba al final. Solo en escritorio: los dos
+  // proyectos corren en paralelo y comparten el archivo.
+  test('keeps the old worker while its tab is open, without piling caches', async ({
+    page,
+    context,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'Reescribe sw.js: un solo proyecto a la vez.');
+    const file = 'node_modules/.contour-e2e/sw.js';
+    const original = readFileSync(file, 'utf8');
+    const [name] = original.match(/contour-offline-[0-9a-f]{12}/) ?? [];
+    expect(name).toBeDefined();
+    const deploy = (hex: string) =>
+      writeFileSync(file, original.replaceAll(name!, `contour-offline-${hex}`));
+    const update = () =>
+      page.evaluate(async () => {
+        const registration = await navigator.serviceWorker.getRegistration();
+        await registration?.update();
+        // Espera a que el nuevo termine de instalarse.
+        while (registration?.installing) {
+          await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+        return registration?.waiting !== null;
+      });
+    try {
+      await answer(page, 'Guardar');
+      await savedPaths(page);
+      // Una visita controlada por el viejo: la página que eligió "Guardar"
+      // no lo está (sin `clients.claim`).
+      await page.reload();
+      expect(
+        await page.evaluate(() => navigator.serviceWorker.controller !== null),
+      ).toBe(true);
+
+      deploy('bbbbbbbbbbbb');
+      expect(await update()).toBe(true);
+      deploy('cccccccccccc');
+      expect(await update()).toBe(true);
+      // El que esperaba (b) se borró; el del activo sigue.
+      expect((await offlineState(page)).caches.sort()).toEqual([
+        name,
+        'contour-offline-cccccccccccc',
+      ]);
+      // Recargar no basta para activar el nuevo.
+      await page.reload();
+      expect(
+        await page.evaluate(
+          async () =>
+            (await navigator.serviceWorker.getRegistration())?.waiting !== null,
+        ),
+      ).toBe(true);
+
+      // Sin pestañas de Contour, el nuevo se activa y borra el caché viejo.
+      const next = await context.newPage();
+      await page.close();
+      await next.goto('/');
+      await expect
+        .poll(async () => (await offlineState(next)).caches)
+        .toEqual(['contour-offline-cccccccccccc']);
+    } finally {
+      writeFileSync(file, original);
+    }
+  });
 
   test('removes a background offline, with a query string', async ({
     page,

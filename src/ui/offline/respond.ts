@@ -18,7 +18,7 @@ export interface PageDeps {
   timeoutMs: number;
 }
 
-// Las páginas y `/theme.js` van primero a la red; `/assets/` sale del
+// Las páginas van primero a la red; `/assets/` y `/theme.js` salen del
 // caché. Todo lo demás (también `/modelo/*`, con su `no-store`) no se toca.
 export function routeFor(
   request: { method: string; url: string; mode: string },
@@ -27,10 +27,13 @@ export function routeFor(
   if (request.method !== 'GET') return 'network';
   const url = new URL(request.url);
   if (url.origin !== origin) return 'network';
-  if (request.mode === 'navigate' || url.pathname === '/theme.js') {
-    return 'page';
+  if (request.mode === 'navigate') return 'page';
+  // `/theme.js` bloquea el pintado: desde el caché, no suma otros 3 s a los
+  // de la página con señal débil. Un cambio suyo cambia el nombre del caché
+  // (scripts/offline.ts), así que llega con el service worker nuevo.
+  if (url.pathname.startsWith('/assets/') || url.pathname === '/theme.js') {
+    return 'asset';
   }
-  if (url.pathname.startsWith('/assets/')) return 'asset';
   return 'network';
 }
 
@@ -71,9 +74,18 @@ export async function respondAsset(
   return (await deps.cached(request)) ?? deps.fetch(request);
 }
 
-// Los cachés de versiones anteriores de Contour. Otros nombres no se tocan.
-export function staleCaches(names: string[], current: string): string[] {
+// Los cachés de versiones anteriores de Contour, salvo los de `keep` (el del
+// service worker activo, mientras una pestaña lo use). Otros nombres no se
+// tocan.
+export function staleCaches(
+  names: string[],
+  current: string,
+  keep: string[] = [],
+): string[] {
   return names.filter(
-    (name) => name.startsWith(OFFLINE_CACHE_PREFIX) && name !== current,
+    (name) =>
+      name.startsWith(OFFLINE_CACHE_PREFIX) &&
+      name !== current &&
+      !keep.includes(name),
   );
 }

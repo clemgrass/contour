@@ -33,13 +33,31 @@ describe('precacheList', () => {
 });
 
 describe('offlineCacheName', () => {
-  it('names the cache after the list', () => {
-    const list = ['/', '/assets/a.js'];
-    expect(offlineCacheName(list)).toMatch(/^contour-offline-[0-9a-f]{12}$/);
-    expect(offlineCacheName([...list])).toBe(offlineCacheName(list));
-    expect(offlineCacheName(['/', '/assets/b.js'])).not.toBe(
-      offlineCacheName(list),
-    );
+  const entries: [string, string][] = [
+    ['/', '<html>'],
+    ['/theme.js', 'tema'],
+  ];
+
+  it('names the cache after the files and their content', () => {
+    expect(offlineCacheName(entries)).toMatch(/^contour-offline-[0-9a-f]{12}$/);
+    expect(offlineCacheName([...entries])).toBe(offlineCacheName(entries));
+    expect(
+      offlineCacheName([
+        ['/', '<html>'],
+        ['/assets/b.js', 'tema'],
+      ]),
+    ).not.toBe(offlineCacheName(entries));
+  });
+
+  // Revisión final: un deploy que solo cambia el HTML, `theme.js` o
+  // `_headers` también tiene que llegar a la copia sin conexión.
+  it('changes when only a content changes', () => {
+    expect(
+      offlineCacheName([
+        ['/', '<html>'],
+        ['/theme.js', 'tema nuevo'],
+      ]),
+    ).not.toBe(offlineCacheName(entries));
   });
 });
 

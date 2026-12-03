@@ -36,13 +36,32 @@ interface ServiceWorkerScope {
 }
 const scope = self as unknown as ServiceWorkerScope;
 
-// Todo o nada: `addAll` falla entero si falla un archivo.
+// Marca, dentro de su caché, el service worker que está activo. Ninguna
+// página pide esta ruta.
+const ACTIVE_MARK = '/__activo';
+
+// Todo o nada: `addAll` falla entero si falla un archivo. Si falla, queda
+// solo un caché vacío con este nombre, que no se borra aquí: si el deploy
+// solo cambió sw.ts, es el mismo nombre que usa el activo.
+//
+// Después borra los cachés de deploys que esperaban sin activarse, para que
+// no se acumule uno por deploy mientras una pestaña siga abierta. El del
+// activo queda: esa pestaña lo sigue usando.
 async function install(): Promise<void> {
   const cache = await caches.open(__CACHE_NAME__);
   await cache.addAll(__PRECACHE__);
+  const names = await caches.keys();
+  const active: string[] = [];
+  for (const name of names) {
+    if (await caches.match(ACTIVE_MARK, { cacheName: name })) active.push(name);
+  }
+  const stale = staleCaches(names, __CACHE_NAME__, active);
+  await Promise.all(stale.map((name) => caches.delete(name)));
 }
 
 async function activate(): Promise<void> {
+  const cache = await caches.open(__CACHE_NAME__);
+  await cache.put(ACTIVE_MARK, new Response(''));
   const stale = staleCaches(await caches.keys(), __CACHE_NAME__);
   await Promise.all(stale.map((name) => caches.delete(name)));
 }

@@ -16,7 +16,9 @@ describe('routeFor', () => {
   it.each([
     ['GET', at('/'), 'navigate', 'page'],
     ['GET', at('/en/?utm=x'), 'navigate', 'page'],
-    ['GET', at('/theme.js'), 'no-cors', 'page'],
+    // Revisión final: `/theme.js` bloquea el pintado; desde el caché no suma
+    // otros 3 s con señal débil.
+    ['GET', at('/theme.js'), 'no-cors', 'asset'],
     ['GET', at('/assets/index-Ab.js'), 'cors', 'asset'],
     ['GET', at('/modelo/a.bin'), 'cors', 'network'],
     ['GET', at('/version.json'), 'cors', 'network'],
@@ -123,5 +125,18 @@ describe('staleCaches', () => {
         'contour-offline-b',
       ),
     ).toEqual(['contour-offline-a']);
+  });
+
+  // Revisión final: al instalar, el nuevo borra los que esperaban sin
+  // activarse, pero no el del service worker activo, que una pestaña abierta
+  // sigue usando. Así no se acumula un caché por deploy.
+  it('keeps the caches still in use', () => {
+    expect(
+      staleCaches(
+        ['contour-offline-a', 'contour-offline-b', 'contour-offline-c'],
+        'contour-offline-c',
+        ['contour-offline-a'],
+      ),
+    ).toEqual(['contour-offline-b']);
   });
 });
