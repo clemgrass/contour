@@ -16,6 +16,7 @@
   import QualityList from './QualityList.svelte';
   import { createSaver } from './save.svelte';
   import { readSaveModel, writeSaveModel } from './save-model';
+  import { syncOffline } from './offline/register';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
@@ -47,11 +48,14 @@
     if (event.key !== 'contour:save-model') return;
     saveAnswer = readSaveModel();
     batch.setSaveModel(saveAnswer);
+    void syncOffline(saveAnswer);
   }
   function answerSave(keep: boolean) {
     saveAnswer = keep;
     writeSaveModel(keep);
     batch.setSaveModel(keep);
+    // Sin conexión solo con "Guardar" (#53); no frena la interfaz.
+    void syncOffline(keep);
   }
   // El diálogo de calidad (docs/specs/2026-12-02-cambiar-calidad.md): para
   // el lote, desde el chip, o para rehacer una foto.
@@ -121,6 +125,7 @@
     quality = recommended;
     saveAnswer = readSaveModel();
     batch.setSaveModel(saveAnswer);
+    void syncOffline(saveAnswer);
 
     const media = matchMedia('(min-width: 1024px)');
     wide = media.matches;

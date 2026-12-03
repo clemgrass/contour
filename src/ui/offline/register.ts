@@ -1,0 +1,63 @@
+import { trustedWorkerUrl } from '../../image';
+import { OFFLINE_CACHE_PREFIX } from './respond';
+
+// Registrar el service worker sin conexión solo si la persona eligió
+// "Guardar", y borrarlo con cualquier otra respuesta (#53,
+// docs/specs/2026-12-03-sin-conexion.md; ADR 0023).
+
+export const SERVICE_WORKER_URL = '/sw.js';
+
+export interface OfflineDeps {
+  register: (url: string) => Promise<unknown>;
+  registrations: () => Promise<{ unregister: () => Promise<boolean> }[]>;
+  cacheKeys: () => Promise<string[]>;
+  deleteCache: (name: string) => Promise<boolean>;
+}
+
+// Las del navegador. `null` en `vite dev` (no hay sw.js) o sin service
+// workers: entonces no se hace nada.
+function browserDeps(): OfflineDeps | null {
+  if (import.meta.env.DEV) return null;
+  const container = globalThis.navigator?.serviceWorker;
+  if (!container || typeof caches === 'undefined') return null;
+  return {
+    // `register` es un punto de control de Trusted Types.
+    register: (url) => container.register(trustedWorkerUrl(url)),
+    registrations: () => container.getRegistrations().then((list) => [...list]),
+    cacheKeys: () => caches.keys(),
+    deleteCache: (name) => caches.delete(name),
+  };
+}
+
+// Quita todos los registros y borra los cachés de Contour. La usa también el
+// botón "Borrar" de la sección de privacidad (#30).
+export async function forgetOffline(
+  deps: OfflineDeps | null = browserDeps(),
+): Promise<void> {
+  if (!deps) return;
+  const registrations = await deps.registrations();
+  await Promise.all(
+    registrations.map((registration) => registration.unregister()),
+  );
+  const names = await deps.cacheKeys();
+  await Promise.all(
+    names
+      .filter((name) => name.startsWith(OFFLINE_CACHE_PREFIX))
+      .map((name) => deps.deleteCache(name)),
+  );
+}
+
+// `true` es "Guardar"; `false` y `null` (sin respuesta) borran. Nunca lanza:
+// si el navegador no deja (ventana privada), la app sigue en línea.
+export async function syncOffline(
+  keep: boolean | null,
+  deps: OfflineDeps | null = browserDeps(),
+): Promise<void> {
+  if (!deps) return;
+  try {
+    if (keep === true) await deps.register(SERVICE_WORKER_URL);
+    else await forgetOffline(deps);
+  } catch (error) {
+    console.warn('Sin conexión no disponible:', error);
+  }
+}
