@@ -17,6 +17,16 @@
   import { createSaver } from './save.svelte';
   import { readSaveModel, writeSaveModel } from './save-model';
   import { syncOffline } from './offline/register';
+  import {
+    detectPlatform,
+    installOffer,
+    readInstallOffer,
+    writeInstallOffer,
+    type Platform,
+    type Remembered,
+  } from './install/offer';
+  import { installPrompt } from './install/prompt';
+  import InstallOffer from './InstallOffer.svelte';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
@@ -38,6 +48,33 @@
   // aparece con la primera descarga y se queda hasta que la persona responde.
   let saveAnswer = $state<boolean | null>(null);
   let promptQuality = $state<Quality | null>(null);
+
+  // Ofrecer instalar en el celular, una vez, después de "Guardar" (#72). En
+  // el prerender vale `desktop`: el HTML nunca trae la oferta.
+  let platform = $state<Platform>('desktop');
+  let standalone = $state(false);
+  let remembered = $state<Remembered>(null);
+  let promptReady = $state(false);
+  const offer = $derived(
+    installOffer({
+      saveAnswer,
+      platform,
+      standalone,
+      remembered,
+      promptReady,
+      storageFull: batch.storageFull,
+    }),
+  );
+  function rememberOffer(value: 'dismissed' | 'installed') {
+    remembered = value;
+    writeInstallOffer(value);
+  }
+  async function install() {
+    const outcome = (await installPrompt()?.prompt()) ?? 'unavailable';
+    // Cerrar el diálogo del sistema cuenta como "Ahora no".
+    if (outcome === 'accepted') rememberOffer('installed');
+    else if (outcome === 'dismissed') rememberOffer('dismissed');
+  }
   // Nombra la calidad que se está bajando; si ya no baja nada, la última.
   $effect(() => {
     const downloading = batch.downloadingQuality;
@@ -127,11 +164,34 @@
     batch.setSaveModel(saveAnswer);
     void syncOffline(saveAnswer);
 
+    platform = detectPlatform({
+      userAgent: navigator.userAgent,
+      maxTouchPoints: navigator.maxTouchPoints,
+      coarsePointer: matchMedia('(pointer: coarse)').matches,
+    });
+    // `navigator.standalone` es de iOS; los demás usan `display-mode`.
+    standalone =
+      matchMedia('(display-mode: standalone)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    remembered = readInstallOffer();
+    const capture = installPrompt();
+    const syncPrompt = () => {
+      promptReady = capture?.ready ?? false;
+      if (capture?.installed && remembered !== 'installed') {
+        rememberOffer('installed');
+      }
+    };
+    syncPrompt();
+    const unsubscribe = capture?.subscribe(syncPrompt);
+
     const media = matchMedia('(min-width: 1024px)');
     wide = media.matches;
     const change = (event: MediaQueryListEvent) => (wide = event.matches);
     media.addEventListener('change', change);
-    return () => media.removeEventListener('change', change);
+    return () => {
+      media.removeEventListener('change', change);
+      unsubscribe?.();
+    };
   });
 
   const count = $derived(batch.items.length);
@@ -286,6 +346,14 @@ se está mirando, para no tapar nada. -->
   {:else if batch.storageFull && !storageNoteClosed}
     <!-- Sin espacio para guardar: una nota, una vez por visita (#52). -->
     <StorageFullNote {lang} ondismiss={() => (storageNoteClosed = true)} />
+  {:else if offer !== 'none'}
+    <!-- Instalar en el celular, una vez, después de "Guardar" (#72). -->
+    <InstallOffer
+      {lang}
+      kind={offer}
+      oninstall={install}
+      ondismiss={() => rememberOffer('dismissed')}
+    />
   {/if}
 {/snippet}
 
