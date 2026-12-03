@@ -204,6 +204,30 @@ test('switching from Rápido to Normal mid-download finishes', async ({
   );
 });
 
+// Sin conexión con la calidad guardada (#53, "listo cuando"): la página y el
+// motor salen del service worker; el modelo, de OPFS.
+test('removes a background offline with Rápido saved', async ({
+  page,
+  context,
+}) => {
+  await page.goto('/');
+  await choose(page, 'Rápido');
+  await pick(page);
+  await question(page)
+    .getByRole('button', { name: 'Guardar', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: 'Descargar PNG' })).toBeVisible(
+    DONE,
+  );
+  await expect.poll(() => storedChunks(page)).not.toEqual([]);
+  await page.evaluate(() => navigator.serviceWorker.ready);
+
+  await context.setOffline(true);
+  await page.reload();
+  await removeBackground(page, 'Rápido');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('rejects a damaged chunk', async ({ page }) => {
   await page.route('**/modelo/**', async (route) => {
     const response = await route.fetch();
