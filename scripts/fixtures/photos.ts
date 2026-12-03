@@ -106,20 +106,22 @@ try {
   writeFileSync(emptyPath, Buffer.from(empty, 'base64'));
   console.log(`✓ ${emptyPath}`);
 
-  // `wide.png`: 8000 × 800 (10:1), la silueta de `figure.png` a toda la
-  // altura y centrada, sobre el mismo degradado. Con Rápido pasa el tope de
-  // píxeles y entra a 2272 × 224 (52c, docs/specs/2026-12-03-tope-rapido.md).
+  // `wide.png`: 4000 × 400 (10:1), la silueta de `figure.png` a la mitad,
+  // a toda la altura y centrada, sobre el mismo degradado. Con Rápido pasa
+  // el tope de píxeles y entra a 2240 × 224, achicada igual que una foto
+  // más grande (52c, docs/specs/2026-12-03-tope-rapido.md).
   const wide = await page.evaluate(async () => {
-    const canvas = new OffscreenCanvas(8000, 800);
+    const canvas = new OffscreenCanvas(4000, 400);
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Sin canvas 2D');
-    const background = context.createLinearGradient(0, 0, 0, 800);
+    const background = context.createLinearGradient(0, 0, 0, 400);
     background.addColorStop(0, '#d6e4f0');
     background.addColorStop(1, '#8fa9bf');
     context.fillStyle = background;
-    context.fillRect(0, 0, 8000, 800);
-    // La silueta de 600 × 800, en el centro.
-    context.translate(3700, 0);
+    context.fillRect(0, 0, 4000, 400);
+    // La silueta de 600 × 800 a la mitad, en el centro.
+    context.translate(1850, 0);
+    context.scale(0.5, 0.5);
     context.fillStyle = '#34495e';
     context.beginPath();
     context.moveTo(110, 800);

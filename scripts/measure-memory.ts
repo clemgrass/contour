@@ -3,7 +3,8 @@ import { chromium } from 'playwright';
 
 // Memoria de la pestaña con Rápido y el motor real, para una foto del tamaño
 // pedido (52c, docs/specs/2026-12-03-tope-rapido.md). La foto es sintética: la
-// silueta de `figure.png` a toda la altura, sobre un degradado.
+// silueta de `figure.png` sin el pelo, lo más grande que cabe, sobre un
+// degradado.
 //
 // Dos medidas:
 // - **Pico de RSS del renderer** (`VmHWM` en /proc, solo Linux): la métrica
@@ -72,7 +73,8 @@ try {
       background.addColorStop(1, '#8fa9bf');
       context.fillStyle = background;
       context.fillRect(0, 0, w, h);
-      // La silueta de 600 × 800 de `figure.png`, escalada a la altura.
+      // La silueta de 600 × 800 de `figure.png`, lo más grande que cabe,
+      // centrada y apoyada abajo.
       const scale = Math.min(h / 800, w / 600);
       context.translate((w - 600 * scale) / 2, h - 800 * scale);
       context.scale(scale, scale);

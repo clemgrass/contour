@@ -20,7 +20,8 @@ Rápido (MODNet) lleva el lado menor de la foto a 512 px y escala el mayor con l
 
 ## Comportamiento
 - Sin tope, el tamaño de entrada se calcula como hoy: el lado menor a 512 y el mayor escalado y redondeado hacia abajo a un múltiplo de 32.
-- Si ese tamaño pasa de 524.288 píxeles, la foto se escala con el factor que deja su área en 524.288 píxeles. Cada lado se redondea **hacia abajo** a un múltiplo de 32, con un mínimo de 32. El resultado nunca pasa del tope.
+- Si ese tamaño pasa de 524.288 píxeles, la foto se escala con el factor que deja su área en 524.288 píxeles. Los lados quedan en múltiplos de 32, con un mínimo de 32, y el resultado nunca pasa del tope.
+- **Cambio después de la revisión final (2026-12-03, pedido por el usuario):** redondear cada lado hacia abajo por su cuenta aplastaba la foto (40:1 entraba como 47,7:1). Ahora se prueban los dos múltiplos de 32 más cercanos al lado menor ideal, cada uno con el lado mayor que respeta la proporción sin pasar del tope, y queda el que menos deforma. Hasta 40:1 la proporción difiere menos de 2 %. Cambian las filas 10:1 y 40:1.
 - Ejemplos:
 
 | Foto | Hoy | Con tope |
@@ -28,9 +29,11 @@ Rápido (MODNet) lleva el lado menor de la foto a 512 px y escala el mayor con l
 | 4000×3000 (4:3) | 672×512 | igual |
 | 1920×1080 (16:9) | 896×512 | igual |
 | 2000×1000 (2:1) | 1024×512 | igual |
+| 2063×1000 (la primera que cruza) | 1056×512 | 992×480 |
 | 6000×2000 (3:1) | 1536×512 | 1248×416 |
-| 10000×1000 (10:1) | 5120×512 | 2272×224 |
-| 20000×500 (40:1) | 20480×512 | 4576×96 |
+| 10000×1000 (10:1) | 5120×512 | 2240×224 |
+| 20000×500 (40:1) | 20480×512 | 3840×96 |
+| 30000×40 (750:1) | 384000×512 | 16384×32 |
 
 - La máscara sale del tamaño de entrada y la interfaz la escala a la foto, como hoy. Una foto alargada pierde detalle en el borde: es el costo de no quedarse sin memoria.
 - No cambian Normal ni Máximo detalle, que siempre entran cuadradas (512 o 1024), ni la interfaz, ni los mensajes.
@@ -46,17 +49,19 @@ Rápido (MODNet) lleva el lado menor de la foto a 512 px y escala el mayor con l
 - **Prueba manual:** una panorámica en un celular real (toca la memoria).
 
 ## Medidas (2026-12-03)
-Memoria con Rápido y el motor real, ya con el tope, medida con `node scripts/measure-memory.ts <ancho> <alto>` contra el build de producción (`vite preview --outDir dist --port 4174`). Equipo: notebook Linux de 8 hilos y 7 GB de RAM, con Chrome for Testing 159 headless (carga 2,75). Todas las fotos llegaron a lista.
+Memoria con Rápido y el motor real, ya con el tope, medida con `node scripts/measure-memory.ts <ancho> <alto>` contra el build de producción (`vite preview --outDir dist --port 4174`). Equipo: notebook Linux de 8 hilos y 7 GB de RAM, con Chrome for Testing 159 headless (carga 1,74). Medido con la entrada que respeta la proporción. Todas las fotos llegaron a lista.
 
 | Foto | Entrada a MODNet | Pico de RSS del renderer | Página y workers al terminar |
 |---|---|---|---|
-| 4000×3000 (4:3) | 672×512 | 452 MB | 200 MB |
+| 4000×3000 (4:3) | 672×512 | 450 MB | 200 MB |
 | 2000×1000 (2:1) | 1024×512 | **501 MB** | 259 MB |
-| 8000×800 (10:1) | 2272×224 | 493 MB | 252 MB |
-| 20000×500 (40:1) | 4576×96 | 447 MB | 218 MB |
+| 8000×800 (10:1) | 2240×224 | 487 MB | 250 MB |
+| 20000×500 (40:1) | 3840×96 | 429 MB | 200 MB |
+| 30000×40 (750:1) | 16384×32 | 481 MB | 254 MB |
 
 - El presupuesto de Rápido es de 500 MB de RSS del renderer (ADR 0015). El pico de RSS es esa métrica. La 4:3 da lo mismo que el informe del modelo (~450 MB), así que el método coincide.
-- **Una foto 2:1 pasa el presupuesto por 1 MB.** No es nuevo: con el tope, una 2:1 entra igual que antes. Las más alargadas quedan bajo el presupuesto.
+- **Una foto 2:1 pasa el presupuesto por 1 MB.** No es nuevo: con el tope, una 2:1 entra igual que antes. El usuario decidió dejar el tope en 512 × 1024 (2026-12-03) y medirlo en un celular real. Las más alargadas quedan bajo el presupuesto.
+- La 750:1 comprueba que ORT acepta una entrada de 32 px de alto (el caso de más de 512:1).
 - "Página y workers" es `measureUserAgentSpecificMemory`: no cuenta el proceso entero y no sirve para el presupuesto.
 - Sin el tope no se midió: con 10 millones de píxeles de entrada se pasaría de la memoria de esta máquina.
 
