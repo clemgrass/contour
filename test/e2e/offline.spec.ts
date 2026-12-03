@@ -214,10 +214,11 @@ test.describe('offline', () => {
       deploy('cccccccccccc');
       expect(await update()).toBe(true);
       // El que esperaba (b) se borró; el del activo sigue.
-      expect((await offlineState(page)).caches.sort()).toEqual([
-        name,
-        'contour-offline-cccccccccccc',
-      ]);
+      // Las dos listas ordenadas: el nombre real es un hash, y puede quedar
+      // antes o después de "ccc…".
+      expect((await offlineState(page)).caches.sort()).toEqual(
+        [name, 'contour-offline-cccccccccccc'].sort(),
+      );
       // Recargar no basta para activar el nuevo.
       await page.reload();
       expect(

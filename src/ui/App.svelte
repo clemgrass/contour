@@ -17,6 +17,16 @@
   import { createSaver } from './save.svelte';
   import { readSaveModel, writeSaveModel } from './save-model';
   import { syncOffline } from './offline/register';
+  import {
+    detectPlatform,
+    installOffer,
+    readInstallOffer,
+    writeInstallOffer,
+    type Platform,
+    type Remembered,
+  } from './install/offer';
+  import { installPrompt } from './install/prompt';
+  import InstallOffer from './InstallOffer.svelte';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
@@ -38,6 +48,36 @@
   // aparece con la primera descarga y se queda hasta que la persona responde.
   let saveAnswer = $state<boolean | null>(null);
   let promptQuality = $state<Quality | null>(null);
+
+  // Ofrecer instalar en el celular, una vez, después de "Guardar" (#72). En
+  // el prerender vale `desktop`: el HTML nunca trae la oferta.
+  let platform = $state<Platform>('desktop');
+  let standalone = $state(false);
+  let remembered = $state<Remembered>(null);
+  let promptReady = $state(false);
+  // Solo si la oferta aparece en respuesta al toque en "Guardar" toma el
+  // foco; vale hasta que se pinta ese cambio (revisión final).
+  let offerFocus = $state(false);
+  const offer = $derived(
+    installOffer({
+      saveAnswer,
+      platform,
+      standalone,
+      remembered,
+      promptReady,
+      storageFull: batch.storageFull,
+    }),
+  );
+  function rememberOffer(value: 'dismissed' | 'installed') {
+    remembered = value;
+    writeInstallOffer(value);
+  }
+  async function install() {
+    const outcome = (await installPrompt()?.prompt()) ?? 'unavailable';
+    // Cerrar el diálogo del sistema cuenta como "Ahora no".
+    if (outcome === 'accepted') rememberOffer('installed');
+    else if (outcome === 'dismissed') rememberOffer('dismissed');
+  }
   // Nombra la calidad que se está bajando; si ya no baja nada, la última.
   $effect(() => {
     const downloading = batch.downloadingQuality;
@@ -45,6 +85,11 @@
   });
   // Otra pestaña respondió: esta no vuelve a preguntar y el motor lo sabe.
   function storageChanged(event: StorageEvent) {
+    // Otra pestaña cerró la oferta de instalar o instaló: esta la oculta.
+    if (event.key === 'contour:install-offer') {
+      remembered = readInstallOffer();
+      return;
+    }
     if (event.key !== 'contour:save-model') return;
     saveAnswer = readSaveModel();
     batch.setSaveModel(saveAnswer);
@@ -56,6 +101,10 @@
     batch.setSaveModel(keep);
     // Sin conexión solo con "Guardar" (#53); no frena la interfaz.
     void syncOffline(keep);
+    if (keep) {
+      offerFocus = true;
+      setTimeout(() => (offerFocus = false));
+    }
   }
   // El diálogo de calidad (docs/specs/2026-12-02-cambiar-calidad.md): para
   // el lote, desde el chip, o para rehacer una foto.
@@ -127,11 +176,34 @@
     batch.setSaveModel(saveAnswer);
     void syncOffline(saveAnswer);
 
+    platform = detectPlatform({
+      userAgent: navigator.userAgent,
+      maxTouchPoints: navigator.maxTouchPoints,
+      coarsePointer: matchMedia('(pointer: coarse)').matches,
+    });
+    // `navigator.standalone` es de iOS; los demás usan `display-mode`.
+    standalone =
+      matchMedia('(display-mode: standalone)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true;
+    remembered = readInstallOffer();
+    const capture = installPrompt();
+    const syncPrompt = () => {
+      promptReady = capture?.ready ?? false;
+      if (capture?.installed && remembered !== 'installed') {
+        rememberOffer('installed');
+      }
+    };
+    syncPrompt();
+    const unsubscribe = capture?.subscribe(syncPrompt);
+
     const media = matchMedia('(min-width: 1024px)');
     wide = media.matches;
     const change = (event: MediaQueryListEvent) => (wide = event.matches);
     media.addEventListener('change', change);
-    return () => media.removeEventListener('change', change);
+    return () => {
+      media.removeEventListener('change', change);
+      unsubscribe?.();
+    };
   });
 
   const count = $derived(batch.items.length);
@@ -286,6 +358,15 @@ se está mirando, para no tapar nada. -->
   {:else if batch.storageFull && !storageNoteClosed}
     <!-- Sin espacio para guardar: una nota, una vez por visita (#52). -->
     <StorageFullNote {lang} ondismiss={() => (storageNoteClosed = true)} />
+  {:else if offer !== 'none'}
+    <!-- Instalar en el celular, una vez, después de "Guardar" (#72). -->
+    <InstallOffer
+      {lang}
+      kind={offer}
+      focusOnMount={offerFocus}
+      oninstall={install}
+      ondismiss={() => rememberOffer('dismissed')}
+    />
   {/if}
 {/snippet}
 
@@ -394,10 +475,14 @@ el celular. Cada uno se oculta en el ancho del otro. -->
   </main>
 </div>
 
-<!-- Región viva fija para el aviso de espacio (#52): una región que se
-inserta ya llena, VoiceOver no siempre la lee. -->
+<!-- Región viva fija para el aviso de espacio (#52) y la oferta de instalar
+(#72): una región que se inserta ya llena, VoiceOver no siempre la lee. -->
 <p class="sr-only" role="status">
-  {batch.storageFull && !storageNoteClosed ? messages.storageFull : ''}
+  {batch.storageFull && !storageNoteClosed
+    ? messages.storageFull
+    : offer !== 'none'
+      ? messages.installTitle
+      : ''}
 </p>
 
 <LangHint {lang} />

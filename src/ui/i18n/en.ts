@@ -105,6 +105,15 @@ export const en: Messages = {
     "If you save it, you usually won't need to download it again ({mb} MB) when you open Contour again, even after closing the tab or the browser. The browser may delete it on its own, for example if it runs low on space. If you don't save it, it downloads every time you open the page. While you decide, we keep removing the background. You'll also be able to use Contour offline.",
   saveModelYes: 'Save',
   saveModelNo: "Don't save",
+  // Instalar en el celular (#72, docs/specs/2026-12-03-instalar.md).
+  installRegion: 'Install Contour',
+  installTitle: 'Add Contour to your home screen',
+  installBody: 'Open it like an app, even offline.',
+  installYes: 'Install',
+  installNo: 'Not now',
+  installIosBody:
+    'To add it to your Home Screen: Share → Add to Home Screen. The installed app downloads the quality once more.',
+  installIosOk: 'Got it',
   // Cambiar la calidad y rehacer (docs/specs/2026-12-02-cambiar-calidad.md).
   qualityChip: 'Quality: {quality}',
   qualityApply: 'Use this quality',

@@ -105,6 +105,15 @@ export const es = {
     'Si la guardas, normalmente no tendrás que descargarla de nuevo ({mb} MB) cuando vuelvas a abrir Contour, aunque cierres la pestaña o el navegador. El navegador puede borrarla por su cuenta, por ejemplo si le falta espacio. Si no la guardas, se descarga cada vez que abras la página. Mientras decides, seguimos quitando el fondo. También podrás usar Contour sin conexión.',
   saveModelYes: 'Guardar',
   saveModelNo: 'No guardar',
+  // Instalar en el celular (#72, docs/specs/2026-12-03-instalar.md).
+  installRegion: 'Instalar Contour',
+  installTitle: 'Agrega Contour a tu pantalla de inicio',
+  installBody: 'Ábrela como una app, también sin conexión.',
+  installYes: 'Instalar',
+  installNo: 'Ahora no',
+  installIosBody:
+    'Para tenerla en tu pantalla de inicio: Compartir → Agregar a inicio. La app instalada descarga la calidad una vez más.',
+  installIosOk: 'Entendido',
   // Cambiar la calidad y rehacer (docs/specs/2026-12-02-cambiar-calidad.md).
   qualityChip: 'Calidad: {quality}',
   qualityApply: 'Usar esta calidad',

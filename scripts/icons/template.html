@@ -1,0 +1,45 @@
+<!doctype html>
+<!-- Plantilla de los íconos de la app (scripts/icons.ts, #72). El logo de la
+barra (TopBar.svelte) en `--fg` sobre `--bg` del tema claro. `?logo=` es el
+diámetro del círculo como fracción del lado. No se publica: solo se captura. -->
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+      }
+
+      body {
+        display: grid;
+        place-items: center;
+        background: #ffffff;
+        color: #1d1d1f;
+      }
+    </style>
+  </head>
+  <body>
+    <svg viewBox="0 0 20 20" aria-hidden="true">
+      <circle
+        cx="10"
+        cy="10"
+        r="8"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.6"
+      />
+      <path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor" />
+    </svg>
+    <script>
+      // El círculo mide 16 de las 20 unidades del viewBox.
+      const logo = Number(new URLSearchParams(location.search).get('logo'));
+      const side = Math.min(innerWidth, innerHeight) * (logo / 0.8);
+      const svg = document.querySelector('svg');
+      svg.setAttribute('width', String(side));
+      svg.setAttribute('height', String(side));
+    </script>
+  </body>
+</html>
