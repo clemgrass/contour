@@ -78,3 +78,113 @@ test('mentions offline use in the question', async ({ page }) => {
     'También podrás usar Contour sin conexión.',
   );
 });
+
+// Sin conexión de verdad. Control: sin "Guardar", la misma recarga sin red
+// falla; así los tests de abajo no pasan por la razón equivocada.
+test.describe('offline', () => {
+  test('without Guardar, an offline reload fails', async ({
+    page,
+    context,
+  }) => {
+    await answer(page, 'No guardar');
+    await context.setOffline(true);
+    await expect(page.goto('/')).rejects.toThrow(/ERR_INTERNET_DISCONNECTED/);
+    // Una página normal otra vez, para que el fixture lea la CSP.
+    await context.setOffline(false);
+    await page.goto('/');
+  });
+
+  test('cuts the network of the service worker too', async ({
+    page,
+    context,
+  }) => {
+    await answer(page, 'Guardar');
+    await savedPaths(page);
+    await context.setOffline(true);
+    const [worker] = context.serviceWorkers();
+    expect(worker?.url()).toMatch(/\/sw\.js$/);
+    expect(
+      await worker?.evaluate(() =>
+        fetch('/version.json').then(
+          () => 'red',
+          () => 'sin red',
+        ),
+      ),
+    ).toBe('sin red');
+  });
+
+  test('loads offline in both languages, isolated', async ({
+    page,
+    context,
+  }) => {
+    await answer(page, 'Guardar');
+    await savedPaths(page);
+    // Con un tema guardado, `/theme.js` lo pone en <html> antes de pintar.
+    await page.evaluate(() => localStorage.setItem('contour:theme', 'dark'));
+    await context.setOffline(true);
+    // El HTML del prerender se ve aunque falle el JS: ninguna petición puede
+    // fallar.
+    const failed: string[] = [];
+    page.on('requestfailed', (request) => failed.push(request.url()));
+    for (const [path, heading] of [
+      ['/', 'Quita el fondo'],
+      ['/en/', 'Remove the background'],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toContainText(
+        heading,
+      );
+      expect(await page.evaluate(() => crossOriginIsolated)).toBe(true);
+      // `/theme.js` cargó sin conexión y corrió.
+      expect(
+        await page.evaluate(() => document.documentElement.dataset.theme),
+      ).toBe('dark');
+    }
+    expect(failed).toEqual([]);
+  });
+
+  // Con señal débil: la red no responde en 3 s y sale la copia guardada.
+  test('uses the saved page when the network hangs for 3 s', async ({
+    page,
+    context,
+  }) => {
+    await answer(page, 'Guardar');
+    await savedPaths(page);
+    let held = 0;
+    await context.route(/^http:\/\/localhost:4173\/(\?.*)?$/, async (route) => {
+      held += 1;
+      await new Promise((resolve) => setTimeout(resolve, 10_000));
+      await route.continue().catch(() => {});
+    });
+    const start = Date.now();
+    await page.goto('/');
+    const elapsed = Date.now() - start;
+    // La ruta vio la petición del service worker: la red de verdad quedó
+    // retenida.
+    expect(held).toBeGreaterThan(0);
+    expect(elapsed).toBeGreaterThanOrEqual(3_000);
+    expect(elapsed).toBeLessThan(6_000);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  });
+
+  // Un deploy nuevo (el service worker nuevo espera a que se cierren las
+  // pestañas del viejo) no tiene e2e: Playwright no ve la petición con que
+  // el navegador busca un `sw.js` nuevo, así que no puede reemplazarlo. Lo
+  // cubren test/offline.test.ts (sin `skipWaiting` ni `clients.claim`) y
+  // `staleCaches` en src/ui/offline/respond.test.ts.
+
+  test('removes a background offline, with a query string', async ({
+    page,
+    context,
+  }) => {
+    await answer(page, 'Guardar');
+    await savedPaths(page);
+    await context.setOffline(true);
+    // `?fake=stored`: el fake tiene las calidades guardadas, como OPFS.
+    await page.goto('/?fake=stored');
+    await page.locator('main input[type="file"]').first().setInputFiles(photo);
+    await expect(
+      page.getByRole('button', { name: /^(Descargar|Guardar) PNG$/ }),
+    ).toBeEnabled({ timeout: 15_000 });
+  });
+});

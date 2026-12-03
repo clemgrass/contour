@@ -47,10 +47,18 @@ async function activate(): Promise<void> {
   await Promise.all(stale.map((name) => caches.delete(name)));
 }
 
+// Sin mirar `Vary`: el servidor puede responder `Vary: Origin`, y la página
+// pide scripts y CSS con `crossorigin` (con `Origin`), mientras `addAll`
+// los guardó sin él. Cada ruta guardada tiene una sola versión.
+const MATCH = { ignoreVary: true } as const;
+
 // La página guardada, sin la query (`/?fake=slow` es `/`).
 async function savedPage(request: Request): Promise<Response | undefined> {
   const cache = await caches.open(__CACHE_NAME__);
-  return cache.match(new URL(request.url).pathname, { ignoreSearch: true });
+  return cache.match(new URL(request.url).pathname, {
+    ...MATCH,
+    ignoreSearch: true,
+  });
 }
 
 scope.addEventListener('install', (event) => event.waitUntil(install()));
@@ -72,7 +80,7 @@ scope.addEventListener('fetch', (event) => {
     event.respondWith(
       respondAsset(request, {
         fetch: (r) => fetch(r),
-        cached: (r) => caches.match(r),
+        cached: (r) => caches.match(r, MATCH),
       }),
     );
   }
