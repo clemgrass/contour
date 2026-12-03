@@ -42,6 +42,8 @@ const BODY_MARKER = '<!--app-body-->';
 interface ServerModule {
   LANGS: readonly string[];
   pagePath: (lang: string) => string;
+  manifestPath: (lang: string) => string;
+  webManifest: (lang: string) => string;
   renderPage: (lang: string, origin: string) => { head: string; body: string };
 }
 
@@ -154,10 +156,12 @@ async function loadServerModule(): Promise<ServerModule> {
   if (
     !Array.isArray(loaded.LANGS) ||
     typeof loaded.pagePath !== 'function' ||
+    typeof loaded.manifestPath !== 'function' ||
+    typeof loaded.webManifest !== 'function' ||
     typeof loaded.renderPage !== 'function'
   ) {
     throw new Error(
-      `${file} no exporta LANGS, pagePath y renderPage: ¿cambió ${SSR_ENTRY}?`,
+      `${file} no exporta LANGS, pagePath, manifestPath, webManifest y renderPage: ¿cambió ${SSR_ENTRY}?`,
     );
   }
   return loaded as ServerModule;
@@ -199,6 +203,8 @@ if (import.meta.main) {
         server.renderPage(lang, origin),
       );
       write(join(outDir, server.pagePath(lang), 'index.html'), html);
+      // El manifest de la app instalada, en el idioma de la página (#72).
+      write(join(outDir, server.manifestPath(lang)), server.webManifest(lang));
     }
     write(join(outDir, 'robots.txt'), robotsTxt(origin));
     write(

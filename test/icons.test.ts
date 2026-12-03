@@ -1,5 +1,6 @@
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { webManifest } from '../src/ui/web-manifest.ts';
 
 // Íconos de la app instalada y del favicon (#72,
 // docs/specs/2026-12-03-instalar.md, "Manifest e íconos"). Los genera
@@ -26,4 +27,17 @@ describe('app icons', () => {
   it.each(ICONS)('keeps %s under 20 KB', (path) => {
     expect(statSync(path).size).toBeLessThanOrEqual(20 * 1024);
   });
+});
+
+describe('manifest icons', () => {
+  it.each(['es', 'en'] as const)(
+    'ships every icon of the %s manifest',
+    (lang) => {
+      const { icons } = JSON.parse(webManifest(lang)) as {
+        icons: { src: string }[];
+      };
+      for (const { src } of icons)
+        expect(existsSync(`public${src}`)).toBe(true);
+    },
+  );
 });
