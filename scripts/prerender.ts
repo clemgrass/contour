@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
+import { buildServiceWorker } from './offline.ts';
 
 // Build de la página (ADR 0020): compila el cliente, compila la entrada de
 // servidor y escribe un HTML por idioma (ADR 0019), más robots.txt y
@@ -204,6 +205,8 @@ if (import.meta.main) {
       join(outDir, 'sitemap.xml'),
       sitemapXml(server.LANGS.map((lang) => origin + server.pagePath(lang))),
     );
+    // Al final: la lista del service worker es lo que quedó en outDir (#53).
+    await buildServiceWorker(outDir);
     console.log(`Prerender listo con el origen ${origin}`);
   } catch (error) {
     console.error(describeError(error));
