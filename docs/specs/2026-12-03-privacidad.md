@@ -52,17 +52,18 @@ Intro: "Para borrarlo a mano, borra las cookies y datos del sitio de Contour en 
 
 | Navegador | Ruta (es) | Ruta (en) | Enlace |
 |---|---|---|---|
-| Chrome (computador) | Configuración › Privacidad y seguridad › Cookies de terceros › Ver todos los datos y permisos de sitios | Settings › Privacy and security › Third-party cookies › See all site data and permissions | Google, answer 95647, Desktop |
-| Edge | Configuración › Privacidad, búsqueda y servicios › Cookies › Ver todas las cookies y datos del sitio | Settings › Privacy, search, and services › Cookies › See all cookies and site data | Microsoft Support |
-| Firefox | El escudo junto a la dirección › Limpiar cookies y datos del sitio | The shield next to the address › Clear cookies and site data | Mozilla Support |
-| Safari (Mac) | Ajustes › Privacidad › Gestionar datos de sitios web | Settings › Privacy › Manage Website Data | Apple, sfri11471 |
-| Safari (iPhone) | Ajustes › Apps › Safari › Avanzado › Datos de sitios web. Borra los de todos los sitios. | Settings › Apps › Safari › Advanced › Website Data. It deletes data for every site. | Apple, 105082 |
-| Chrome (Android) | En Contour: ⋮ › Controles del sitio › Cookies › Eliminar | In Contour: ⋮ › Site controls › Cookies › Delete | Google, answer 95647, Android |
-| Samsung Internet | Ajustes › Datos de navegación personales › Eliminar datos de navegación. Borra los de todos los sitios. | Settings › Personal browsing data › Delete browsing data. It deletes data for every site. | Samsung, ANS10010562 (solo en inglés) |
+| Chrome (computador) | Configuración → Privacidad y seguridad → Cookies de terceros → Ver todos los datos y permisos de sitios | Settings → Privacy and security → Third-party cookies → See all site data and permissions | Google, answer 95647, Desktop |
+| Edge | Configuración → Privacidad, búsqueda y servicios → Cookies → Ver todas las cookies y datos del sitio | Settings → Privacy, search, and services → Cookies → See all cookies and site data | Microsoft Support |
+| Firefox | El escudo junto a la dirección → Limpiar cookies y datos del sitio | The shield next to the address → Clear cookies and site data | Mozilla Support |
+| Safari (Mac) | Ajustes → Privacidad → Gestionar datos de sitios web | Settings → Privacy → Manage Website Data | Apple, sfri11471 |
+| Safari (iPhone) | Ajustes → Apps → Safari → Avanzado → Datos de sitios web. Borra los de todos los sitios. | Settings → Apps → Safari → Advanced → Website Data. It deletes data for every site. | Apple, 105082 |
+| Chrome (Android) | En Contour: Más → Controles del sitio → Cookies → Eliminar | In Contour: More → Site controls → Cookies → Delete | Google, answer 95647, Android |
+| Samsung Internet | Ajustes → Datos de navegación personales → Eliminar datos de navegación. Borra los de todos los sitios. | Settings → Personal browsing data → Delete browsing data. It deletes data for every site. | Samsung, ANS10010562 (solo en inglés) |
 
 - Las URL exactas están en la investigación. Cada idioma enlaza la versión de la ayuda en su idioma (`hl=es`, `/es-es/`, `/es/`) cuando existe.
 - Después de la tabla: "Si instalaste Contour en la pantalla de inicio del iPhone, la app guarda lo suyo aparte de Safari." / "If you added Contour to your iPhone Home Screen, the app keeps its own data, separate from Safari." El botón "Borrar" del #76 dará la forma de borrarlo desde dentro de la app.
 - Se muestra como lista, no como tabla: en el celular una tabla de 3 columnas no cabe.
+- *Decisión de Claude (al planificar):* las rutas usan "→", no "›", y "Más" en vez de "⋮". Figtree va recortada (`scripts/font/chars.txt`) y "→" ya está en el recorte desde el #72; "›" y "⋮" pedirían regenerar la fuente.
 - Los enlaces externos abren en otra pestaña (`target="_blank" rel="noopener noreferrer"`), con "(se abre en otra pestaña)" para lectores de pantalla. *Decisión de Claude:* salir en la misma pestaña perdería las fotos cargadas.
 
 ### `/licencias.txt`
