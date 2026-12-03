@@ -41,7 +41,7 @@ try {
     });
 
   const base64 = await page.evaluate(
-    async ([w, h]) => {
+    async ({ w, h }) => {
       const canvas = new OffscreenCanvas(w, h);
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Sin canvas 2D');
@@ -72,7 +72,7 @@ try {
       for (const byte of bytes) binary += String.fromCharCode(byte);
       return btoa(binary);
     },
-    [width, height],
+    { w: width, h: height },
   );
 
   const before = await measure();
