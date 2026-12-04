@@ -27,6 +27,9 @@
   } from './install/offer';
   import { installPrompt } from './install/prompt';
   import InstallOffer from './InstallOffer.svelte';
+  import PrivacySection from './PrivacySection.svelte';
+  import { jumpTo } from './jump';
+  import { privacyId } from './privacy';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
@@ -454,7 +457,11 @@ el celular. Cada uno se oculta en el ancho del otro. -->
           measured={batch.measured}
           bind:selected={quality}
         />
-        <p class="privacy">
+        <a
+          class="privacy"
+          href="#{privacyId(lang)}"
+          onclick={(event) => jumpTo(event, privacyId(lang))}
+        >
           <svg
             width="13"
             height="13"
@@ -469,10 +476,12 @@ el celular. Cada uno se oculta en el ancho del otro. -->
             <path d="M8 11V8a4 4 0 0 1 8 0v3" />
           </svg>
           {messages.privacyLine}
-        </p>
+        </a>
       </div>
     {/if}
   </main>
+
+  <PrivacySection {lang} />
 </div>
 
 <!-- Región viva fija para el aviso de espacio (#52) y la oferta de instalar
@@ -543,7 +552,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
   .list {
     max-width: 640px;
     margin: var(--space-4) auto 0;
-    padding: 0 var(--gutter) calc(var(--space-12) + 56px);
+    padding: 0 var(--gutter) var(--space-8);
   }
 
   .empty {
@@ -551,9 +560,8 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     gap: var(--space-5);
     max-width: 640px;
     margin: var(--space-4) auto 0;
-    /* Abajo deja lugar para el aviso de idioma, que va fijo (50 px más su
-       margen): la línea de privacidad nunca queda tapada. */
-    padding: 0 var(--gutter) calc(var(--space-12) + 56px);
+    /* El lugar para el aviso de idioma lo deja LangHint al final (#75). */
+    padding: 0 var(--gutter) var(--space-8);
   }
 
   .privacy {
@@ -561,8 +569,24 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     justify-content: center;
     align-items: center;
     gap: 6px;
+    position: relative;
+    justify-self: center;
     color: var(--muted);
     font-size: 12.5px;
+    text-decoration: none;
+  }
+
+  /* Área táctil de 44 px sin agrandar la línea (spec visual, "Botones"). */
+  .privacy::after {
+    content: '';
+    position: absolute;
+    inset: -13px -8px;
+  }
+
+  .privacy:hover {
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   @media (min-width: 768px) {

@@ -2,6 +2,7 @@ import { readFileSync, statSync } from 'node:fs';
 import { brotliDecompressSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { LANGS, t } from '../src/ui/i18n/index.ts';
+import { BROWSER_HELP } from '../src/ui/privacy.ts';
 
 // Figtree va recortada a scripts/font/chars.txt (spec de la base de la
 // interfaz). Un texto con un carácter fuera del recorte se vería con la
@@ -104,6 +105,18 @@ describe('Figtree subset', () => {
     const missing = new Set<string>();
     for (const text of Object.values(t(lang))) {
       for (const char of text) if (!CHARS.has(char)) missing.add(char);
+    }
+    expect([...missing]).toEqual([]);
+  });
+
+  // Las ayudas de los navegadores viven fuera del diccionario (#75).
+  it.each(LANGS)('covers every browser help line (%s)', (lang) => {
+    const missing = new Set<string>();
+    for (const browser of BROWSER_HELP) {
+      const help = t(lang).privacyHelp.replace('{vendor}', browser.vendor);
+      for (const text of [browser.name[lang], browser.path[lang], help]) {
+        for (const char of text) if (!CHARS.has(char)) missing.add(char);
+      }
     }
     expect([...missing]).toEqual([]);
   });

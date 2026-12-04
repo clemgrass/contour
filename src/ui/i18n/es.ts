@@ -122,6 +122,39 @@ export const es = {
   redo: 'Rehacer',
   redoWith: 'Rehacer con…',
   redoOther: 'Rehacer con otra calidad',
+  // Sección de privacidad (#75, docs/specs/2026-12-03-privacidad.md).
+  privacyTitle: 'Privacidad',
+  privacyPhotosTitle: 'Tus fotos no salen de tu equipo.',
+  privacyPhotosBody:
+    'Contour quita el fondo en tu navegador. No subimos tus fotos, no las guardamos y no las vemos.',
+  privacyStoredTitle: 'Qué guarda tu navegador:',
+  // Sin "Guardar" no se guarda nada (ADR 0023).
+  privacyStoredSaved:
+    'si elegiste “Guardar”, la calidad que descargaste, para no bajarla de nuevo, y la página, para usarla sin conexión;',
+  privacyStoredPrefs:
+    'tu tema, tu idioma, tu respuesta a “Guardar” y si ya te ofrecimos instalar Contour.',
+  privacyStoredEnd:
+    'Nada más. Tu navegador puede borrar la calidad por su cuenta si le falta espacio; entonces se descarga de nuevo.',
+  privacyTrackingTitle: 'Sin analytics ni cookies.',
+  privacyTrackingBody: 'No medimos quién usa Contour.',
+  privacyMetadataTitle: 'El PNG no lleva metadatos.',
+  privacyMetadataBody:
+    'La ubicación y los datos de la cámara de tu foto no pasan al resultado.',
+  privacyHostTitle: 'Lo que ve el hosting.',
+  privacyHostBody:
+    'Cloudflare sirve la página. Si una petición al sitio falla, tu navegador puede avisarle a Cloudflare del error, sin tus fotos.',
+  privacyCodeTitle: 'Código abierto.',
+  privacyCodeBody: 'Contour es código abierto, con licencia MIT:',
+  privacyCodeLink: 'ver el código',
+  privacyLicensesTitle: 'Licencias de terceros:',
+  privacyEraseTitle: 'Cómo borrar lo guardado',
+  privacyEraseIntro:
+    'Para borrarlo a mano, borra las cookies y datos del sitio de Contour en tu navegador:',
+  privacyEraseIos:
+    'Si instalaste Contour en la pantalla de inicio del iPhone, la app guarda lo suyo aparte de Safari.',
+  privacyHelp: 'Ayuda de {vendor}',
+  newTab: '(se abre en otra pestaña)',
+  saveModelErase: 'También puedes borrarla en {privacy}.',
 };
 
 export type Messages = Record<keyof typeof es, string>;

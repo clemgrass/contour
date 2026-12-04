@@ -111,6 +111,22 @@ test.describe('desktop', () => {
     ).toBeFocused();
   });
 
+  // Un enlace a #privacidad suma un paso al historial sin foto: no es un
+  // "atrás" y no cambia la foto a la vista (#75, revisión final).
+  test('the privacy link keeps the open photo', async ({ page }) => {
+    await start(page, '/', 'a.png', 'b.png');
+    await allReady(page, 2);
+    await row(page, 'b.png').click();
+    await expect(page.getByRole('heading', { name: 'b.png' })).toBeAttached();
+    await page
+      .getByRole('banner')
+      .getByRole('link', { name: 'Privacidad' })
+      .click();
+    await expect(page).toHaveURL(/#privacidad$/);
+    await expect(page.getByRole('heading', { name: 'b.png' })).toBeAttached();
+    await expect(page.getByRole('heading', { name: 'a.png' })).toHaveCount(0);
+  });
+
   test('a single photo shows no batch column', async ({ page }) => {
     await start(page, '/', 'a.png');
     await expect(
@@ -131,8 +147,25 @@ test.describe('mobile', () => {
   // Solo en el proyecto de celular (Pixel 7, 412 px).
   test.skip(({ isMobile }) => !isMobile, 'Solo en celular');
 
-  const list = (page: Page) => page.getByRole('list');
+  // En `main`: la sección de privacidad también tiene listas (#75).
+  const list = (page: Page) => page.getByRole('main').getByRole('list');
   const back = (page: Page) => page.getByRole('button', { name: 'Lote' });
+
+  test('the privacy link in the save question keeps the photo open', async ({
+    page,
+  }) => {
+    await start(page, '/?fake=slow', 'a.png', 'b.png');
+    await allReady(page, 2, true);
+    await row(page, 'b.png').click();
+    await expect(back(page)).toBeVisible();
+    await page
+      .getByRole('region', { name: 'Guardar la calidad' })
+      .getByRole('link', { name: 'Privacidad' })
+      .click();
+    await expect(page).toHaveURL(/#privacidad$/);
+    await expect(back(page)).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'b.png' })).toBeAttached();
+  });
 
   test('shows the list first and opens a photo', async ({ page }) => {
     await start(page, '/', 'a.png', 'b.png', 'c.png');

@@ -37,7 +37,6 @@ Prioridades: primero diseño y rendimiento (tiene que verse muy bien y andar en 
 - Identificadores de código en inglés. Comentarios en español.
 
 ### Herramientas
-- Crea y edita archivos con las herramientas de edición, no con scripts de shell.
 - No salgas de la carpeta del proyecto ni toques otros repos. Si para probar hace falta otra pieza, se corre, no se edita.
 - Lo que creas para probar queda versionado o documentado.
 - Nada del proyecto depende de una persona, de su cuenta ni de su máquina.

@@ -15,9 +15,12 @@ strictDepBuilds: true
 # cuando wrangler traiga un ws corregido (issue 60).
 overrides:
   'miniflare>ws': 8.23.0
-# cross-spawn < 7.1.0 (vía ESLint): inyección de comandos solo en Windows
-# (GHSA-ghv9-86vm-4v8m). La 7.1.0 cumple los 7 días el 2026-12-05: ese día
-# se actualiza y se quita esta excepción (issue 60).
+# cross-spawn < 7.1.0 (vía ESLint): inyección de comandos
+# (GHSA-ghv9-86vm-4v8m) y de argumentos (GHSA-m6qr-m48x-3xhh, desde el
+# 2026-12-04), las dos solo en Windows. La 7.1.0 corrige ambas y cumple los
+# 7 días el 2026-12-05: ese día se actualiza y se quitan las dos excepciones
+# (issue 60; decisión del usuario, 2026-12-04).
 audit:
   ignore:
     - GHSA-ghv9-86vm-4v8m
+    - GHSA-m6qr-m48x-3xhh

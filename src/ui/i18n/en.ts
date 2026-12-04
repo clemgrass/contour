@@ -121,4 +121,36 @@ export const en: Messages = {
   redo: 'Redo',
   redoWith: 'Redo with…',
   redoOther: 'Redo with another quality',
+  // Sección de privacidad (#75, docs/specs/2026-12-03-privacidad.md).
+  privacyTitle: 'Privacy',
+  privacyPhotosTitle: 'Your photos never leave your device.',
+  privacyPhotosBody:
+    "Contour removes the background in your browser. We don't upload, keep or see your photos.",
+  privacyStoredTitle: 'What your browser keeps:',
+  privacyStoredSaved:
+    "if you chose “Save”, the quality you downloaded, so you don't download it again, and the page, so you can use it offline;",
+  privacyStoredPrefs:
+    'your theme, your language, your answer to “Save” and whether we already offered to install Contour.',
+  privacyStoredEnd:
+    'Nothing else. Your browser may delete the quality on its own if it runs low on space; then it downloads again.',
+  privacyTrackingTitle: 'No analytics, no cookies.',
+  privacyTrackingBody: "We don't track who uses Contour.",
+  privacyMetadataTitle: 'The PNG has no metadata.',
+  privacyMetadataBody:
+    "Your photo's location and camera details don't carry over to the result.",
+  privacyHostTitle: 'What the host sees.',
+  privacyHostBody:
+    'Cloudflare serves the page. If a request to the site fails, your browser may report the error to Cloudflare, without your photos.',
+  privacyCodeTitle: 'Open source.',
+  privacyCodeBody: 'Contour is open source, under the MIT license:',
+  privacyCodeLink: 'see the code',
+  privacyLicensesTitle: 'Third-party licenses:',
+  privacyEraseTitle: "How to delete what's stored",
+  privacyEraseIntro:
+    "To delete it yourself, delete Contour's cookies and site data in your browser:",
+  privacyEraseIos:
+    'If you added Contour to your iPhone Home Screen, the app keeps its own data, separate from Safari.',
+  privacyHelp: '{vendor} Help',
+  newTab: '(opens in a new tab)',
+  saveModelErase: 'You can also delete it in {privacy}.',
 };

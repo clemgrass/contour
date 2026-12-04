@@ -74,6 +74,41 @@ test.describe('English browser', () => {
       .toBe('rgb(0, 0, 0)');
   });
 
+  // El aviso va fijo abajo: al final de la página no tapa la sección de
+  // privacidad (#75).
+  for (const size of ['13px', '40px'] as const) {
+    test(`leaves the end of the page readable (text ${size})`, async ({
+      page,
+    }) => {
+      await page.goto('/');
+      // Con texto grande el aviso ocupa dos líneas: el espacio que deja
+      // tiene que crecer con él (revisión final).
+      // Con `style`: la CSP no deja agregar una hoja en línea.
+      const hint = page.getByRole('complementary', { name: HINT_EN });
+      await expect(hint).toBeVisible();
+      await hint.evaluate((element: HTMLElement, value) => {
+        element.style.setProperty('font-size', value, 'important');
+      }, size);
+      const last = page
+        .getByRole('region', { name: 'Privacidad' })
+        .locator(':scope > :last-child');
+      // El alto del aviso se mide en el cuadro siguiente: lo que queda al
+      // bajar hasta el final, cuando ya se midió.
+      await expect
+        .poll(async () => {
+          await page.evaluate(() =>
+            window.scrollTo(0, document.documentElement.scrollHeight),
+          );
+          const lastBox = await last.boundingBox();
+          const hintBox = await hint.boundingBox();
+          if (!lastBox || !hintBox) return Infinity;
+          return lastBox.y + lastBox.height - hintBox.y;
+        })
+        .toBeLessThanOrEqual(0);
+      await expect(last).toBeInViewport();
+    });
+  }
+
   for (const scheme of ['light', 'dark'] as const) {
     test(`has no accessibility violations with the hint (${scheme})`, async ({
       page,

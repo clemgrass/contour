@@ -6,12 +6,13 @@ import { offlineCacheName, precacheList } from '../scripts/offline.ts';
 // (#53, docs/specs/2026-12-03-sin-conexion.md, "Qué guarda").
 
 describe('precacheList', () => {
-  it('keeps the pages, theme.js and the assets, and nothing else', () => {
+  it('keeps the pages, theme.js, the assets and the licenses, and nothing else', () => {
     expect(
       precacheList([
         'index.html',
         'en/index.html',
         'theme.js',
+        'licencias.txt',
         'assets/index-Ab.js',
         'assets/ort-wasm-simd-threaded-Cd.wasm',
         'modelo/abc/0.bin',
@@ -27,6 +28,7 @@ describe('precacheList', () => {
       '/assets/index-Ab.js',
       '/assets/ort-wasm-simd-threaded-Cd.wasm',
       '/en/',
+      '/licencias.txt',
       '/theme.js',
     ]);
   });
