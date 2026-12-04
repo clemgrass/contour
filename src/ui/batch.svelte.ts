@@ -18,6 +18,7 @@ import {
 } from '../segmentation';
 import { nextQueued, recomposeOrder } from './batch';
 import { createBatchLock, type BatchLock } from './batch-lock';
+import { createCrashMark, type CrashMark } from './crash-mark';
 import {
   nextStatus,
   overallProgress,
@@ -87,6 +88,8 @@ export interface SessionDeps {
   // El bloqueo del lote (#76): se toma antes de procesar y se suelta cuando
   // no queda nada que correr. Sin él, no se bloquea nada.
   batchLock?: BatchLock;
+  // La marca de caída (#77). Sin ella, no se marca nada.
+  crashMark?: CrashMark;
 }
 
 function onPageHidden(listener: () => void) {
@@ -128,6 +131,7 @@ export function createBatch(
     loadSegmenter,
     createComposer,
     batchLock: createBatchLock(),
+    crashMark: createCrashMark(),
   },
 ) {
   let items = $state<BatchPhoto[]>([]);
@@ -306,6 +310,18 @@ export function createBatch(
     });
   }
 
+  // La marca de caída (#77) mientras se procesa la foto: si la pestaña se
+  // cae, la próxima carga avisa. Se quita por cualquier salida.
+  async function marked(id: number) {
+    const photo = find(id);
+    const stop = photo ? deps.crashMark?.start(photo.quality) : undefined;
+    try {
+      await process(id);
+    } finally {
+      stop?.();
+    }
+  }
+
   async function process(id: number) {
     const photo = find(id);
     const file = files.get(id);
@@ -476,7 +492,7 @@ export function createBatch(
     // un lote espera a que termine un borrado (#76). Esperarlo es un paso
     // asíncrono: si entretanto cambió el turno (por ejemplo, otra calidad),
     // esta vuelta ya no procesa. Sin bloqueo, arranca de inmediato.
-    const start = () => (mine === turn ? process(id) : undefined);
+    const start = () => (mine === turn ? marked(id) : undefined);
     const run = deps.batchLock
       ? deps.batchLock.acquire().then(start)
       : Promise.resolve(start());
