@@ -11,6 +11,7 @@ import {
 import {
   loadSegmenter,
   type ModelError,
+  type ModelState,
   type Quality,
   type Result,
   type SegmentError,
@@ -67,6 +68,15 @@ export interface BatchPhoto {
   // Hay un PNG con otro fondo en camino.
   composing: boolean;
   downloaded: boolean;
+}
+
+// Lo que el diagnóstico (#78) sabe de una foto: su tamaño y la excepción
+// que causó su error, si hubo una.
+export interface PhotoDetails {
+  width: number | null;
+  height: number | null;
+  bytes: number;
+  cause: unknown;
 }
 
 export interface SessionDeps {
@@ -149,6 +159,9 @@ export function createBatch(
   const controllers = new Map<number, AbortController>();
   // Las composiciones que fallaron con un fondo: no se reintentan en bucle.
   const failedWith = new Map<number, string>();
+  // Para "Copiar diagnóstico" (#78): el tamaño de cada foto y la excepción
+  // que causó su error. Nunca la foto ni su nombre.
+  const details = new Map<number, PhotoDetails>();
   /* eslint-enable svelte/prefer-svelte-reactivity */
   // El armado adelantado (52b) con su propio controlador: se corta cuando
   // el lote deja esa calidad (revisión final).
@@ -159,6 +172,8 @@ export function createBatch(
   let segmenter: Promise<Segmenter | null> | null = null;
   // El último error al cargar el motor, para "Copiar diagnóstico" (#30).
   let lastEngineError: unknown = null;
+  // El motor ya cargado, para leer su estado sin esperar (#78).
+  let loaded: Segmenter | null = null;
   const online = deps.online ?? (() => navigator.onLine);
   const now = deps.now ?? (() => performance.now());
   // Las veces que la página se ocultó: con la pestaña atrás el celular la
@@ -227,7 +242,11 @@ export function createBatch(
     photo.progress = overallProgress(photo.steps, { step, fraction });
   }
 
-  function fail(photo: BatchPhoto, error: PhotoError) {
+  // `cause`: lo que se lanzó, para el diagnóstico. Un error esperado no
+  // trae causa.
+  function fail(photo: BatchPhoto, error: PhotoError, cause: unknown = null) {
+    const detail = details.get(photo.id);
+    if (detail) detail.cause = cause;
     photo.status = nextStatus(photo.status, 'fail');
     photo.error = error;
   }
@@ -240,6 +259,7 @@ export function createBatch(
     photo: BatchPhoto,
     kind: ModelError['kind'] | SegmentError['kind'],
     loading = false,
+    cause: unknown = null,
   ) {
     switch (kind) {
       case 'offline':
@@ -262,7 +282,7 @@ export function createBatch(
       // `aborted` no llega aquí: la foto ya se quitó o volvió a la cola.
       case 'aborted':
       case 'unexpected':
-        fail(photo, { kind: 'unexpected' });
+        fail(photo, { kind: 'unexpected' }, cause);
         return;
     }
   }
@@ -287,6 +307,7 @@ export function createBatch(
       })
       .then((engine) => {
         if (engine === null && segmenter === attempt) segmenter = null;
+        if (engine !== null) loaded = engine;
         return engine;
       });
     return attempt;
@@ -349,9 +370,9 @@ export function createBatch(
       let read: Awaited<ReturnType<SessionDeps['readPhoto']>>;
       try {
         read = await deps.readPhoto(file);
-      } catch {
+      } catch (error) {
         // Inesperado: se atrapa en el borde y se explica (ADR 0005).
-        if (!signal.aborted) fail(photo, { kind: 'unexpected' });
+        if (!signal.aborted) fail(photo, { kind: 'unexpected' }, error);
         return;
       }
       if (signal.aborted) {
@@ -360,6 +381,11 @@ export function createBatch(
       }
       if (!read.ok) return fail(photo, read.error);
       bitmap = read.value.bitmap;
+      const detail = details.get(id);
+      if (detail) {
+        detail.width = bitmap.width;
+        detail.height = bitmap.height;
+      }
       try {
         const preview = await resized(bitmap, PREVIEW_MAX);
         if (signal.aborted) {
@@ -377,9 +403,9 @@ export function createBatch(
         }
         photo.thumb?.close();
         photo.thumb = thumb;
-      } catch {
+      } catch (error) {
         bitmap.close();
-        if (!signal.aborted) fail(photo, { kind: 'unexpected' });
+        if (!signal.aborted) fail(photo, { kind: 'unexpected' }, error);
         return;
       }
     } finally {
@@ -398,7 +424,8 @@ export function createBatch(
       if (signal.aborted) return;
       // Sin conexión, el import() del motor tampoco llega: pausa.
       if (engine === null) {
-        return failEngine(photo, online() ? 'unexpected' : 'offline');
+        if (!online()) return failEngine(photo, 'offline');
+        return failEngine(photo, 'unexpected', false, lastEngineError);
       }
 
       const { quality } = photo;
@@ -424,7 +451,10 @@ export function createBatch(
           signal,
         );
         if (signal.aborted) return;
-        if (!prepared.ok) return failEngine(photo, prepared.error.kind, true);
+        if (!prepared.ok) {
+          const { kind, message } = prepared.error;
+          return failEngine(photo, kind, true, message ?? null);
+        }
       }
 
       photo.status = nextStatus(photo.status, 'start');
@@ -444,7 +474,10 @@ export function createBatch(
       // El worker decodifica su propia copia: esta ya no hace falta.
       release();
       if (signal.aborted) return;
-      if (!mask.ok) return failEngine(photo, mask.error.kind);
+      if (!mask.ok) {
+        const { kind, message } = mask.error;
+        return failEngine(photo, kind, false, message ?? null);
+      }
 
       // Compone y codifica antes de marcarla lista.
       masks.set(id, mask.value);
@@ -463,8 +496,8 @@ export function createBatch(
       }
       // Si el fondo cambió mientras componía, se pone al día.
       void recomposeAll();
-    } catch {
-      if (!signal.aborted) fail(photo, { kind: 'unexpected' });
+    } catch (error) {
+      if (!signal.aborted) fail(photo, { kind: 'unexpected' }, error);
     } finally {
       // También si el motor lanza: el intervalo nunca queda corriendo.
       clearInterval(ticker);
@@ -603,6 +636,8 @@ export function createBatch(
     const ofQuality = isQualityError(photo.error);
     if (!ofQuality && kind !== 'unexpected' && kind !== 'out-of-memory') return;
     photo.status = nextStatus(photo.status, 'retry');
+    const detail = details.get(id);
+    if (detail) detail.cause = null;
     requeueAtEnd(photo, ofQuality);
   }
 
@@ -668,6 +703,12 @@ export function createBatch(
       for (const file of Array.from(list)) {
         const id = ++nextId;
         files.set(id, file);
+        details.set(id, {
+          width: null,
+          height: null,
+          bytes: file.size,
+          cause: null,
+        });
         items.push({
           id,
           name: file.name,
@@ -699,6 +740,7 @@ export function createBatch(
       files.delete(id);
       masks.delete(id);
       failedWith.delete(id);
+      details.delete(id);
       if (selectedId === id) selectedId = null;
       if (items.length === 0) reset();
       if (runningId === id) {
@@ -767,6 +809,20 @@ export function createBatch(
     },
     get lastEngineError() {
       return lastEngineError;
+    },
+    // Para "Copiar diagnóstico" (#78): una copia, para que nadie la cambie.
+    detailsOf(id: number): PhotoDetails | null {
+      const detail = details.get(id);
+      return detail ? { ...detail } : null;
+    },
+    // Los hilos del motor cargado, si los informa.
+    get engineThreads(): number | null {
+      const threads = (loaded as { threads?: unknown } | null)?.threads;
+      return typeof threads === 'number' ? threads : null;
+    },
+    // El estado de una calidad en el motor; null sin motor cargado.
+    qualityState(quality: Quality): ModelState | null {
+      return loaded?.status(quality) ?? null;
     },
     // No hubo espacio para guardar la calidad: la interfaz muestra una nota.
     get storageFull() {
