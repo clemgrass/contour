@@ -46,6 +46,10 @@
       </svg>
     </button>
   </aside>
+  <!-- Al final de la página, el alto del aviso: lo último (la sección de
+  privacidad, #75) queda sobre él. Está debajo de todo, así que aparecer no
+  mueve nada a la vista. -->
+  <div class="space" aria-hidden="true"></div>
 {/if}
 
 <style>
@@ -67,6 +71,12 @@
     background: var(--surface);
     font-size: 13px;
     animation: hint-in var(--dur-base) var(--ease-out);
+  }
+
+  /* 50 px del aviso (botón de 32, padding de 8 + 8 y borde de 1 + 1), su
+     margen de abajo y uno de separación. */
+  .space {
+    height: calc(50px + 2 * var(--gutter));
   }
 
   a {

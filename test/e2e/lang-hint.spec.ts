@@ -74,6 +74,25 @@ test.describe('English browser', () => {
       .toBe('rgb(0, 0, 0)');
   });
 
+  // El aviso va fijo abajo: al final de la página no tapa la sección de
+  // privacidad (#75).
+  test('leaves the end of the page readable', async ({ page }) => {
+    await page.goto('/');
+    const hint = page.getByRole('complementary', { name: HINT_EN });
+    await expect(hint).toBeVisible();
+    await page.evaluate(() =>
+      window.scrollTo(0, document.documentElement.scrollHeight),
+    );
+    const last = page
+      .getByRole('region', { name: 'Privacidad' })
+      .locator(':scope > :last-child');
+    await expect(last).toBeInViewport();
+    const lastBox = await last.boundingBox();
+    const hintBox = await hint.boundingBox();
+    if (!lastBox || !hintBox) throw new Error('Sin caja');
+    expect(lastBox.y + lastBox.height).toBeLessThanOrEqual(hintBox.y);
+  });
+
   for (const scheme of ['light', 'dark'] as const) {
     test(`has no accessibility violations with the hint (${scheme})`, async ({
       page,

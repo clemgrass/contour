@@ -131,7 +131,8 @@ test.describe('mobile', () => {
   // Solo en el proyecto de celular (Pixel 7, 412 px).
   test.skip(({ isMobile }) => !isMobile, 'Solo en celular');
 
-  const list = (page: Page) => page.getByRole('list');
+  // En `main`: la sección de privacidad también tiene listas (#75).
+  const list = (page: Page) => page.getByRole('main').getByRole('list');
   const back = (page: Page) => page.getByRole('button', { name: 'Lote' });
 
   test('shows the list first and opens a photo', async ({ page }) => {
