@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { t, type Lang } from './i18n';
   import { writePref } from './prefs';
+  import { jumpTo } from './jump';
   import { privacyId } from './privacy';
   import { pagePath } from './seo';
   import ThemeToggle from './ThemeToggle.svelte';
@@ -29,7 +30,13 @@
   <span class="actions">
     {@render chip?.()}
     <!-- Solo en escritorio (spec visual); en el celular está el candado. -->
-    <a class="nav" href="#{privacyId(lang)}">{t(lang).privacyTitle}</a>
+    <a
+      class="nav"
+      href="#{privacyId(lang)}"
+      onclick={(event) => jumpTo(event, privacyId(lang))}
+    >
+      {t(lang).privacyTitle}
+    </a>
     <!-- Un enlace a la otra versión, nunca una redirección (ADR 0019). -->
     <a
       class="chip"

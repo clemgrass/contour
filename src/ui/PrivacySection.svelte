@@ -18,7 +18,13 @@
   <a {href} target="_blank" rel="noopener noreferrer">{text}<span class="sr-only">{` ${messages.newTab}`}</span></a>
 {/snippet}
 
-<section class="privacy" id={privacyId(lang)} aria-labelledby={titleId}>
+<!-- tabindex -1: jumpTo le da el foco, como un ancla. -->
+<section
+  class="privacy"
+  id={privacyId(lang)}
+  aria-labelledby={titleId}
+  tabindex="-1"
+>
   <h2 id={titleId}>{messages.privacyTitle}</h2>
 
   <p>

@@ -28,6 +28,7 @@
   import { installPrompt } from './install/prompt';
   import InstallOffer from './InstallOffer.svelte';
   import PrivacySection from './PrivacySection.svelte';
+  import { jumpTo } from './jump';
   import { privacyId } from './privacy';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
@@ -456,7 +457,11 @@ el celular. Cada uno se oculta en el ancho del otro. -->
           measured={batch.measured}
           bind:selected={quality}
         />
-        <a class="privacy" href="#{privacyId(lang)}">
+        <a
+          class="privacy"
+          href="#{privacyId(lang)}"
+          onclick={(event) => jumpTo(event, privacyId(lang))}
+        >
           <svg
             width="13"
             height="13"
