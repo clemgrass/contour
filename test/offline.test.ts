@@ -13,6 +13,8 @@ describe('precacheList', () => {
         'en/index.html',
         'theme.js',
         'licencias.txt',
+        'privacidad/index.html',
+        'en/privacy/index.html',
         'assets/index-Ab.js',
         'assets/ort-wasm-simd-threaded-Cd.wasm',
         'modelo/abc/0.bin',
@@ -28,7 +30,9 @@ describe('precacheList', () => {
       '/assets/index-Ab.js',
       '/assets/ort-wasm-simd-threaded-Cd.wasm',
       '/en/',
+      '/en/privacy/',
       '/licencias.txt',
+      '/privacidad/',
       '/theme.js',
     ]);
   });

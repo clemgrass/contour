@@ -155,6 +155,16 @@ export const es = {
   privacyHelp: 'Ayuda de {vendor}',
   newTab: '(se abre en otra pestaña)',
   saveModelErase: 'También puedes borrarla en {privacy}.',
+  // Privacidad en su propia página (#80, docs/specs/2026-12-04-pagina-privacidad.md).
+  privacyMetaTitle: 'Privacidad · Contour',
+  privacyMetaDescription:
+    'Qué hace Contour con tus fotos, qué guarda tu navegador y cómo borrarlo. Todo ocurre en tu equipo.',
+  privacyBack: 'Volver a Contour',
+  leaveTitle: '¿Salir a Privacidad?',
+  leaveBody:
+    'Se perderán tus fotos y todo su progreso, también las que están en cola. Descarga antes las que quieras conservar.',
+  leaveYes: 'Salir',
+  leaveNo: 'Quedarme',
 };
 
 export type Messages = Record<keyof typeof es, string>;

@@ -28,6 +28,48 @@ describe('pagePath and pageUrl', () => {
     expect(pagePath('en')).toBe('/en/');
     expect(pageUrl('en', ORIGIN)).toBe(`${ORIGIN}/en/`);
   });
+
+  // Privacidad en su propia página (#80).
+  it('puts the privacy page in each language', () => {
+    expect(pagePath('es', 'privacy')).toBe('/privacidad/');
+    expect(pagePath('en', 'privacy')).toBe('/en/privacy/');
+    expect(pageUrl('es', ORIGIN, 'privacy')).toBe(`${ORIGIN}/privacidad/`);
+  });
+});
+
+describe('seoHead of the privacy page', () => {
+  it.each([
+    ['es', `${ORIGIN}/privacidad/`, 'Privacidad · Contour'],
+    ['en', `${ORIGIN}/en/privacy/`, 'Privacy · Contour'],
+  ] as const)(
+    'points to itself, with its own title (%s)',
+    (lang, url, title) => {
+      const head = seoHead(lang, ORIGIN, 'privacy');
+      expect(links(head, 'canonical').get('canonical')).toBe(url);
+      expect(meta(head, 'og:url')).toBe(url);
+      expect(head).toContain(`<title>${title}</title>`);
+      expect(meta(head, 'og:title')).toBe(title);
+    },
+  );
+
+  it('lists the privacy pages as alternates, with x-default to English', () => {
+    const expected = new Map([
+      ['es', `${ORIGIN}/privacidad/`],
+      ['en', `${ORIGIN}/en/privacy/`],
+      ['x-default', `${ORIGIN}/en/privacy/`],
+    ]);
+    expect(links(seoHead('es', ORIGIN, 'privacy'), 'alternate')).toEqual(
+      expected,
+    );
+  });
+
+  it('has its own description and no app JSON-LD', () => {
+    const head = seoHead('es', ORIGIN, 'privacy');
+    expect(meta(head, 'description')).toMatch(
+      /^Qué hace Contour con tus fotos/,
+    );
+    expect(head).not.toContain('application/ld+json');
+  });
 });
 
 describe('seoHead', () => {

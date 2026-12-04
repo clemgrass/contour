@@ -153,4 +153,14 @@ export const en: Messages = {
   privacyHelp: '{vendor} Help',
   newTab: '(opens in a new tab)',
   saveModelErase: 'You can also delete it in {privacy}.',
+  // Privacidad en su propia página (#80, docs/specs/2026-12-04-pagina-privacidad.md).
+  privacyMetaTitle: 'Privacy · Contour',
+  privacyMetaDescription:
+    'What Contour does with your photos, what your browser keeps and how to delete it. Everything happens on your device.',
+  privacyBack: 'Back to Contour',
+  leaveTitle: 'Leave for Privacy?',
+  leaveBody:
+    'Your photos and all their progress will be lost, including the ones in the queue. Download the ones you want to keep first.',
+  leaveYes: 'Leave',
+  leaveNo: 'Stay',
 };
