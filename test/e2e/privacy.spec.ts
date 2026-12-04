@@ -115,3 +115,13 @@ test('stays after the photos once there are photos', async ({ page }) => {
     expect(privacy.y).toBeGreaterThanOrEqual(main.y + main.height);
   }
 });
+
+test('serves the third-party licenses as text', async ({ request }) => {
+  const response = await request.get('/licencias.txt');
+  expect(response.status()).toBe(200);
+  expect(response.headers()['content-type']).toMatch(/^text\/plain/);
+  const body = await response.text();
+  expect(body).toContain('onnxruntime-web');
+  expect(body).toContain('MODNet');
+  expect(body).toBe(readFileSync('THIRD_PARTY_LICENSES', 'utf8'));
+});

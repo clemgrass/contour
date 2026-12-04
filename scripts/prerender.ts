@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
@@ -211,6 +211,10 @@ if (import.meta.main) {
       join(outDir, 'sitemap.xml'),
       sitemapXml(server.LANGS.map((lang) => origin + server.pagePath(lang))),
     );
+    // Las licencias de terceros, enlazadas desde la sección de privacidad
+    // (#75). Se copia en el build para no versionar dos veces el mismo
+    // archivo: THIRD_PARTY_LICENSES es el que revisa check-licenses.
+    copyFileSync('THIRD_PARTY_LICENSES', join(outDir, 'licencias.txt'));
     // Al final: la lista del service worker es lo que quedó en outDir (#53).
     await buildServiceWorker(outDir);
     console.log(`Prerender listo con el origen ${origin}`);
