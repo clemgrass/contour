@@ -89,6 +89,28 @@ describe('diagnosis', () => {
     expect(text).toContain('at decode ([foto]:1)');
   });
 
+  // Solo el mensaje y el stack vienen de afuera: las demás líneas las arma
+  // la app y nunca traen el nombre (revisión final).
+  it('keeps the fixed lines intact with a short name', () => {
+    const cause = new Error('falló 1.jpg');
+    const text = diagnosis(
+      input({
+        name: '1.jpg',
+        commit: '1'.repeat(40),
+        photo: { width: 1200, height: 1600, bytes: 1048576 },
+        cause,
+      }),
+    );
+    expect(text).toContain(`version: ${'1'.repeat(40)}\n`);
+    expect(text).toContain('photo: 1200x1600, 1048576 bytes');
+    expect(text).toContain('message: falló [foto]');
+  });
+
+  it('keeps the keys intact when the name is a key', () => {
+    const text = diagnosis(input({ name: 'photo.png' }));
+    expect(text).toContain('\nphoto: 1200x800, 1234 bytes');
+  });
+
   it('does not erase text when the name is empty or has no stem', () => {
     const cause = new Error('boom');
     expect(diagnosis(input({ name: '', cause }))).toContain('message: boom');

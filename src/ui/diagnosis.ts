@@ -42,16 +42,20 @@ export function diagnosis(input: DiagnosisInput): string {
     `quality: ${input.quality} (${input.qualityState})`,
     `error: ${input.error}`,
   ];
+  // Solo el mensaje y el stack vienen de afuera y pueden traer el nombre.
+  // Las demás líneas las arma la app: ahí un nombre corto como "1.jpg"
+  // borraría parte del commit o de los tamaños (revisión final).
+  const clean = (text: string) => withoutName(text, input.name);
   if (cause instanceof Error) {
-    lines.push(`message: ${cause.message}`);
-    if (cause.stack) lines.push(`stack: ${cause.stack}`);
+    lines.push(`message: ${clean(cause.message)}`);
+    if (cause.stack) lines.push(`stack: ${clean(cause.stack)}`);
   } else if (cause !== null && cause !== undefined) {
-    lines.push(`message: ${describe(cause)}`);
+    lines.push(`message: ${clean(describe(cause))}`);
   }
   lines.push(
     `photo: ${photo.width ?? '?'}x${photo.height ?? '?'}, ${photo.bytes} bytes`,
   );
-  return withoutName(lines.join('\n'), input.name);
+  return lines.join('\n');
 }
 
 // Lo que se lanzó sin ser un Error: un objeto va como JSON, no como

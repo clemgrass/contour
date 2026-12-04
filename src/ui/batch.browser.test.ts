@@ -1979,6 +1979,23 @@ describe('createBatch: diagnosis details', () => {
     expect(ctx.batch.detailsOf(ctx.idOf('a.png'))?.cause).toBe(error);
   });
 
+  // El worker de composición no informa la excepción: la causa dice al
+  // menos en qué etapa falló (revisión final).
+  it('names the stage when composing fails', async () => {
+    const ctx = setup(() => ({
+      compose: () =>
+        Promise.resolve({ ok: false, error: { kind: 'unexpected' } }),
+      dispose: () => {},
+    }));
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.detailsOf(ctx.idOf('a.png'))?.cause).toBe(
+      'compose failed',
+    );
+  });
+
   it('has no cause for an expected error', async () => {
     const ctx = setup();
     ctx.batch.add([file('a.png')], 'normal');

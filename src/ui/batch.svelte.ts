@@ -486,7 +486,11 @@ export function createBatch(
         if (done?.composed.ok) done.composed.value.preview.close();
         return;
       }
-      if (!done.composed.ok) return fail(photo, { kind: 'unexpected' });
+      // El worker de composición no informa la excepción: al menos se
+      // sabe la etapa (revisión final del #78).
+      if (!done.composed.ok) {
+        return fail(photo, { kind: 'unexpected' }, 'compose failed');
+      }
       setResult(photo, done.composed.value, done.used);
       photo.status = nextStatus(photo.status, 'finish');
       move(photo, 'ready', 1);

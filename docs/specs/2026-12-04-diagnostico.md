@@ -48,6 +48,10 @@ photo: <ancho>x<alto>, <bytes> bytes
 - **Si falta algo:** la caja de "Elegir fotos" muestra, en el mismo espacio, "Tu navegador no puede ejecutar Contour. Actualízalo o prueba con otro." / "Your browser can't run Contour. Update it or try another one.", como `role="alert"`. Sin botón para elegir fotos, y soltar archivos no hace nada. La lista de calidad se oculta.
 - **Fuera de alcance:** los navegadores sin módulos de JS (de 2017 o antes) no llegan a correr nada.
 
+## Ajustes tras la revisión final (decisiones de Claude, 2026-12-04)
+- **El nombre se borra en el mensaje y el stack, no en todo el texto.** Son las únicas líneas que vienen de afuera. Las demás las arma la app y nunca traen el nombre. Borrarlo en todas rompía el commit y los tamaños con un nombre corto: con `1.jpg`, `version: 4f09[foto]8e…`. La regla no cambia: el nombre nunca llega al diagnóstico.
+- **Si falla la composición**, la causa dice `compose failed`. El worker de composición no informa la excepción, y sin esto el diagnóstico quedaba sin mensaje.
+
 ## Restricciones
 - El diagnóstico no lleva la foto, su nombre ni nada que la identifique, salvo el ancho, el alto y el peso.
 - Nada sale del equipo: copiar va al portapapeles de la persona.
