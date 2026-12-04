@@ -1,6 +1,6 @@
 # Privacidad en su propia página (#80)
 
-Estado: propuesta, 2026-12-04.
+Estado: aprobada por el usuario, 2026-12-04.
 
 ## Qué y por qué
 El #75 (PR #79) puso la privacidad como una sección al final del inicio. El usuario decidió (2026-12-04) que tenga su propia página y que solo se lea ahí: el inicio queda enfocado en quitar el fondo. Va antes del #76, porque "Borrar" vivirá en esa página. Parte del #30.
