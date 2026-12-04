@@ -227,56 +227,8 @@ test('keeps the open photo when the window gets narrow', async ({
   await expect(column(page).getByRole('listitem')).toHaveCount(3);
 });
 
-// INP ≤ 200 ms también durante un lote (ADR 0011). Se miden los eventos de
-// la persona con PerformanceObserver mientras el lote avanza.
-test('keeps INP under 200 ms during a batch of 10', async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, 'La columna de escritorio deja tocar filas y fondos');
-  test.setTimeout(90_000);
-  await page.goto('/?fake=slow');
-  await page.evaluate(() => {
-    const durations: number[] = [];
-    Object.assign(window, { durations });
-    // `durationThreshold` es de Event Timing y no está en los tipos de TS.
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries()) durations.push(entry.duration);
-    }).observe({
-      type: 'event',
-      buffered: true,
-      durationThreshold: 16,
-    } as PerformanceObserverInit);
-  });
-  const names = Array.from({ length: 10 }, (_, i) => `${'abcdefghij'[i]}.png`);
-  await emptyChooser(page)
-    .first()
-    .setInputFiles(photos(...names));
-
-  // Mientras avanza: tocar filas y cambiar el fondo, que recompone las listas.
-  const swatches = ['Blanco', 'Negro', 'Gris claro', 'Transparente'];
-  for (let done = 1; done <= 3; done++) {
-    await expect(column(page).getByText(`${done} de 10 listas`)).toBeVisible({
-      timeout: 15_000,
-    });
-    for (const name of names.slice(0, 4)) await row(page, name).click();
-    await row(page, 'a.png').click();
-    for (const swatch of swatches) {
-      await page.getByRole('radio', { name: swatch }).check();
-    }
-    // "Guardar todo" arma el ZIP en el hilo principal: solo junta Blobs.
-    const download = page.waitForEvent('download');
-    // "Guardar todo", no el "Guardar" de la pregunta de la calidad.
-    await page.getByRole('button', { name: /^Guardar \d/ }).click();
-    await download;
-  }
-
-  const worst = await page.evaluate(() =>
-    Math.max(0, ...(window as unknown as { durations: number[] }).durations),
-  );
-  console.log(`Peor evento durante el lote: ${worst} ms`);
-  expect(worst).toBeLessThanOrEqual(200);
-});
+// INP ≤ 200 ms durante un lote: test/e2e/timing/inp.spec.ts, que corre sin
+// otros navegadores en paralelo.
 
 // El aviso al salir cuenta todo el lote: también las fotos en cola, y no
 // solo la que se ve (spec de la app, "Salir de la página").
