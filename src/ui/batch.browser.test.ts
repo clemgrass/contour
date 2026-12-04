@@ -1056,6 +1056,18 @@ describe('createBatch: engine errors', () => {
     expect(ctx.batch.paused).toBe(false);
   });
 
+  // En pausa no se escribe nada: el bloqueo del lote se suelta, y se pide de
+  // nuevo al reanudar (#76).
+  it('lets go of the batch lock while paused and asks again on resume', async () => {
+    const lock = { acquire: vi.fn(() => Promise.resolve()), release: vi.fn() };
+    const ctx = await pausedBy('offline', { batchLock: lock });
+    await vi.waitFor(() => expect(lock.release).toHaveBeenCalled());
+    const asked = lock.acquire.mock.calls.length;
+    ctx.batch.reconnected();
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([61]));
+    expect(lock.acquire.mock.calls.length).toBeGreaterThan(asked);
+  });
+
   it('online does not resume a download-failed pause', async () => {
     const ctx = await pausedBy('download-failed');
     ctx.batch.reconnected();

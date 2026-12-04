@@ -71,6 +71,16 @@ describe('createBatchLock', () => {
     expect(held()).toBe(0);
   });
 
+  // Chrome con los datos del sitio bloqueados rechaza la Locks API: el lote
+  // sigue, sin bloqueo (revisión del #76).
+  it('works when the browser refuses the lock', async () => {
+    const lock = createBatchLock({
+      request: () =>
+        Promise.reject(new DOMException('Denegado', 'SecurityError')),
+    });
+    await expect(lock.acquire()).resolves.toBeUndefined();
+  });
+
   it('works without Web Locks', async () => {
     const lock = createBatchLock(null);
     await expect(lock.acquire()).resolves.toBeUndefined();

@@ -70,23 +70,31 @@ export async function batchBusy(
 }
 
 // Primero la respuesta: las otras pestañas se enteran y dejan de guardar.
+// Después, el modelo y la copia sin conexión: si uno falla, el otro se borra
+// igual.
 export async function eraseStored(
   deps: EraseDeps,
 ): Promise<'done' | 'busy' | 'failed'> {
   const erase = async () => {
-    try {
-      deps.forgetAnswer();
-      await deps.clearModels();
-      await deps.forgetOffline();
-      return 'done' as const;
-    } catch {
-      return 'failed' as const;
-    }
+    deps.forgetAnswer();
+    const results = await Promise.allSettled([
+      deps.clearModels(),
+      deps.forgetOffline(),
+    ]);
+    return results.every((result) => result.status === 'fulfilled')
+      ? ('done' as const)
+      : ('failed' as const);
   };
   if (!deps.locks) return erase();
-  return deps.locks.request(
-    BATCH_LOCK,
-    { mode: 'exclusive', ifAvailable: true },
-    (lock) => (lock ? erase() : ('busy' as const)),
-  );
+  try {
+    return await deps.locks.request(
+      BATCH_LOCK,
+      { mode: 'exclusive', ifAvailable: true },
+      (lock) => (lock ? erase() : ('busy' as const)),
+    );
+  } catch {
+    // El navegador niega la Locks API (datos del sitio bloqueados): se borra
+    // sin revisar otras pestañas, como sin Web Locks.
+    return erase();
+  }
 }

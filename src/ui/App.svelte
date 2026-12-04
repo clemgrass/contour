@@ -99,8 +99,11 @@
       batch.setSaveModel(saveAnswer);
       return;
     }
-    // "Borrar" en la página de privacidad (#76): deja de guardar, borra lo
-    // que tenía el motor y vuelve a preguntar con la próxima descarga.
+    forgetSaved();
+  }
+  // "Borrar" en la página de privacidad (#76): deja de guardar, borra lo que
+  // tenía el motor y vuelve a preguntar con la próxima descarga.
+  function forgetSaved() {
     batch.forgetStored();
     promptQuality = null;
   }
@@ -339,6 +342,13 @@
     if (!event.persisted) return;
     leaving = false;
     leaveFrom = null;
+    // De vuelta del bfcache (Inicio → Privacidad → "Borrar" → Atrás), el
+    // evento `storage` puede no haber llegado (revisión del #76).
+    if (saveAnswer !== null && readSaveModel() === null) {
+      saveAnswer = null;
+      void syncOffline(null);
+      forgetSaved();
+    }
   }
 
   // Aviso del navegador al salir con fotos en cola, en proceso o sin

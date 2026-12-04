@@ -43,10 +43,14 @@ export function createBatchLock(
       if (granted) return granted;
       const held = new Promise<void>((resolve) => (letGo = resolve));
       granted = new Promise<void>((resolve) => {
-        void locks.request(BATCH_LOCK, { mode: 'shared' }, () => {
-          resolve();
-          return held;
-        });
+        locks
+          .request(BATCH_LOCK, { mode: 'shared' }, () => {
+            resolve();
+            return held;
+          })
+          // Si el navegador niega la Locks API (datos del sitio bloqueados),
+          // el lote sigue sin bloqueo, como sin Web Locks.
+          .catch(() => resolve());
       });
       return granted;
     },

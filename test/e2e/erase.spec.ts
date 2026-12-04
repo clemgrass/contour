@@ -130,6 +130,27 @@ test('Cancelar and Esc erase nothing', async ({ page }) => {
   expect((await state(page)).answer).toBe('no');
 });
 
+// Al volver a la pestaña se lee de nuevo: lo guardado pudo cambiar en el
+// inicio (revisión del #76).
+const comeBack = (page: Page) =>
+  page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+
+test('reads again when you come back to the tab', async ({ page }) => {
+  await page.goto(PRIVACY);
+  await expect(stored(page)).toHaveText(
+    'No hay nada guardado en este navegador.',
+  );
+  await page.evaluate(() => localStorage.setItem('contour:save-model', 'yes'));
+  await comeBack(page);
+  await expect(stored(page)).toContainText('Guardado en este navegador');
+  await eraseButton(page).click();
+  await dialog(page).getByRole('button', { name: 'Borrar' }).click();
+  await expect(stored(page)).toHaveText('Listo. No queda nada guardado.');
+  await page.evaluate(() => localStorage.setItem('contour:save-model', 'no'));
+  await comeBack(page);
+  await expect(stored(page)).toContainText('Guardado en este navegador');
+});
+
 test('says nothing is stored, without a button', async ({ page }) => {
   await page.goto(PRIVACY);
   await expect(stored(page)).toHaveText(
@@ -158,9 +179,14 @@ test('waits for a batch in another tab', async ({ page, context }) => {
     'Espera a que termine el lote en tu otra pestaña.',
   );
   // Con una sola foto, quitarla es "Cancelar".
+  // Mientras espera, la otra pestaña guardó algo más: al soltar el bloqueo,
+  // la línea lo cuenta.
+  await writeModel(home);
   await home.getByRole('button', { name: 'Cancelar' }).click();
   await expect(eraseButton(page)).toBeEnabled({ timeout: 5000 });
-  await expect(stored(page)).toContainText('Guardado en este navegador');
+  await expect(stored(page)).toHaveText(
+    /^Guardado en este navegador: [1-9]\d* MB\./,
+  );
 });
 
 test('another home tab forgets and asks again', async ({ page, context }) => {
@@ -212,4 +238,22 @@ test.describe('without JavaScript', () => {
       'También puedes borrarlo a mano',
     );
   });
+});
+
+// Inicio → Privacidad → "Borrar" → Atrás: el inicio vuelve del bfcache y
+// puede no recibir el evento `storage`. Playwright no deja probar el bfcache
+// de verdad (#80): se borra la respuesta en el mismo documento, que no
+// dispara `storage`, y se simula el `pageshow` (revisión del #76).
+test('a home page back from the bfcache asks again', async ({ page }) => {
+  await page.goto('/?fake=slow');
+  await page.evaluate(() => localStorage.setItem('contour:save-model', 'yes'));
+  await page.reload();
+  await page.evaluate(() => {
+    localStorage.removeItem('contour:save-model');
+    window.dispatchEvent(
+      new PageTransitionEvent('pageshow', { persisted: true }),
+    );
+  });
+  await page.locator('main input[type="file"]').first().setInputFiles(photo);
+  await expect(prompt(page)).toBeVisible();
 });

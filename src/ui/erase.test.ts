@@ -115,12 +115,26 @@ describe('eraseStored', () => {
     expect(steps).toEqual([]);
   });
 
-  it('fails when the model cannot be cleared', async () => {
-    const { deps } = fakeDeps({
+  // Lo que se pueda borrar se borra igual (revisión del #76).
+  it('fails when the model cannot be cleared, but forgets the rest', async () => {
+    const { deps, steps } = fakeDeps({
       clearModels: () =>
-        Promise.reject(new DOMException('No', 'NotAllowedError')),
+        Promise.reject(new DOMException('No', 'NoModificationAllowedError')),
     });
     expect(await eraseStored(deps)).toBe('failed');
+    expect(steps).toEqual(['answer', 'offline']);
+  });
+
+  it('erases without the lock when the browser refuses it', async () => {
+    const { deps, steps } = fakeDeps({
+      locks: {
+        request: () =>
+          Promise.reject(new DOMException('Denegado', 'SecurityError')),
+        query: () => Promise.resolve({ held: [], pending: [] }),
+      },
+    });
+    expect(await eraseStored(deps)).toBe('done');
+    expect(steps).toEqual(['answer', 'models', 'offline']);
   });
 
   it('erases without Web Locks', async () => {

@@ -80,6 +80,15 @@ Si algo falla (que no sea "no existía"): "No se pudo borrar todo. Prueba de nue
   - axe sin violaciones con la línea y con la confirmación.
 - **Capturas** en escritorio y celular.
 
+## Ajustes al construir y tras la revisión final (2026-12-04)
+- **Al terminar:** la línea dice "Listo. No queda nada guardado." y es la región viva. Al volver a la pestaña o recargar, pasa a "No hay nada guardado en este navegador.".
+- **Con un lote en otra pestaña:** el aviso reemplaza el texto del tamaño en la misma línea, para no mover la página.
+- **La línea se relee** al cargar, al volver a la pestaña y cada 2 s mientras el bloqueo está tomado. Así refleja lo que se guardó en otra pestaña.
+- **En pausa** (sin conexión, sin memoria) el lote suelta el bloqueo: no escribe nada. Lo pide de nuevo al reanudar.
+- **Si el navegador niega la Locks API** (por ejemplo, con los datos del sitio bloqueados), el lote sigue sin bloqueo y "Borrar" borra sin revisar otras pestañas, como sin Web Locks.
+- **Si falla una parte del borrado,** las otras se borran igual y se muestra el error.
+- **Al volver del bfcache,** el inicio relee la respuesta a "Guardar": el evento `storage` puede no haber llegado.
+
 ## Lo que queda a quien construya
 - La forma exacta de la API pública de `segmentation/` para borrar OPFS sin cargar el motor.
 - Si "Borrar" va con estilo de peligro o secundario (se revisa en la auditoría visual, #23).

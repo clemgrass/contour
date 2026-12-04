@@ -41,28 +41,26 @@
   });
   const showButton = $derived(phase === 'some' || phase === 'failed');
 
+  // Lo guardado puede cambiar en otra pestaña (una calidad nueva, un lote
+  // que termina): se lee al cargar, al volver a la pestaña y mientras espera
+  // el bloqueo. Durante un borrado no, para no pisar su resultado.
   async function refresh() {
-    if (!deps) return;
+    if (!deps || erasing) return;
     const [summary, held] = await Promise.all([
       readStored(deps),
       batchBusy(deps.locks).catch(() => false),
     ]);
+    if (erasing) return;
     busy = held;
     bytes = summary.bytes;
-    if (phase === 'loading' || phase === 'some' || phase === 'none') {
-      phase = summary.stored ? 'some' : 'none';
-    }
-  }
-
-  async function checkBusy() {
-    if (deps) busy = await batchBusy(deps.locks).catch(() => false);
+    phase = summary.stored ? 'some' : 'none';
   }
 
   onMount(() => {
     deps = browserEraseDeps();
     void refresh();
     const visible = () => {
-      if (document.visibilityState === 'visible') void checkBusy();
+      if (document.visibilityState === 'visible') void refresh();
     };
     document.addEventListener('visibilitychange', visible);
     return () => document.removeEventListener('visibilitychange', visible);
@@ -71,7 +69,7 @@
   // Mientras el lote de otra pestaña tiene el bloqueo, se revisa cada 2 s.
   $effect(() => {
     if (!busy) return;
-    const timer = setInterval(() => void checkBusy(), 2000);
+    const timer = setInterval(() => void refresh(), 2000);
     return () => clearInterval(timer);
   });
 
@@ -84,17 +82,22 @@
     confirming = false;
     if (!deps) return;
     erasing = true;
-    const result = await eraseStored(deps);
-    erasing = false;
-    // Lo que diga el bloqueo al tocar manda (spec, "Desactivado").
+    let result: Awaited<ReturnType<typeof eraseStored>>;
+    try {
+      result = await eraseStored(deps);
+    } finally {
+      erasing = false;
+    }
+    // Lo que diga el bloqueo al tocar manda (spec, "Desactivado"). El botón
+    // queda desactivado: el foco va a la línea, que dice por qué.
     if (result === 'busy') {
       busy = true;
       phase = 'some';
-      button?.focus();
+      line?.focus();
       return;
     }
     phase = result;
-    // El botón desaparece o se queda: el foco va al resultado.
+    // Si el botón desaparece, el foco va al resultado.
     if (result === 'done') line?.focus();
     else button?.focus();
   }
