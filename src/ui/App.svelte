@@ -27,7 +27,7 @@
   } from './install/offer';
   import { installPrompt } from './install/prompt';
   import InstallOffer from './InstallOffer.svelte';
-  import LeaveDialog from './LeaveDialog.svelte';
+  import ConfirmDialog from './ConfirmDialog.svelte';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
@@ -94,8 +94,18 @@
     }
     if (event.key !== 'contour:save-model') return;
     saveAnswer = readSaveModel();
-    batch.setSaveModel(saveAnswer);
     void syncOffline(saveAnswer);
+    if (event.newValue !== null) {
+      batch.setSaveModel(saveAnswer);
+      return;
+    }
+    forgetSaved();
+  }
+  // "Borrar" en la página de privacidad (#76): deja de guardar, borra lo que
+  // tenía el motor y vuelve a preguntar con la próxima descarga.
+  function forgetSaved() {
+    batch.forgetStored();
+    promptQuality = null;
   }
   function answerSave(keep: boolean) {
     saveAnswer = keep;
@@ -332,6 +342,13 @@
     if (!event.persisted) return;
     leaving = false;
     leaveFrom = null;
+    // De vuelta del bfcache (Inicio → Privacidad → "Borrar" → Atrás), el
+    // evento `storage` puede no haber llegado (revisión del #76).
+    if (saveAnswer !== null && readSaveModel() === null) {
+      saveAnswer = null;
+      void syncOffline(null);
+      forgetSaved();
+    }
   }
 
   // Aviso del navegador al salir con fotos en cola, en proceso o sin
@@ -541,7 +558,14 @@ el celular. Cada uno se oculta en el ancho del otro. -->
 </div>
 
 {#if leaveFrom}
-  <LeaveDialog {lang} onleave={leave} onstay={stay} />
+  <ConfirmDialog
+    title={messages.leaveTitle}
+    body={messages.leaveBody}
+    yes={messages.leaveYes}
+    no={messages.leaveNo}
+    onyes={leave}
+    onno={stay}
+  />
 {/if}
 
 <!-- Región viva fija para el aviso de espacio (#52) y la oferta de instalar

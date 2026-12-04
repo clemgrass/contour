@@ -1056,6 +1056,18 @@ describe('createBatch: engine errors', () => {
     expect(ctx.batch.paused).toBe(false);
   });
 
+  // En pausa no se escribe nada: el bloqueo del lote se suelta, y se pide de
+  // nuevo al reanudar (#76).
+  it('lets go of the batch lock while paused and asks again on resume', async () => {
+    const lock = { acquire: vi.fn(() => Promise.resolve()), release: vi.fn() };
+    const ctx = await pausedBy('offline', { batchLock: lock });
+    await vi.waitFor(() => expect(lock.release).toHaveBeenCalled());
+    const asked = lock.acquire.mock.calls.length;
+    ctx.batch.reconnected();
+    await vi.waitFor(() => expect(ctx.segment.started).toEqual([61]));
+    expect(lock.acquire.mock.calls.length).toBeGreaterThan(asked);
+  });
+
   it('online does not resume a download-failed pause', async () => {
     const ctx = await pausedBy('download-failed');
     ctx.batch.reconnected();
@@ -1653,5 +1665,96 @@ describe('createBatch: warm up', () => {
     ctx.batch.add([file('a.png')], 'normal');
     await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
     expect(loads).toBe(2);
+  });
+});
+
+// El bloqueo del lote (#76): la página de privacidad no borra mientras hay
+// fotos por procesar, y un lote no empieza a mitad de un borrado.
+describe('createBatch: batch lock', () => {
+  function controlledLock() {
+    let grant = () => {};
+    const lock = {
+      acquire: vi.fn(
+        () => new Promise<void>((resolve) => (grant = () => resolve())),
+      ),
+      release: vi.fn(),
+    };
+    return { lock, grant: () => grant() };
+  }
+
+  it('waits for the lock before processing', async () => {
+    const { lock, grant } = controlledLock();
+    const ctx = setup(undefined, undefined, { batchLock: lock });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(lock.acquire).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(ctx.segment.started).toEqual([]);
+    grant();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+  });
+
+  it('lets go once nothing is left to process', async () => {
+    const { lock } = controlledLock();
+    lock.acquire.mockImplementation(() => Promise.resolve());
+    const ctx = setup(undefined, undefined, { batchLock: lock });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect(lock.release).not.toHaveBeenCalled();
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    expect(lock.release).not.toHaveBeenCalled();
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('done'));
+    await vi.waitFor(() => expect(lock.release).toHaveBeenCalled());
+  });
+
+  // Con el bloqueo, arrancar espera un paso: dos cambios de calidad seguidos
+  // no pueden procesar dos veces la misma foto.
+  it('the last of two quick changes still wins with the lock', async () => {
+    const { lock } = controlledLock();
+    lock.acquire.mockImplementation(() => Promise.resolve());
+    const ctx = setup(undefined, undefined, { batchLock: lock });
+    ctx.batch.add([file('a.png')], 'detail');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.setQuality('normal');
+    ctx.batch.setQuality('fast');
+    await vi.waitFor(() => expect(ctx.segment.qualities).toHaveLength(2));
+    expect(ctx.segment.qualities).toEqual(['detail', 'fast']);
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+  });
+
+  it('lets go when the photos are removed', async () => {
+    const { lock } = controlledLock();
+    lock.acquire.mockImplementation(() => Promise.resolve());
+    const ctx = setup(undefined, undefined, { batchLock: lock });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.remove(ctx.idOf('a.png'));
+    await vi.waitFor(() => expect(lock.release).toHaveBeenCalled());
+  });
+});
+
+// Otra pestaña borró lo guardado (#76): esta deja de guardar y libera el
+// modelo, sin cargar el motor si nunca lo cargó.
+describe('createBatch: forgetStored', () => {
+  it('stops saving and clears the engine it already has', async () => {
+    const segment = controlledSegmenter();
+    const keepStored = vi.spyOn(segment.segmenter, 'keepStored');
+    const clearStored = vi.spyOn(segment.segmenter, 'clearStored');
+    const ctx = setup(undefined, segment);
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.forgetStored();
+    await vi.waitFor(() => expect(clearStored).toHaveBeenCalledTimes(1));
+    expect(keepStored).toHaveBeenCalledWith(false);
+  });
+
+  it('does not load the engine just to forget', async () => {
+    const loadSegmenter = vi.fn(() => Promise.resolve(null));
+    const ctx = setup(undefined, undefined, { loadSegmenter });
+    ctx.batch.forgetStored();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(loadSegmenter).not.toHaveBeenCalled();
   });
 });

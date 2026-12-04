@@ -147,7 +147,7 @@ export const en: Messages = {
   privacyLicensesTitle: 'Third-party licenses:',
   privacyEraseTitle: "How to delete what's stored",
   privacyEraseIntro:
-    "To delete it yourself, delete Contour's cookies and site data in your browser:",
+    "You can also delete it yourself, with Contour's cookies and site data in your browser:",
   privacyEraseIos:
     'If you added Contour to your iPhone Home Screen, the app keeps its own data, separate from Safari.',
   privacyHelp: '{vendor} Help',
@@ -163,4 +163,17 @@ export const en: Messages = {
     'Your photos and all their progress will be lost, including the ones in the queue. Download the ones you want to keep first.',
   leaveYes: 'Leave',
   leaveNo: 'Stay',
+  // "Borrar" lo guardado (#76, docs/specs/2026-12-04-boton-borrar.md).
+  storedLine: 'Stored in this browser: {size}.',
+  storedSizeMb: '{mb} MB',
+  storedSizeSmall: 'less than 1 MB',
+  storedNone: 'Nothing is stored in this browser.',
+  storedErase: 'Delete',
+  storedBusy: 'Wait for the batch in your other tab to finish.',
+  storedDone: 'Done. What was stored is deleted.',
+  storedFailed:
+    "Couldn't delete everything. Try again, or delete it yourself below.",
+  eraseTitle: "Delete what's stored?",
+  eraseBody:
+    'The downloaded quality and the offline copy will be deleted. Next time it will download again, and Contour will ask again whether to save it. Your browser may keep a copy in its cache; to remove it, delete it yourself below.',
 };

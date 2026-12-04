@@ -5,6 +5,7 @@ import {
   type ModelFileId,
   type ModelManifest,
 } from '../../model';
+import { MODELS_DIR } from '../stored';
 import type { ModelError, Result } from '../types';
 
 // Baja, verifica, guarda y arma los archivos del modelo (ADR 0016, 0018,
@@ -32,8 +33,6 @@ export interface StoreDeps {
   // ignoran: la calidad sigue desde la memoria.
   onStorageFull?: () => void;
 }
-
-const MODELS = 'modelo';
 
 class LoadError extends Error {
   constructor(readonly kind: ModelError['kind']) {
@@ -139,7 +138,9 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
   async function modelsDir(create: boolean) {
     try {
       const root = await deps.root();
-      return root ? await root.getDirectoryHandle(MODELS, { create }) : null;
+      return root
+        ? await root.getDirectoryHandle(MODELS_DIR, { create })
+        : null;
     } catch {
       return null;
     }
@@ -217,7 +218,7 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
     onBytes: (bytes: number) => void,
     signal: AbortSignal,
   ): Promise<Uint8Array> {
-    const url = `/${MODELS}/${file.dir}/${chunk.name}`;
+    const url = `/${MODELS_DIR}/${file.dir}/${chunk.name}`;
     for (let attempt = 0; attempt < 2; attempt++) {
       // Sin "Guardar", nada queda en el caché HTTP. Con "Guardar", el
       // reintento se salta el caché `immutable`, o traería los mismos bytes
@@ -349,7 +350,7 @@ export function createModelStore(manifest: ModelManifest, deps: StoreDeps) {
     async clear(): Promise<void> {
       try {
         const root = await deps.root();
-        await root?.removeEntry(MODELS, { recursive: true });
+        await root?.removeEntry(MODELS_DIR, { recursive: true });
       } catch {
         // No había nada guardado.
       }

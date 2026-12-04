@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t, type Lang } from './i18n';
   import { BROWSER_HELP, LICENSES_PATH, REPO_URL } from './privacy';
+  import StoredData from './StoredData.svelte';
 
   // La promesa de privacidad, escrita (#75, docs/specs/2026-12-03-privacidad.md;
   // ADR 0007). Es el contenido de su propia página (#80), prerenderizada: se
@@ -58,6 +59,7 @@
   </p>
 
   <h2>{messages.privacyEraseTitle}</h2>
+  <StoredData {lang} />
   <p>{messages.privacyEraseIntro}</p>
   <ul class="browsers">
     {#each BROWSER_HELP as browser (browser.name.en)}

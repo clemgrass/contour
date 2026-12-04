@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { readPref, writePref } from './prefs';
+import { readPref, removePref, writePref } from './prefs';
 
 // Un Storage mínimo y propio (ADR 0009: fakes de tipos propios).
 function memoryStorage(): Storage {
@@ -22,10 +22,31 @@ function blockedStorage(): Storage {
   const fail = () => {
     throw new DOMException('blocked', 'SecurityError');
   };
-  return { ...memoryStorage(), getItem: fail, setItem: fail };
+  return {
+    ...memoryStorage(),
+    getItem: fail,
+    setItem: fail,
+    removeItem: fail,
+  };
 }
 
 describe('prefs', () => {
+  // "Borrar" quita la respuesta a "Guardar" (#76).
+  it('removes a value and keeps the others', () => {
+    const storage = memoryStorage();
+    writePref('contour:save-model', 'yes', storage);
+    writePref('contour:theme', 'dark', storage);
+    removePref('contour:save-model', storage);
+    expect(readPref('contour:save-model', storage)).toBeNull();
+    expect(readPref('contour:theme', storage)).toBe('dark');
+  });
+
+  it('does not throw when removing fails', () => {
+    expect(() =>
+      removePref('contour:save-model', blockedStorage()),
+    ).not.toThrow();
+  });
+
   it('round-trips a value', () => {
     const storage = memoryStorage();
     writePref('contour:theme', 'dark', storage);
