@@ -18,8 +18,13 @@
   const bodyId = `${id}-body`;
 
   let dialog = $state<HTMLDialogElement>();
+  let stayButton = $state<HTMLButtonElement>();
 
-  onMount(() => dialog?.showModal());
+  // El foco parte en "Quedarme": un Enter de más no borra las fotos.
+  onMount(() => {
+    dialog?.showModal();
+    stayButton?.focus();
+  });
 
   // Un clic en el fondo cae en el propio `<dialog>`: el panel lo cubre por
   // dentro.
@@ -43,6 +48,7 @@
         {messages.leaveYes}
       </button>
       <button
+        bind:this={stayButton}
         class="btn secondary"
         type="button"
         onclick={() => dialog?.close()}

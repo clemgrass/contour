@@ -79,9 +79,10 @@ for (const [path, other, title, back, stored, erase, firefox] of [
     page.on('request', (request) => requested.push(request.url()));
     await page.goto(path);
     await page.waitForLoadState('networkidle');
-    expect(requested.filter((url) => /\/modelo\/|worker/.test(url))).toEqual(
-      [],
-    );
+    // Ni el modelo, ni el worker, ni el bundle del inicio (revisión final).
+    expect(
+      requested.filter((url) => /\/modelo\/|worker|\/assets\/index-/.test(url)),
+    ).toEqual([]);
   });
 
   test(`has no accessibility violations (${path})`, async ({ page }) => {
@@ -129,4 +130,16 @@ test('lists both privacy pages in the sitemap', async ({ request }) => {
     (match) => new URL(match[0].slice(5, -6)).pathname,
   );
   expect(locs).toEqual(['/', '/en/', '/privacidad/', '/en/privacy/']);
+});
+
+// Como el inicio, cancela la barrita de instalar de Chrome: la única oferta
+// es la de Contour, después de "Guardar" (#72; revisión final).
+test('cancels the browser install bar', async ({ page }) => {
+  await page.goto('/privacidad/');
+  const cancelled = await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', { cancelable: true });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+  expect(cancelled).toBe(true);
 });

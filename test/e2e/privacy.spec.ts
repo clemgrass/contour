@@ -204,4 +204,71 @@ test.describe('leaving with photos', () => {
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });
+
+  // Revisión final: el foco parte en la opción que no borra nada.
+  test('starts with the focus on Quedarme', async ({ page }) => {
+    await loadPhoto(page);
+    await saveLink(page).focus();
+    await page.keyboard.press('Enter');
+    await expect(
+      leaveDialog(page).getByRole('button', { name: 'Quedarme' }),
+    ).toBeFocused();
+  });
+
+  test('a click on the backdrop closes the warning', async ({ page }) => {
+    await loadPhoto(page);
+    await saveLink(page).click();
+    await expect(leaveDialog(page)).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(leaveDialog(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/\?fake=slow$/);
+  });
+
+  // Revisión final: con la red lenta, "Quedarme" después de "Salir" detiene
+  // la salida y vuelve a encender el aviso del navegador.
+  test('Quedarme after Salir stops the way out', async ({ page }) => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route('**/privacidad/', async (route) => {
+      await held;
+      await route.continue().catch(() => {});
+    });
+    await loadPhoto(page);
+    await saveLink(page).click();
+    const stopped = page.waitForEvent('requestfailed', (request) =>
+      request.url().endsWith('/privacidad/'),
+    );
+    // Sin esperar la navegación: queda retenida hasta `release()`. Esc
+    // cierra por el mismo camino que "Quedarme" (`onclose`).
+    await leaveDialog(page)
+      .getByRole('button', { name: 'Salir' })
+      .click({ noWaitAfter: true });
+    await page.keyboard.press('Escape');
+    await stopped;
+    release();
+    await expect(page).toHaveURL(/\/\?fake=slow$/);
+    await expect(photoShown(page)).toBeAttached();
+    // El aviso del navegador vuelve a estar activo.
+    const asks = await page.evaluate(() => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    expect(asks).toBe(true);
+  });
+
+  test('a Shift click opens another window without asking', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'Sin Mayús en el celular');
+    await loadPhoto(page);
+    const opened = page.context().waitForEvent('page');
+    await page
+      .getByRole('banner')
+      .getByRole('link', { name: 'Privacidad' })
+      .click({ modifiers: ['Shift'] });
+    await (await opened).close();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await expect(photoShown(page)).toBeAttached();
+  });
 });

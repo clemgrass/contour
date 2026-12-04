@@ -59,7 +59,8 @@ interface ServerModule {
 }
 
 // La plantilla de cada página, como la deja Vite en outDir (vite.config.ts).
-// Después del prerender se borran: nadie tiene que verlas sin llenar.
+// `privacy.html` se borra después de leerla: nadie tiene que verla sin
+// llenar. `index.html` se sobrescribe con el inicio en español.
 const TEMPLATES: Record<string, string> = {
   home: 'index.html',
   privacy: 'privacy.html',

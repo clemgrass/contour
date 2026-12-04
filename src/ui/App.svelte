@@ -313,6 +313,12 @@
   }
 
   function stay() {
+    // Con la red lenta, "Quedarme" puede llegar después de "Salir": se
+    // detiene la salida y vuelve el aviso del navegador.
+    if (leaving) {
+      window.stop();
+      leaving = false;
+    }
     leaveFrom?.focus();
     leaveFrom = null;
   }
