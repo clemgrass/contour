@@ -1,6 +1,6 @@
 # Botón "Borrar" lo guardado (#76)
 
-Estado: propuesta, 2026-12-04.
+Estado: aprobada por el usuario, 2026-12-04.
 
 ## Qué y por qué
 Lo que Contour guarda en el navegador se tiene que poder borrar desde la página (ADR 0007, 0018). Es la segunda parte del #30. La spec de la app ("Privacidad", "Borrar lo guardado") lo describía en la misma página que la app; desde el #80 la privacidad tiene su propia página, que no carga el motor. Esta spec ajusta eso. Incluye el arreglo de `browserDeps()` fuera del `try` en `src/ui/offline/register.ts` (menor del #53).
