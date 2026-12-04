@@ -1,29 +1,37 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { t, type Lang } from './i18n';
 
-  // El aviso antes de salir a Privacidad con fotos cargadas (#80,
-  // docs/specs/2026-12-04-pagina-privacidad.md). Un `<dialog>` modal, como
-  // el de calidad: hoja inferior en el celular y panel centrado en
-  // escritorio. "Quedarme", Esc o un clic en el fondo lo cierran.
+  // Una confirmación antes de algo que no se deshace: salir a Privacidad con
+  // fotos cargadas (#80) o borrar lo guardado (#76). Un `<dialog>` modal,
+  // como el de calidad: hoja inferior en el celular y panel centrado en
+  // escritorio. "No", Esc o un clic en el fondo lo cierran.
   let {
-    lang,
-    onleave,
-    onstay,
-  }: { lang: Lang; onleave: () => void; onstay: () => void } = $props();
-  const messages = $derived(t(lang));
+    title,
+    body,
+    yes,
+    no,
+    onyes,
+    onno,
+  }: {
+    title: string;
+    body: string;
+    yes: string;
+    no: string;
+    onyes: () => void;
+    onno: () => void;
+  } = $props();
   // Un id por instancia; Svelte permite un solo `$props.id()`.
   const id = $props.id();
   const titleId = `${id}-title`;
   const bodyId = `${id}-body`;
 
   let dialog = $state<HTMLDialogElement>();
-  let stayButton = $state<HTMLButtonElement>();
+  let noButton = $state<HTMLButtonElement>();
 
-  // El foco parte en "Quedarme": un Enter de más no borra las fotos.
+  // El foco parte en "No": un Enter de más no borra nada.
   onMount(() => {
     dialog?.showModal();
-    stayButton?.focus();
+    noButton?.focus();
   });
 
   // Un clic en el fondo cae en el propio `<dialog>`: el panel lo cubre por
@@ -37,23 +45,23 @@
   bind:this={dialog}
   aria-labelledby={titleId}
   aria-describedby={bodyId}
-  onclose={onstay}
+  onclose={onno}
   onclick={backdrop}
 >
   <div class="panel">
-    <h2 id={titleId}>{messages.leaveTitle}</h2>
-    <p id={bodyId}>{messages.leaveBody}</p>
+    <h2 id={titleId}>{title}</h2>
+    <p id={bodyId}>{body}</p>
     <div class="actions">
-      <button class="btn primary" type="button" onclick={onleave}>
-        {messages.leaveYes}
+      <button class="btn primary" type="button" onclick={onyes}>
+        {yes}
       </button>
       <button
-        bind:this={stayButton}
+        bind:this={noButton}
         class="btn secondary"
         type="button"
         onclick={() => dialog?.close()}
       >
-        {messages.leaveNo}
+        {no}
       </button>
     </div>
   </div>

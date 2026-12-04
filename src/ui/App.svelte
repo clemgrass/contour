@@ -27,7 +27,7 @@
   } from './install/offer';
   import { installPrompt } from './install/prompt';
   import InstallOffer from './InstallOffer.svelte';
-  import LeaveDialog from './LeaveDialog.svelte';
+  import ConfirmDialog from './ConfirmDialog.svelte';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
@@ -548,7 +548,14 @@ el celular. Cada uno se oculta en el ancho del otro. -->
 </div>
 
 {#if leaveFrom}
-  <LeaveDialog {lang} onleave={leave} onstay={stay} />
+  <ConfirmDialog
+    title={messages.leaveTitle}
+    body={messages.leaveBody}
+    yes={messages.leaveYes}
+    no={messages.leaveNo}
+    onyes={leave}
+    onno={stay}
+  />
 {/if}
 
 <!-- Región viva fija para el aviso de espacio (#52) y la oferta de instalar
