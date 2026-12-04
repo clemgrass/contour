@@ -32,18 +32,19 @@ Español neutro con tuteo, e inglés. Título de la sección: "Privacidad" / "Pr
 1. **Tus fotos no salen de tu equipo.** Contour quita el fondo en tu navegador. No subimos tus fotos, no las guardamos y no las vemos.
    **Your photos never leave your device.** Contour removes the background in your browser. We don't upload, keep or see your photos.
 2. **Qué guarda tu navegador:**
-   - la calidad que descargaste, para no bajarla de nuevo;
-   - si elegiste "Guardar", la página, para usarla sin conexión;
+   - si elegiste "Guardar", la calidad que descargaste, para no bajarla de nuevo, y la página, para usarla sin conexión;
    - tu tema, tu idioma, tu respuesta a "Guardar" y si ya te ofrecimos instalar Contour.
 
    Nada más. Tu navegador puede borrar la calidad por su cuenta si le falta espacio; entonces se descarga de nuevo.
 
-   **What your browser keeps:** the quality you downloaded, so you don't download it again; if you chose "Save", the page, so you can use it offline; your theme, your language, your answer to "Save" and whether we already offered to install Contour. Nothing else. Your browser may delete the quality on its own if it runs low on space; then it downloads again.
+   **What your browser keeps:** if you chose "Save", the quality you downloaded, so you don't download it again, and the page, so you can use it offline; your theme, your language, your answer to "Save" and whether we already offered to install Contour. Nothing else. Your browser may delete the quality on its own if it runs low on space; then it downloads again.
 3. **Sin analytics ni cookies.** No medimos quién usa Contour. / **No analytics, no cookies.** We don't track who uses Contour.
 4. **El PNG no lleva metadatos.** La ubicación y los datos de la cámara de tu foto no pasan al resultado. / **The PNG has no metadata.** Your photo's location and camera details don't carry over to the result.
 5. **Lo que ve el hosting.** Cloudflare sirve la página. Si una petición al sitio falla, tu navegador puede avisarle a Cloudflare del error, sin tus fotos. / **What the host sees.** Cloudflare serves the page. If a request to the site fails, your browser may report the error to Cloudflare, without your photos. (ADR 0017.)
 6. **Código abierto.** Contour es código abierto, con licencia MIT: [ver el código](https://github.com/clemgrass/contour). / **Open source.** Contour is open source, under the MIT license: [see the code](https://github.com/clemgrass/contour).
 7. **Licencias de terceros:** [licencias.txt](/licencias.txt). / **Third-party licenses:** [licencias.txt](/licencias.txt).
+
+*Cambio en la revisión final (decisión del usuario, 2026-12-04):* la calidad también va bajo "si elegiste Guardar". Sin "Guardar" no se guarda nada (ADR 0023); el texto aprobado decía que la calidad se guardaba siempre.
 
 *Decisión de Claude:* la marca temporal de caída no se nombra todavía. La agrega el #77, junto con la marca; hoy no existe.
 
@@ -67,6 +68,7 @@ Intro: "Para borrarlo a mano, borra las cookies y datos del sitio de Contour en 
 - Los enlaces externos abren en otra pestaña (`target="_blank" rel="noopener noreferrer"`), con "(se abre en otra pestaña)" para lectores de pantalla. *Decisión de Claude:* salir en la misma pestaña perdería las fotos cargadas.
 
 ### `/licencias.txt`
+- *Revisión final (decisión del usuario, 2026-12-04):* `_headers` lo sirve con `Content-Type: text/plain; charset=utf-8`. Sin charset y con `nosniff`, el navegador lo leía como windows-1252 y rompía los acentos.
 - Es `THIRD_PARTY_LICENSES`, ya bilingüe y ya revisado por `check-licenses`. El build lo copia a `dist/licencias.txt`; no se versiona otra copia.
 - Se sirve como `text/plain` por la extensión. Un solo archivo para los dos idiomas.
 

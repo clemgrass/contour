@@ -35,8 +35,7 @@
   <div>
     <p><strong>{messages.privacyStoredTitle}</strong></p>
     <ul>
-      <li>{messages.privacyStoredModel}</li>
-      <li>{messages.privacyStoredOffline}</li>
+      <li>{messages.privacyStoredSaved}</li>
       <li>{messages.privacyStoredPrefs}</li>
     </ul>
     <p>{messages.privacyStoredEnd}</p>

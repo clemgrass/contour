@@ -128,9 +128,9 @@ export const es = {
   privacyPhotosBody:
     'Contour quita el fondo en tu navegador. No subimos tus fotos, no las guardamos y no las vemos.',
   privacyStoredTitle: 'Qué guarda tu navegador:',
-  privacyStoredModel: 'la calidad que descargaste, para no bajarla de nuevo;',
-  privacyStoredOffline:
-    'si elegiste “Guardar”, la página, para usarla sin conexión;',
+  // Sin "Guardar" no se guarda nada (ADR 0023).
+  privacyStoredSaved:
+    'si elegiste “Guardar”, la calidad que descargaste, para no bajarla de nuevo, y la página, para usarla sin conexión;',
   privacyStoredPrefs:
     'tu tema, tu idioma, tu respuesta a “Guardar” y si ya te ofrecimos instalar Contour.',
   privacyStoredEnd:

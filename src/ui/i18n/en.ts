@@ -127,10 +127,8 @@ export const en: Messages = {
   privacyPhotosBody:
     "Contour removes the background in your browser. We don't upload, keep or see your photos.",
   privacyStoredTitle: 'What your browser keeps:',
-  privacyStoredModel:
-    "the quality you downloaded, so you don't download it again;",
-  privacyStoredOffline:
-    'if you chose “Save”, the page, so you can use it offline;',
+  privacyStoredSaved:
+    "if you chose “Save”, the quality you downloaded, so you don't download it again, and the page, so you can use it offline;",
   privacyStoredPrefs:
     'your theme, your language, your answer to “Save” and whether we already offered to install Contour.',
   privacyStoredEnd:
