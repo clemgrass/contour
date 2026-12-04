@@ -53,7 +53,7 @@ Español neutro con tuteo, e inglés. Título de la sección: "Privacidad" / "Pr
 ### Cómo borrar lo guardado a mano
 Título de la sección: "Cómo borrar lo guardado" / "How to delete what's stored". *Revisión final (aprobado por el usuario, 2026-12-04):* "Cómo borrarlo a mano" iba justo después de las licencias y el "lo" se leía como ellas.
 
-Intro: "Para borrarlo a mano, borra las cookies y datos del sitio de Contour en tu navegador:" / "To delete it yourself, delete Contour's cookies and site data in your browser:"
+Intro: "También puedes borrarlo a mano, con las cookies y datos del sitio de Contour en tu navegador:" / "You can also delete it yourself, with Contour's cookies and site data in your browser:". *Cambio del #76 (2026-12-04):* antes de la intro va la línea con el botón "Borrar" (`docs/specs/2026-12-04-boton-borrar.md`). La intro original era "Para borrarlo a mano, borra las cookies y datos del sitio de Contour en tu navegador:".
 
 | Navegador | Ruta (es) | Ruta (en) | Enlace |
 |---|---|---|---|
