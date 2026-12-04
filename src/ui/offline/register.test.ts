@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { forgetOffline, syncOffline, type OfflineDeps } from './register';
+import {
+  browserDeps,
+  forgetOffline,
+  syncOffline,
+  type OfflineDeps,
+} from './register';
 
 // Registrar el service worker solo con "Guardar" y borrarlo sin él (#53,
 // docs/specs/2026-12-03-sin-conexion.md, "Cuándo se registra y cuándo se
@@ -61,5 +66,47 @@ describe('forgetOffline', () => {
     expect(unregister).toHaveBeenCalledTimes(1);
     expect(deps.deleteCache).toHaveBeenCalledTimes(2);
     expect(deps.deleteCache).not.toHaveBeenCalledWith('otro');
+  });
+});
+
+// Algunos modos privados lanzan al leer `navigator.serviceWorker` o
+// `caches`: se trata como "sin service worker" y nunca escapa (#76, menor
+// del #53).
+describe('browserDeps', () => {
+  const throwing = (key: string) => {
+    const global = {
+      navigator: { serviceWorker: {} },
+      caches: {},
+    } as Record<string, unknown>;
+    Object.defineProperty(global, key, {
+      get() {
+        throw new DOMException('Bloqueado', 'SecurityError');
+      },
+    });
+    return global as typeof globalThis;
+  };
+
+  it.each(['navigator', 'caches'])('is null when %s throws', (key) => {
+    expect(browserDeps({ dev: false, global: throwing(key) })).toBeNull();
+  });
+
+  it('is null in vite dev', () => {
+    const global = { navigator: { serviceWorker: {} }, caches: {} };
+    expect(
+      browserDeps({
+        dev: true,
+        global: global as unknown as typeof globalThis,
+      }),
+    ).toBeNull();
+  });
+
+  it('gives the browser functions with a service worker and caches', () => {
+    const global = { navigator: { serviceWorker: {} }, caches: {} };
+    expect(
+      browserDeps({
+        dev: false,
+        global: global as unknown as typeof globalThis,
+      }),
+    ).not.toBeNull();
   });
 });

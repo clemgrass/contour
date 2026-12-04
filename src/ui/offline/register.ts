@@ -15,17 +15,30 @@ export interface OfflineDeps {
 }
 
 // Las del navegador. `null` en `vite dev` (no hay sw.js) o sin service
-// workers: entonces no se hace nada.
-function browserDeps(): OfflineDeps | null {
-  if (import.meta.env.DEV) return null;
-  const container = globalThis.navigator?.serviceWorker;
-  if (!container || typeof caches === 'undefined') return null;
+// workers: entonces no se hace nada. `env` existe para probarla.
+export function browserDeps(
+  env: { dev: boolean; global: typeof globalThis } = {
+    dev: import.meta.env.DEV,
+    global: globalThis,
+  },
+): OfflineDeps | null {
+  if (env.dev) return null;
+  let container: ServiceWorkerContainer | undefined;
+  let store: CacheStorage | undefined;
+  try {
+    container = env.global.navigator?.serviceWorker;
+    store = env.global.caches;
+  } catch {
+    // Algunos modos privados lanzan al leerlos (menor del #53, #76).
+    return null;
+  }
+  if (!container || store === undefined) return null;
   return {
     // `register` es un punto de control de Trusted Types.
     register: (url) => container.register(trustedWorkerUrl(url)),
     registrations: () => container.getRegistrations().then((list) => [...list]),
-    cacheKeys: () => caches.keys(),
-    deleteCache: (name) => caches.delete(name),
+    cacheKeys: () => store.keys(),
+    deleteCache: (name) => store.delete(name),
   };
 }
 
