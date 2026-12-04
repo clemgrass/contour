@@ -2,8 +2,9 @@
   import { onMount } from 'svelte';
 
   // Una confirmación antes de algo que no se deshace: salir a Privacidad con
-  // fotos cargadas (#80) o borrar lo guardado (#76). Un `<dialog>` modal,
-  // como el de calidad: hoja inferior en el celular y panel centrado en
+  // fotos cargadas (#80) o borrar lo guardado (#76). Sin `no`, es un aviso
+  // con un solo botón (la pestaña se cayó, #77). Un `<dialog>` modal, como
+  // el de calidad: hoja inferior en el celular y panel centrado en
   // escritorio. "No", Esc o un clic en el fondo lo cierran.
   let {
     title,
@@ -16,9 +17,9 @@
     title: string;
     body: string;
     yes: string;
-    no: string;
+    no?: string;
     onyes: () => void;
-    onno: () => void;
+    onno?: () => void;
   } = $props();
   // Un id por instancia; Svelte permite un solo `$props.id()`.
   const id = $props.id();
@@ -26,12 +27,14 @@
   const bodyId = `${id}-body`;
 
   let dialog = $state<HTMLDialogElement>();
+  let yesButton = $state<HTMLButtonElement>();
   let noButton = $state<HTMLButtonElement>();
 
-  // El foco parte en "No": un Enter de más no borra nada.
+  // El foco parte en "No": un Enter de más no borra nada. En un aviso, en su
+  // único botón.
   onMount(() => {
     dialog?.showModal();
-    noButton?.focus();
+    (noButton ?? yesButton)?.focus();
   });
 
   // Un clic en el fondo cae en el propio `<dialog>`: el panel lo cubre por
@@ -45,24 +48,31 @@
   bind:this={dialog}
   aria-labelledby={titleId}
   aria-describedby={bodyId}
-  onclose={onno}
+  onclose={onno ?? onyes}
   onclick={backdrop}
 >
   <div class="panel">
     <h2 id={titleId}>{title}</h2>
     <p id={bodyId}>{body}</p>
     <div class="actions">
-      <button class="btn primary" type="button" onclick={onyes}>
+      <button
+        bind:this={yesButton}
+        class="btn primary"
+        type="button"
+        onclick={onyes}
+      >
         {yes}
       </button>
-      <button
-        bind:this={noButton}
-        class="btn secondary"
-        type="button"
-        onclick={() => dialog?.close()}
-      >
-        {no}
-      </button>
+      {#if no !== undefined}
+        <button
+          bind:this={noButton}
+          class="btn secondary"
+          type="button"
+          onclick={() => dialog?.close()}
+        >
+          {no}
+        </button>
+      {/if}
     </div>
   </div>
 </dialog>

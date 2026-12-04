@@ -175,6 +175,16 @@ export const es = {
   storedDone: 'Listo. Se borró lo guardado.',
   storedFailed:
     'No se pudo borrar todo. Prueba de nuevo o bórralo a mano, abajo.',
+  // Aviso si la pestaña se cayó (#77, docs/specs/2026-12-04-aviso-caida.md).
+  crashTitle: 'La página se cerró',
+  crashBody:
+    'Se cerró mientras quitaba el fondo con {quality}, probablemente por falta de memoria. Tus fotos no se guardaron. {advice}',
+  crashAdviceDetail: 'Prueba con Normal o Rápido.',
+  crashAdviceNormal: 'Prueba con Rápido.',
+  crashAdviceFast: 'Cierra otras pestañas y vuelve a intentarlo.',
+  crashOk: 'Entendido',
+  privacyStoredCrash:
+    'mientras quitamos el fondo, la calidad en uso, para avisarte si la página se cierra; se borra al terminar;',
   eraseTitle: '¿Borrar lo guardado?',
   eraseBody:
     'Se borrarán la calidad descargada y la copia para usar sin conexión. La próxima vez se descargará de nuevo y Contour volverá a preguntar si quieres guardarla. Tu navegador puede conservar una copia en su caché; para quitarla, bórrala a mano abajo.',

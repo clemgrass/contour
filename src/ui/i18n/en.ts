@@ -173,6 +173,16 @@ export const en: Messages = {
   storedDone: 'Done. What was stored is deleted.',
   storedFailed:
     "Couldn't delete everything. Try again, or delete it yourself below.",
+  // Aviso si la pestaña se cayó (#77, docs/specs/2026-12-04-aviso-caida.md).
+  crashTitle: 'The page closed',
+  crashBody:
+    "It closed while removing the background with {quality}, probably because it ran out of memory. Your photos weren't saved. {advice}",
+  crashAdviceDetail: 'Try Normal or Fast.',
+  crashAdviceNormal: 'Try Fast.',
+  crashAdviceFast: 'Close other tabs and try again.',
+  crashOk: 'Got it',
+  privacyStoredCrash:
+    "while we remove a background, the quality in use, so we can tell you if the page closes; it's deleted when done;",
   eraseTitle: "Delete what's stored?",
   eraseBody:
     'The downloaded quality and the offline copy will be deleted. Next time it will download again, and Contour will ask again whether to save it. Your browser may keep a copy in its cache; to remove it, delete it yourself below.',
