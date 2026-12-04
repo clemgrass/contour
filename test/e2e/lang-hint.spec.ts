@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures.ts';
-import { layoutShift } from './layout-shift.ts';
+import { verticalShift } from './layout-shift.ts';
 
 // Chip de idioma y aviso de la otra versión (ADR 0019).
 
@@ -18,7 +18,8 @@ test.describe('English browser', () => {
     await expect(hint).toBeVisible();
     await expect(hint).toHaveAttribute('href', '/en/');
     expect(new URL(page.url()).pathname).toBe('/');
-    expect(await layoutShift(page)).toBe(0);
+    // El aviso va fijo abajo: no empuja nada (CLS).
+    expect(await verticalShift(page)).toBe(0);
   });
 
   test('stays quiet on /en/', async ({ page }) => {
