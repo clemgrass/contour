@@ -1,8 +1,7 @@
 <script lang="ts">
   import type { Quality } from '../segmentation';
   import { t, type Lang } from './i18n';
-  import { jumpTo } from './jump';
-  import { privacyId } from './privacy';
+  import { pagePath } from './seo';
 
   // "¿Guardar la calidad para tus próximas visitas?" (ADR 0023). Aparece con
   // la primera descarga y no bloquea nada: el fondo se quita igual mientras
@@ -45,10 +44,7 @@
   <p class="body">
     {messages.saveModelBody.replace('{mb}', megabytes)}
     <!-- Decisión del usuario en el #51: dónde borrarla (#75). -->
-    {erase[0]}<a
-      href="#{privacyId(lang)}"
-      onclick={(event) => jumpTo(event, privacyId(lang))}
-    >
+    {erase[0]}<a href={pagePath(lang, 'privacy')}>
       {messages.privacyTitle}
     </a>{erase[1]}
   </p>

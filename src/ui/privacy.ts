@@ -1,16 +1,12 @@
 import type { Lang } from './i18n';
 
-// Datos de la sección de privacidad (#75, docs/specs/2026-12-03-privacidad.md).
+// Datos de la página de privacidad (#75, #80; docs/specs/2026-12-03-privacidad.md).
 // Las rutas y las URL salen de las ayudas oficiales, consultadas el
 // 2026-12-03 (docs/investigacion/2026-12-03-borrar-datos-de-un-sitio.md).
 // Rutas con "→": Figtree va recortada y "›" no está en el recorte.
 
 export const REPO_URL = 'https://github.com/clemgrass/contour';
 export const LICENSES_PATH = '/licencias.txt';
-
-export function privacyId(lang: Lang): 'privacidad' | 'privacy' {
-  return lang === 'es' ? 'privacidad' : 'privacy';
-}
 
 export interface BrowserHelp {
   name: Record<Lang, string>;

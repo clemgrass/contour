@@ -1,10 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-  fileOf,
-  offlineCacheName,
-  precacheList,
-} from '../scripts/offline.ts';
+import { fileOf, offlineCacheName, precacheList } from '../scripts/offline.ts';
 
 // La lista que guarda el service worker sin conexión y el nombre de su caché
 // (#53, docs/specs/2026-12-03-sin-conexion.md, "Qué guarda").

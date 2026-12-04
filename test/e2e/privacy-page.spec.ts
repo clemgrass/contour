@@ -3,20 +3,24 @@ import { expect, test } from './fixtures.ts';
 
 // Privacidad en su propia página (#80, docs/specs/2026-12-04-pagina-privacidad.md).
 
-for (const [path, other, title, back, stored] of [
+for (const [path, other, title, back, stored, erase, firefox] of [
   [
     '/privacidad/',
     '/en/privacy/',
     'Privacidad',
     'Volver a Contour',
-    'si elegiste “Guardar”, la calidad que descargaste',
+    'si elegiste “Guardar”, la calidad que descargaste, para no bajarla de nuevo, y la página, para usarla sin conexión;',
+    'Cómo borrar lo guardado',
+    'https://support.mozilla.org/es/',
   ],
   [
     '/en/privacy/',
     '/privacidad/',
     'Privacy',
     'Back to Contour',
-    'if you chose “Save”, the quality you downloaded',
+    "if you chose “Save”, the quality you downloaded, so you don't download it again, and the page, so you can use it offline;",
+    "How to delete what's stored",
+    'https://support.mozilla.org/en-US/',
   ],
 ] as const) {
   const home = path === '/privacidad/' ? '/' : '/en/';
@@ -29,10 +33,27 @@ for (const [path, other, title, back, stored] of [
       'href',
       new RegExp(`${path}$`),
     );
-    await expect(page.getByRole('main')).toContainText(stored);
-    await expect(
-      page.getByRole('link', { name: /(Ayuda de|Help)/ }),
-    ).toHaveCount(7);
+    const main = page.getByRole('main');
+    // Sin "Guardar" no se guarda nada (ADR 0023): la calidad también va
+    // condicionada (#75).
+    await expect(main.getByRole('listitem').first()).toHaveText(stored);
+    await expect(main.getByRole('heading', { level: 2 })).toHaveText(erase);
+    // Texto sin espacios sueltos junto a los paréntesis de las ayudas.
+    // Regex: con un string, Playwright recorta los espacios del esperado.
+    await expect(main).not.toContainText(/\( | \)/);
+    // El aviso para lectores de pantalla va separado del texto del enlace.
+    await expect(main).not.toContainText(/\S\((se abre|opens)/);
+    const help = main.getByRole('link', { name: /(Ayuda de|Help)/ });
+    await expect(help).toHaveCount(7);
+    for (const link of await help.all()) {
+      await expect(link).toHaveAttribute('target', '_blank');
+      await expect(link).toHaveAttribute('rel', /noopener/);
+      await expect(link).toHaveAttribute('rel', /noreferrer/);
+    }
+    await expect(help.filter({ hasText: 'Mozilla' })).toHaveAttribute(
+      'href',
+      new RegExp(`^${firefox}`),
+    );
   });
 
   test(`links back home and to the other language (${path})`, async ({

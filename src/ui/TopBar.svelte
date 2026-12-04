@@ -2,8 +2,6 @@
   import type { Snippet } from 'svelte';
   import { t, type Lang } from './i18n';
   import { writePref } from './prefs';
-  import { jumpTo } from './jump';
-  import { privacyId } from './privacy';
   import { pagePath, type Page } from './seo';
   import ThemeToggle from './ThemeToggle.svelte';
 
@@ -44,11 +42,7 @@
     {@render chip?.()}
     <!-- Solo en escritorio (spec visual); en el celular está el candado. -->
     {#if page === 'home'}
-      <a
-        class="nav"
-        href="#{privacyId(lang)}"
-        onclick={(event) => jumpTo(event, privacyId(lang))}
-      >
+      <a class="nav" href={pagePath(lang, 'privacy')}>
         {t(lang).privacyTitle}
       </a>
     {/if}

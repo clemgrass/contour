@@ -27,12 +27,10 @@
   } from './install/offer';
   import { installPrompt } from './install/prompt';
   import InstallOffer from './InstallOffer.svelte';
-  import PrivacySection from './PrivacySection.svelte';
-  import { jumpTo } from './jump';
-  import { privacyId } from './privacy';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
+  import { pagePath } from './seo';
 
   // El idioma llega como prop para que el HTML del prerender y el del
   // navegador coincidan (ADR 0020).
@@ -457,11 +455,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
           measured={batch.measured}
           bind:selected={quality}
         />
-        <a
-          class="privacy"
-          href="#{privacyId(lang)}"
-          onclick={(event) => jumpTo(event, privacyId(lang))}
-        >
+        <a class="privacy" href={pagePath(lang, 'privacy')}>
           <svg
             width="13"
             height="13"
@@ -480,8 +474,6 @@ el celular. Cada uno se oculta en el ancho del otro. -->
       </div>
     {/if}
   </main>
-
-  <PrivacySection {lang} />
 </div>
 
 <!-- Región viva fija para el aviso de espacio (#52) y la oferta de instalar
