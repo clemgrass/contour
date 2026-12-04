@@ -1655,3 +1655,70 @@ describe('createBatch: warm up', () => {
     expect(loads).toBe(2);
   });
 });
+
+// El bloqueo del lote (#76): la página de privacidad no borra mientras hay
+// fotos por procesar, y un lote no empieza a mitad de un borrado.
+describe('createBatch: batch lock', () => {
+  function controlledLock() {
+    let grant = () => {};
+    const lock = {
+      acquire: vi.fn(
+        () => new Promise<void>((resolve) => (grant = () => resolve())),
+      ),
+      release: vi.fn(),
+    };
+    return { lock, grant: () => grant() };
+  }
+
+  it('waits for the lock before processing', async () => {
+    const { lock, grant } = controlledLock();
+    const ctx = setup(undefined, undefined, { batchLock: lock });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(lock.acquire).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(ctx.segment.started).toEqual([]);
+    grant();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+  });
+
+  it('lets go once nothing is left to process', async () => {
+    const { lock } = controlledLock();
+    lock.acquire.mockImplementation(() => Promise.resolve());
+    const ctx = setup(undefined, undefined, { batchLock: lock });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect(lock.release).not.toHaveBeenCalled();
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    expect(lock.release).not.toHaveBeenCalled();
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('done'));
+    await vi.waitFor(() => expect(lock.release).toHaveBeenCalled());
+  });
+
+  // Con el bloqueo, arrancar espera un paso: dos cambios de calidad seguidos
+  // no pueden procesar dos veces la misma foto.
+  it('the last of two quick changes still wins with the lock', async () => {
+    const { lock } = controlledLock();
+    lock.acquire.mockImplementation(() => Promise.resolve());
+    const ctx = setup(undefined, undefined, { batchLock: lock });
+    ctx.batch.add([file('a.png')], 'detail');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.setQuality('normal');
+    ctx.batch.setQuality('fast');
+    await vi.waitFor(() => expect(ctx.segment.qualities).toHaveLength(2));
+    expect(ctx.segment.qualities).toEqual(['detail', 'fast']);
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+  });
+
+  it('lets go when the photos are removed', async () => {
+    const { lock } = controlledLock();
+    lock.acquire.mockImplementation(() => Promise.resolve());
+    const ctx = setup(undefined, undefined, { batchLock: lock });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.remove(ctx.idOf('a.png'));
+    await vi.waitFor(() => expect(lock.release).toHaveBeenCalled());
+  });
+});

@@ -17,6 +17,7 @@ import {
   type Segmenter,
 } from '../segmentation';
 import { nextQueued, recomposeOrder } from './batch';
+import { createBatchLock, type BatchLock } from './batch-lock';
 import {
   nextStatus,
   overallProgress,
@@ -83,6 +84,9 @@ export interface SessionDeps {
   now?: () => number;
   // Avisa cada vez que la página se oculta. Por omisión, `visibilitychange`.
   onHidden?: (listener: () => void) => void;
+  // El bloqueo del lote (#76): se toma antes de procesar y se suelta cuando
+  // no queda nada que correr. Sin él, no se bloquea nada.
+  batchLock?: BatchLock;
 }
 
 function onPageHidden(listener: () => void) {
@@ -119,7 +123,12 @@ function resized(source: ImageBitmap, max: number): Promise<ImageBitmap> {
 }
 
 export function createBatch(
-  deps: SessionDeps = { readPhoto, loadSegmenter, createComposer },
+  deps: SessionDeps = {
+    readPhoto,
+    loadSegmenter,
+    createComposer,
+    batchLock: createBatchLock(),
+  },
 ) {
   let items = $state<BatchPhoto[]>([]);
   // La respuesta a "¿Guardar la calidad?": la usa el motor al cargarse.
@@ -454,13 +463,24 @@ export function createBatch(
           photo.status !== 'queued' || pausedBy[photo.quality] === undefined,
       ),
     );
-    if (id === null) return;
+    if (id === null) {
+      deps.batchLock?.release();
+      return;
+    }
     runningId = id;
     // Le toca: se abre (decodificar y cargar el motor) antes de procesarse.
     const next = find(id);
     if (next) next.status = nextStatus(next.status, 'open');
     const mine = ++turn;
-    void process(id).finally(() => {
+    // Con el bloqueo: la página de privacidad no borra a mitad de un lote, y
+    // un lote espera a que termine un borrado (#76). Esperarlo es un paso
+    // asíncrono: si entretanto cambió el turno (por ejemplo, otra calidad),
+    // esta vuelta ya no procesa. Sin bloqueo, arranca de inmediato.
+    const start = () => (mine === turn ? process(id) : undefined);
+    const run = deps.batchLock
+      ? deps.batchLock.acquire().then(start)
+      : Promise.resolve(start());
+    void run.finally(() => {
       if (mine !== turn) return;
       runningId = null;
       pump();
