@@ -69,4 +69,19 @@ describe('moduleWorkers', () => {
   it('is true when Worker reads the type', () => {
     expect(moduleWorkers({ Worker: ModuleWorker })).toBe(true);
   });
+
+  // Pasar la URL a Worker es un punto de control de Trusted Types: la CSP
+  // lo reporta aunque la URL sea inválida. Leer `type` tiene que cortar ahí.
+  it('stops at the options, before the URL reaches Worker', () => {
+    let reachedUrl = false;
+    class CheckedWorker {
+      constructor(...args: [string, WorkerOptions?]) {
+        void args[1]?.type;
+        reachedUrl = true;
+        throw new SyntaxError('invalid URL');
+      }
+    }
+    expect(moduleWorkers({ Worker: CheckedWorker })).toBe(true);
+    expect(reachedUrl).toBe(false);
+  });
 });

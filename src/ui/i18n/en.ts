@@ -37,6 +37,13 @@ export const en: Messages = {
   startOver: 'Start over',
   progressLabel: 'Progress',
   errorUnexpected: 'Something went wrong.',
+  // "Copiar diagnóstico" y navegador no compatible (#78).
+  diagnosisShow: 'See diagnostics',
+  diagnosisCopy: 'Copy diagnostics',
+  diagnosisCopied: 'Copied',
+  diagnosisSelect: 'Select the text and copy it',
+  unsupportedBrowser:
+    "Your browser can't run Contour. Update it or try another one.",
   // Máscara vacía (ADR 0024).
   errorNoSubject:
     "We couldn't find a clear subject in this photo. Try another quality.",

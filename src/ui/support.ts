@@ -28,10 +28,11 @@ export function missingFeatures(scope: SupportScope = browser): Feature[] {
   return missing;
 }
 
-// Sin crear un worker: el navegador lee las opciones antes de analizar la URL.
-// Si conoce `type`, llama al getter; después la URL inválida lanza SyntaxError
-// sin pedir nada, así la CSP no ve nada. Uno sin workers de módulo ignora
-// `type`.
+// Sin crear un worker: el navegador lee las opciones antes de usar la URL.
+// Si conoce `type`, llama al getter, que lanza y corta el constructor ahí:
+// la URL no llega a Trusted Types ni a la red, así la CSP no ve nada. Uno sin
+// workers de módulo ignora `type` y se topa con la URL inválida
+// (SyntaxError); esos navegadores no tienen Trusted Types.
 export function moduleWorkers(scope: SupportScope = browser): boolean {
   const Worker = scope.Worker;
   if (Worker === undefined) return false;
@@ -39,13 +40,13 @@ export function moduleWorkers(scope: SupportScope = browser): boolean {
   const options = {
     get type(): WorkerType {
       read = true;
-      return 'module';
+      throw new Error('stop');
     },
   };
   try {
     new Worker('http://[', options);
   } catch {
-    // Se espera: la URL es inválida a propósito.
+    // Se espera: el getter o la URL inválida cortan el constructor.
   }
   return read;
 }

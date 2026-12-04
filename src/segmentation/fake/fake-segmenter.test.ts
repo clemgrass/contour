@@ -289,3 +289,25 @@ describe('stored qualities', () => {
     expect(segmenter.status('normal')).toBe('ready');
   });
 });
+
+// "Copiar diagnóstico" (#78): un error inesperado de verdad, que lanza.
+describe('?fake=throw', () => {
+  it('reads the option', () => {
+    expect(readFakeOptions('?fake=throw')).toEqual({
+      pace: 'fast',
+      throws: true,
+    });
+  });
+
+  it('segment rejects with an Error', async () => {
+    const segmenter = createFakeSegmenter(readFakeOptions('?fake=throw'));
+    const result = segmenter.segment(
+      BITMAP,
+      'fast',
+      new AbortController().signal,
+    );
+    const settled = expect(result).rejects.toThrow('fake: segment threw');
+    await vi.runAllTimersAsync();
+    await settled;
+  });
+});
