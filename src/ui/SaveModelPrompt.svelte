@@ -13,11 +13,14 @@
     quality,
     bytes,
     onanswer,
+    onprivacy,
   }: {
     lang: Lang;
     quality: Quality;
     bytes: number;
     onanswer: (keep: boolean) => void;
+    // El inicio avisa antes de salir a Privacidad con fotos (#80).
+    onprivacy?: (event: MouseEvent) => void;
   } = $props();
   const messages = $derived(t(lang));
   const names = $derived<Record<Quality, string>>({
@@ -44,7 +47,7 @@
   <p class="body">
     {messages.saveModelBody.replace('{mb}', megabytes)}
     <!-- Decisión del usuario en el #51: dónde borrarla (#75). -->
-    {erase[0]}<a href={pagePath(lang, 'privacy')}>
+    {erase[0]}<a href={pagePath(lang, 'privacy')} onclick={onprivacy}>
       {messages.privacyTitle}
     </a>{erase[1]}
   </p>

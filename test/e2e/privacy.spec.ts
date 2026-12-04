@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 
 // Los enlaces del inicio a la privacidad (#75, #80;
@@ -113,4 +115,93 @@ test('shows the accents of the licenses in the browser', async ({ page }) => {
   await expect(page.locator('body')).toContainText(
     'Contour distribuye el código',
   );
+});
+
+// El aviso antes de salir a Privacidad con fotos cargadas (#80, decisión del
+// usuario). Con `?fake=slow` la foto queda procesando: hay progreso que perder.
+test.describe('leaving with photos', () => {
+  const leaveDialog = (page: Page) =>
+    page.getByRole('dialog', { name: '¿Salir a Privacidad?' });
+  const saveLink = (page: Page) =>
+    page
+      .getByRole('region', { name: 'Guardar la calidad' })
+      .getByRole('link', { name: 'Privacidad' });
+  const loadPhoto = async (page: Page) => {
+    await page.goto('/?fake=slow');
+    await page.locator('main input[type="file"]').first().setInputFiles(photo);
+    await expect(saveLink(page)).toBeVisible();
+  };
+  const photoShown = (page: Page) =>
+    page.getByRole('heading', { name: 'retrato.png' });
+
+  test('asks first, and Quedarme keeps everything', async ({ page }) => {
+    await loadPhoto(page);
+    await saveLink(page).click();
+    await expect(leaveDialog(page)).toBeVisible();
+    await expect(leaveDialog(page)).toContainText(
+      'Se perderán tus fotos y todo su progreso, también las que están en cola.',
+    );
+    await expect(page).toHaveURL(/\/\?fake=slow$/);
+    await leaveDialog(page).getByRole('button', { name: 'Quedarme' }).click();
+    await expect(leaveDialog(page)).toBeHidden();
+    await expect(photoShown(page)).toBeAttached();
+    await expect(saveLink(page)).toBeFocused();
+  });
+
+  test('Esc closes the warning and returns the focus', async ({ page }) => {
+    await loadPhoto(page);
+    await saveLink(page).click();
+    await expect(leaveDialog(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(leaveDialog(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/\?fake=slow$/);
+    await expect(saveLink(page)).toBeFocused();
+  });
+
+  test('Salir goes without a second warning, and back works', async ({
+    page,
+  }) => {
+    const browserDialogs: string[] = [];
+    page.on('dialog', async (dialog) => {
+      browserDialogs.push(dialog.type());
+      await dialog.accept();
+    });
+    await loadPhoto(page);
+    await saveLink(page).click();
+    await leaveDialog(page).getByRole('button', { name: 'Salir' }).click();
+    await expect(page).toHaveURL(/\/privacidad\/$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+      'Privacidad',
+    );
+    expect(browserDialogs).toEqual([]);
+    // Al volver, la página arranca limpia o vuelve tal cual, sin el aviso
+    // abierto (el fixture falla con cualquier error).
+    await page.goBack();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(leaveDialog(page)).toHaveCount(0);
+  });
+
+  test('a modified click opens another tab without asking', async ({
+    page,
+  }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile', 'Sin Ctrl en el celular');
+    await loadPhoto(page);
+    const opened = page.context().waitForEvent('page');
+    await page
+      .getByRole('banner')
+      .getByRole('link', { name: 'Privacidad' })
+      .click({ modifiers: ['ControlOrMeta'] });
+    await (await opened).close();
+    await expect(leaveDialog(page)).toHaveCount(0);
+    await expect(page).toHaveURL(/\/\?fake=slow$/);
+    await expect(photoShown(page)).toBeAttached();
+  });
+
+  test('has no accessibility violations with the warning', async ({ page }) => {
+    await loadPhoto(page);
+    await saveLink(page).click();
+    await expect(leaveDialog(page)).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
 });

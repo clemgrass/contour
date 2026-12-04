@@ -7,12 +7,18 @@
 
   // `chip`: el chip "Calidad: …", solo con fotos cargadas. `page`: la página
   // donde está la barra (#80); el chip de idioma lleva a la misma página en
-  // el otro idioma.
+  // el otro idioma. `onprivacy`: el inicio avisa antes de salir con fotos.
   let {
     lang,
     chip,
     page = 'home',
-  }: { lang: Lang; chip?: Snippet; page?: Page } = $props();
+    onprivacy,
+  }: {
+    lang: Lang;
+    chip?: Snippet;
+    page?: Page;
+    onprivacy?: (event: MouseEvent) => void;
+  } = $props();
   const other = $derived<Lang>(lang === 'es' ? 'en' : 'es');
 </script>
 
@@ -42,7 +48,7 @@
     {@render chip?.()}
     <!-- Solo en escritorio (spec visual); en el celular está el candado. -->
     {#if page === 'home'}
-      <a class="nav" href={pagePath(lang, 'privacy')}>
+      <a class="nav" href={pagePath(lang, 'privacy')} onclick={onprivacy}>
         {t(lang).privacyTitle}
       </a>
     {/if}
