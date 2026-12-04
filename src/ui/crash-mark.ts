@@ -3,13 +3,15 @@ import { QUALITIES, type Quality } from '../segmentation';
 // La marca de caída (#77, docs/specs/2026-12-04-aviso-caida.md). Mientras
 // el lote procesa una foto, `sessionStorage` guarda la calidad. Si la
 // pestaña se cae por falta de memoria, la marca queda: al recargar, el
-// inicio avisa. Es de la pestaña y no lleva nada de la foto.
+// inicio avisa. No lleva nada de la foto. Duplicar la pestaña copia
+// `sessionStorage`: la copia puede avisar de más (limitación conocida).
 
 export const CRASH_KEY = 'contour:crash';
 
 export interface CrashMark {
-  // Escribe la marca. La función que devuelve la borra, salvo que otra
-  // `start` haya venido después (una vuelta vieja que termina tarde).
+  // Suma un trabajo en curso con esa calidad. La función que devuelve lo
+  // quita. La marca dice la calidad más pesada de los que siguen: una
+  // inferencia abortada sigue en el worker hasta terminar (revisión del #77).
   start(quality: Quality): () => void;
 }
 
@@ -52,10 +54,29 @@ function remove(storage: Storage | null) {
 }
 
 export function createCrashMark(env: CrashEnv = browserEnv()): CrashMark {
-  // La marca vigente: la de la foto en curso, aunque `pagehide` la haya
-  // borrado del almacenamiento.
-  let current: { quality: Quality } | null = null;
+  // Los trabajos en curso, aunque `pagehide` haya borrado la marca del
+  // almacenamiento.
+  const running = new Set<{ quality: Quality }>();
   let listening = false;
+
+  // La más pesada en curso, o null.
+  const heaviest = (): Quality | null => {
+    let found: Quality | null = null;
+    for (const { quality } of running) {
+      if (
+        found === null ||
+        QUALITIES.indexOf(quality) > QUALITIES.indexOf(found)
+      ) {
+        found = quality;
+      }
+    }
+    return found;
+  };
+  const sync = () => {
+    const quality = heaviest();
+    if (quality) write(env.storage, quality);
+    else remove(env.storage);
+  };
 
   // Al salir de la página no hubo caída. Si vuelve del bfcache con la foto
   // en curso, la marca se escribe de nuevo.
@@ -64,8 +85,8 @@ export function createCrashMark(env: CrashEnv = browserEnv()): CrashMark {
     listening = true;
     env.events.addEventListener('pagehide', () => remove(env.storage));
     env.events.addEventListener('pageshow', (event) => {
-      if ((event as PageTransitionEvent).persisted && current) {
-        write(env.storage, current.quality);
+      if ((event as PageTransitionEvent).persisted && running.size > 0) {
+        sync();
       }
     });
   }
@@ -74,12 +95,11 @@ export function createCrashMark(env: CrashEnv = browserEnv()): CrashMark {
     start(quality) {
       listen();
       const mine = { quality };
-      current = mine;
-      write(env.storage, quality);
+      running.add(mine);
+      sync();
       return () => {
-        if (current !== mine) return;
-        current = null;
-        remove(env.storage);
+        if (!running.delete(mine)) return;
+        sync();
       };
     },
   };

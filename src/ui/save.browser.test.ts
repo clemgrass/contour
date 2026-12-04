@@ -30,6 +30,7 @@ const segmenter: Segmenter = {
   release: () => {},
   clearStored: () => Promise.resolve(),
   keepStored: () => {},
+  idle: () => Promise.resolve(),
 };
 
 // Cada PNG lleva el nombre de la foto, para reconocerlo en el ZIP.

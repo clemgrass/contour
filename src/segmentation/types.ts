@@ -61,4 +61,7 @@ export interface Segmenter {
   // La respuesta a "¿Guardar la calidad?" (ADR 0023): con `true`, lo bajado
   // se guarda en el navegador; con `false`, nada.
   keepStored(keep: boolean): void;
+  // Resuelve cuando el motor no tiene ninguna inferencia corriendo, también
+  // las abortadas: ORT no se corta a mitad (la marca de caída, #77).
+  idle(): Promise<void>;
 }

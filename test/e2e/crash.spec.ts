@@ -66,6 +66,14 @@ test('Esc closes the warning', async ({ page }) => {
   await expect(dialog(page)).toHaveCount(0);
 });
 
+test('a click on the backdrop closes the warning', async ({ page }) => {
+  await crashedWith(page, markOf('normal'));
+  await page.goto('/');
+  await expect(dialog(page)).toBeVisible();
+  await page.mouse.click(5, 5);
+  await expect(dialog(page)).toHaveCount(0);
+});
+
 test('ignores and deletes an unreadable mark', async ({ page }) => {
   await crashedWith(page, '{');
   await page.goto('/');
@@ -121,7 +129,8 @@ test('marks the photo while it is processed', async ({ page }) => {
   await expect(page.getByRole('button', { name: /PNG$/ })).toBeVisible({
     timeout: 15_000,
   });
-  expect(await mark(page)).toBeNull();
+  // Se quita cuando el motor queda libre, un instante después.
+  await expect.poll(() => mark(page)).toBeNull();
 });
 
 test('privacy names the crash mark', async ({ page }) => {

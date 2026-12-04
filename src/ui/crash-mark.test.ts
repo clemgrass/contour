@@ -61,11 +61,25 @@ describe('createCrashMark', () => {
     expect(stored()).toBeNull();
   });
 
-  it('an old stop does not delete a newer mark', () => {
+  // Una inferencia abortada sigue en el worker (ORT no se corta): mientras
+  // dura, la marca dice la calidad más pesada en curso (revisión del #77).
+  it('keeps the heaviest quality still in progress', () => {
     const { mark, stored } = setup();
-    const old = mark.start('detail');
+    const detail = mark.start('detail');
+    const fast = mark.start('fast');
+    expect(stored()).toMatchObject({ quality: 'detail' });
+    detail();
+    expect(stored()).toMatchObject({ quality: 'fast' });
+    fast();
+    expect(stored()).toBeNull();
+  });
+
+  it('stopping twice changes nothing', () => {
+    const { mark, stored } = setup();
+    const first = mark.start('normal');
     mark.start('normal');
-    old();
+    first();
+    first();
     expect(stored()).toMatchObject({ quality: 'normal' });
   });
 

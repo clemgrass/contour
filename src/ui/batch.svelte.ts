@@ -311,14 +311,25 @@ export function createBatch(
   }
 
   // La marca de caída (#77) mientras se procesa la foto: si la pestaña se
-  // cae, la próxima carga avisa. Se quita por cualquier salida.
+  // cae, la próxima carga avisa. Se quita por cualquier salida, pero recién
+  // cuando el motor queda libre: una inferencia abortada sigue en el worker
+  // (ORT no se corta a mitad). Esperarlo no frena la cola.
   async function marked(id: number) {
     const photo = find(id);
     const stop = photo ? deps.crashMark?.start(photo.quality) : undefined;
     try {
       await process(id);
     } finally {
-      stop?.();
+      if (stop) void engineIdle().then(stop);
+    }
+  }
+
+  // Sin motor cargado, no hay nada corriendo.
+  async function engineIdle() {
+    try {
+      await (await segmenter)?.idle();
+    } catch {
+      // El motor no cargó: no hay inferencia.
     }
   }
 

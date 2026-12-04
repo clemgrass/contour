@@ -77,6 +77,7 @@ function controlledSegmenter({ ignoreAbort = false } = {}) {
     release: () => {},
     clearStored: () => Promise.resolve(),
     keepStored: () => {},
+    idle: () => Promise.resolve(),
   };
   return {
     segmenter,
@@ -1826,10 +1827,86 @@ describe('createBatch: crash mark', () => {
     ctx.batch.setQuality('fast');
     await vi.waitFor(() => expect(ctx.segment.qualities).toHaveLength(2));
     // La vuelta vieja termina después: no borra la marca nueva.
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(marked()).toBe('fast');
+    await vi.waitFor(() => expect(marked()).toBe('fast'));
     ctx.segment.finish();
     await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
     expect(marked()).toBeNull();
+  });
+
+  // ORT no se corta a mitad: una inferencia abortada sigue en el worker. La
+  // marca se queda, con la calidad más pesada, hasta que el motor quede
+  // libre (revisión del #77).
+  function busyEngine() {
+    const segment = controlledSegmenter();
+    let free = () => {};
+    segment.segmenter.idle = () =>
+      new Promise<void>((resolve) => (free = resolve));
+    return { segment, free: () => free() };
+  }
+
+  it('keeps the mark until the engine is idle after removing the photo', async () => {
+    const { mark, marked } = crashMark();
+    const { segment, free } = busyEngine();
+    const ctx = setup(undefined, segment, { crashMark: mark });
+    ctx.batch.add([file('a.png')], 'detail');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.remove(ctx.idOf('a.png'));
+    // `process` cierra el bitmap al salir.
+    await vi.waitFor(() => expect(ctx.bitmaps.get('a.png')?.width).toBe(0));
+    await Promise.resolve();
+    expect(marked()).toBe('detail');
+    free();
+    await vi.waitFor(() => expect(marked()).toBeNull());
+  });
+
+  it('keeps the heavier quality while its inference finishes', async () => {
+    const { mark, marked } = crashMark();
+    const { segment, free } = busyEngine();
+    const ctx = setup(undefined, segment, { crashMark: mark });
+    ctx.batch.add([file('a.png')], 'detail');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.setQuality('fast');
+    await vi.waitFor(() => expect(ctx.segment.qualities).toHaveLength(2));
+    expect(marked()).toBe('detail');
+    free();
+    await vi.waitFor(() => expect(marked()).toBe('fast'));
+  });
+
+  it('marks nothing while it waits for the batch lock', async () => {
+    const { mark, marked } = crashMark();
+    let grant = () => {};
+    const batchLock = {
+      acquire: () => new Promise<void>((resolve) => (grant = resolve)),
+      release: () => {},
+    };
+    const ctx = setup(undefined, undefined, { crashMark: mark, batchLock });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.batch.items).toHaveLength(1));
+    expect(marked()).toBeNull();
+    grant();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect(marked()).toBe('normal');
+  });
+
+  it('marks the next photo once the one in progress is removed', async () => {
+    const { mark, marked } = crashMark();
+    const ctx = setup(undefined, undefined, { crashMark: mark });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.remove(ctx.idOf('a.png'));
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    expect(marked()).toBe('normal');
+  });
+
+  it('redo marks the new quality', async () => {
+    const { mark, marked } = crashMark();
+    const ctx = setup(undefined, undefined, { crashMark: mark });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    ctx.batch.redo(ctx.idOf('a.png'), 'fast');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect(marked()).toBe('fast');
   });
 });

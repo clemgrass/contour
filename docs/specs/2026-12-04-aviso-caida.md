@@ -23,7 +23,7 @@ En un celular de 4 GB la pestaña se puede caer por falta de memoria mientras qu
 ## Comportamiento
 
 ### La marca
-- **Dónde:** `sessionStorage`, clave `contour:crash`, con `{ quality, startedAt }` en JSON. Es de la pestaña: otra pestaña no la ve.
+- **Dónde:** `sessionStorage`, clave `contour:crash`, con `{ quality, startedAt }` en JSON. Es de la pestaña: otra pestaña no la ve, salvo una duplicada (ver "Ajustes tras la revisión final").
 - **Cuándo se pone:** justo antes de procesar una foto (decodificar, segmentar y componer), con la calidad de esa foto.
 - **Cuándo se quita:** al salir de esa foto por cualquier camino: termina, falla con un error esperado o inesperado, se quita, cambia de calidad o queda en pausa. También en `pagehide`.
 - **bfcache:** si la página vuelve con `pageshow` (`persisted`) y una foto sigue procesándose, la marca se pone de nuevo.
@@ -50,6 +50,10 @@ En un celular de 4 GB la pestaña se puede caer por falta de memoria mientras qu
 "Qué guarda tu navegador" suma un punto, antes del de las preferencias:
 - es: "mientras quitamos el fondo, la calidad en uso, para avisarte si la página se cierra; se borra al terminar;"
 - en: "while we remove a background, the quality in use, so we can tell you if the page closes; it's deleted when done;"
+
+## Ajustes tras la revisión final (decisiones del usuario, 2026-12-04)
+- **La marca dura hasta que el motor queda libre.** ORT no se puede cortar a mitad: al quitar la foto o cambiar la calidad, la inferencia vieja sigue en el worker unos segundos, con la memoria en su punto más alto. `Segmenter` suma `idle()`, que resuelve cuando no queda ninguna inferencia corriendo, también las abortadas. La marca se quita recién entonces. Mientras corren varias, dice la calidad más pesada.
+- **Duplicar la pestaña** mientras se procesa una foto copia `sessionStorage` (estándar HTML), y la copia avisa de una caída que no hubo. Queda como limitación conocida: es raro, y el costo es un aviso de más.
 
 ## Restricciones
 - La marca no lleva nada de la foto: ni nombre, ni tamaño, ni contenido.
