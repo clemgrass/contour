@@ -42,9 +42,10 @@ export function offlineCacheName(
   return `contour-offline-${hash.digest('hex').slice(0, 12)}`;
 }
 
-// El archivo de outDir que responde a una URL de la lista.
-const fileOf = (url: string) =>
-  url === '/' ? 'index.html' : url === '/en/' ? 'en/index.html' : url.slice(1);
+// El archivo de outDir que responde a una URL de la lista: una página
+// (termina en `/`) se sirve desde su index.html.
+export const fileOf = (url: string) =>
+  url.endsWith('/') ? `${url.slice(1)}index.html` : url.slice(1);
 
 function filesIn(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })

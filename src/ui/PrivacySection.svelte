@@ -1,10 +1,10 @@
 <script lang="ts">
   import { t, type Lang } from './i18n';
-  import { BROWSER_HELP, LICENSES_PATH, privacyId, REPO_URL } from './privacy';
+  import { BROWSER_HELP, LICENSES_PATH, REPO_URL } from './privacy';
 
   // La promesa de privacidad, escrita (#75, docs/specs/2026-12-03-privacidad.md;
-  // ADR 0007). Va al final de la página y en el HTML prerenderizado: se lee
-  // sin JS. Los enlaces abren en otra pestaña para no perder las fotos.
+  // ADR 0007). Es el contenido de su propia página (#80), prerenderizada: se
+  // lee sin JS. Los enlaces externos abren en otra pestaña.
   let { lang }: { lang: Lang } = $props();
   const messages = $derived(t(lang));
   const titleId = $props.id();
@@ -18,14 +18,8 @@
   <a {href} target="_blank" rel="noopener noreferrer">{text}<span class="sr-only">{` ${messages.newTab}`}</span></a>
 {/snippet}
 
-<!-- tabindex -1: jumpTo le da el foco, como un ancla. -->
-<section
-  class="privacy"
-  id={privacyId(lang)}
-  aria-labelledby={titleId}
-  tabindex="-1"
->
-  <h2 id={titleId}>{messages.privacyTitle}</h2>
+<section class="privacy" aria-labelledby={titleId}>
+  <h1 id={titleId}>{messages.privacyTitle}</h1>
 
   <p>
     <strong>{messages.privacyPhotosTitle}</strong>
@@ -63,7 +57,7 @@
     {@render newTab(LICENSES_PATH, 'licencias.txt')}.
   </p>
 
-  <h3>{messages.privacyEraseTitle}</h3>
+  <h2>{messages.privacyEraseTitle}</h2>
   <p>{messages.privacyEraseIntro}</p>
   <ul class="browsers">
     {#each BROWSER_HELP as browser (browser.name.en)}
@@ -82,23 +76,19 @@
   .privacy {
     display: grid;
     gap: var(--space-3);
-    max-width: 640px;
-    margin: 0 auto;
-    padding: var(--space-8) var(--gutter) var(--space-12);
-    border-top: 1px solid var(--line);
     color: var(--muted);
     font-size: 13.5px;
     line-height: 1.5;
   }
 
-  h2 {
+  h1 {
     color: var(--fg);
-    font-size: 20px;
+    font-size: 24px;
     font-weight: 650;
-    letter-spacing: -0.01em;
+    letter-spacing: -0.015em;
   }
 
-  h3 {
+  h2 {
     margin-top: var(--space-3);
     color: var(--fg);
     font-size: 15px;

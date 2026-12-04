@@ -1,11 +1,17 @@
-import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'vite';
 import { buildServiceWorker } from './offline.ts';
 
 // Build de la página (ADR 0020): compila el cliente, compila la entrada de
-// servidor y escribe un HTML por idioma (ADR 0019), más robots.txt y
+// servidor y escribe un HTML por idioma (ADR 0019) y página (#80), más robots.txt y
 // sitemap.xml (docs/specs/2026-11-29-seo.md).
 // Uso: node scripts/prerender.ts [--mode e2e]
 
@@ -41,11 +47,23 @@ const BODY_MARKER = '<!--app-body-->';
 // porque este programa de TypeScript no ve los archivos .svelte.
 interface ServerModule {
   LANGS: readonly string[];
-  pagePath: (lang: string) => string;
+  PAGES: readonly string[];
+  pagePath: (lang: string, page: string) => string;
   manifestPath: (lang: string) => string;
   webManifest: (lang: string) => string;
-  renderPage: (lang: string, origin: string) => { head: string; body: string };
+  renderPage: (
+    lang: string,
+    origin: string,
+    page: string,
+  ) => { head: string; body: string };
 }
+
+// La plantilla de cada página, como la deja Vite en outDir (vite.config.ts).
+// Después del prerender se borran: nadie tiene que verlas sin llenar.
+const TEMPLATES: Record<string, string> = {
+  home: 'index.html',
+  privacy: 'privacy.html',
+};
 
 // El origen de las URLs absolutas: canonical, hreflang, og:url y sitemap.
 export function resolveSiteUrl(
@@ -155,13 +173,14 @@ async function loadServerModule(): Promise<ServerModule> {
   )) as Partial<ServerModule>;
   if (
     !Array.isArray(loaded.LANGS) ||
+    !Array.isArray(loaded.PAGES) ||
     typeof loaded.pagePath !== 'function' ||
     typeof loaded.manifestPath !== 'function' ||
     typeof loaded.webManifest !== 'function' ||
     typeof loaded.renderPage !== 'function'
   ) {
     throw new Error(
-      `${file} no exporta LANGS, pagePath, manifestPath, webManifest y renderPage: ¿cambió ${SSR_ENTRY}?`,
+      `${file} no exporta LANGS, PAGES, pagePath, manifestPath, webManifest y renderPage: ¿cambió ${SSR_ENTRY}?`,
     );
   }
   return loaded as ServerModule;
@@ -195,24 +214,38 @@ if (import.meta.main) {
       },
     });
     const server = await loadServerModule();
-    const template = readFileSync(join(outDir, 'index.html'), 'utf8');
+    const templates = new Map(
+      server.PAGES.map((page) => {
+        const file = TEMPLATES[page];
+        if (file === undefined) {
+          throw new Error(`Falta la plantilla de la página "${page}"`);
+        }
+        return [page, readFileSync(join(outDir, file), 'utf8')] as const;
+      }),
+    );
+    // La plantilla de privacidad se borra antes de escribir: `index.html` se
+    // sobrescribe con el inicio en español.
+    rmSync(join(outDir, 'privacy.html'));
+    const urls: string[] = [];
+    for (const page of server.PAGES) {
+      for (const lang of server.LANGS) {
+        const html = fillTemplate(
+          templates.get(page) ?? '',
+          lang,
+          server.renderPage(lang, origin, page),
+        );
+        write(join(outDir, server.pagePath(lang, page), 'index.html'), html);
+        urls.push(origin + server.pagePath(lang, page));
+      }
+    }
     for (const lang of server.LANGS) {
-      const html = fillTemplate(
-        template,
-        lang,
-        server.renderPage(lang, origin),
-      );
-      write(join(outDir, server.pagePath(lang), 'index.html'), html);
       // El manifest de la app instalada, en el idioma de la página (#72).
       write(join(outDir, server.manifestPath(lang)), server.webManifest(lang));
     }
     write(join(outDir, 'robots.txt'), robotsTxt(origin));
-    write(
-      join(outDir, 'sitemap.xml'),
-      sitemapXml(server.LANGS.map((lang) => origin + server.pagePath(lang))),
-    );
-    // Las licencias de terceros, enlazadas desde la sección de privacidad
-    // (#75). Se copia en el build para no versionar dos veces el mismo
+    write(join(outDir, 'sitemap.xml'), sitemapXml(urls));
+    // Las licencias de terceros, enlazadas desde la página de privacidad
+    // (#75, #80). Se copia en el build para no versionar dos veces el mismo
     // archivo: THIRD_PARTY_LICENSES es el que revisa check-licenses.
     copyFileSync('THIRD_PARTY_LICENSES', join(outDir, 'licencias.txt'));
     // Al final: la lista del service worker es lo que quedó en outDir (#53).
