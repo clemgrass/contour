@@ -75,6 +75,11 @@ Descripciones (≤ 160 caracteres):
   - axe sin violaciones en la página y con el aviso abierto.
 - **Capturas** en escritorio y celular.
 
+## Al construir (2026-12-04)
+- *Decisión de Claude:* "Volver a Contour" lleva la flecha como ícono SVG, no como "←": ese carácter no está en el recorte de Figtree (`test/font.test.ts`).
+- Una segunda plantilla de Vite, `privacy.html`, con su propia entrada (`src/ui/privacy-main.ts`): la página no carga la app (33,8 KB iniciales; el inicio, 55,3 KB). El prerender la llena por idioma y la borra de `dist/`.
+- En `vite dev` la página se ve en `/privacy.html`; `/privacidad/` existe solo en el build.
+
 ## Lo que queda a quien construya
 - Si la página de privacidad tiene su propio punto de entrada de Vite o comparte el del inicio con un componente raíz distinto.
 - El diseño de la página con los tokens (se revisa en la auditoría visual, #23).
