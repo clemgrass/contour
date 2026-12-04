@@ -94,8 +94,15 @@
     }
     if (event.key !== 'contour:save-model') return;
     saveAnswer = readSaveModel();
-    batch.setSaveModel(saveAnswer);
     void syncOffline(saveAnswer);
+    if (event.newValue !== null) {
+      batch.setSaveModel(saveAnswer);
+      return;
+    }
+    // "Borrar" en la página de privacidad (#76): deja de guardar, borra lo
+    // que tenía el motor y vuelve a preguntar con la próxima descarga.
+    batch.forgetStored();
+    promptQuality = null;
   }
   function answerSave(keep: boolean) {
     saveAnswer = keep;

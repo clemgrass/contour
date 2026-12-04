@@ -605,6 +605,15 @@ export function createBatch(
       if (keep === null) return;
       void segmenter?.then((engine) => engine?.keepStored(keep));
     },
+    // Otra pestaña borró lo guardado (#76): deja de guardar y borra lo que
+    // el motor ya tenía. Sin motor cargado no hay nada que hacer.
+    forgetStored() {
+      saveModel = null;
+      void segmenter?.then((engine) => {
+        engine?.keepStored(false);
+        return engine?.clearStored();
+      });
+    },
     get selectedId() {
       return selectedId;
     },

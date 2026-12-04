@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   browserDeps,
   forgetOffline,
+  hasOffline,
   syncOffline,
   type OfflineDeps,
 } from './register';
@@ -108,5 +109,22 @@ describe('browserDeps', () => {
         global: global as unknown as typeof globalThis,
       }),
     ).not.toBeNull();
+  });
+});
+
+// Para "Guardado en este navegador" (#76).
+describe('hasOffline', () => {
+  it('is true with a registration or a Contour cache', async () => {
+    expect(await hasOffline(fakeDeps(['otro']).deps)).toBe(true);
+    const { deps } = fakeDeps(['contour-offline-a']);
+    deps.registrations.mockResolvedValue([]);
+    expect(await hasOffline(deps)).toBe(true);
+  });
+
+  it('is false with neither, or without a service worker', async () => {
+    const { deps } = fakeDeps(['otro']);
+    deps.registrations.mockResolvedValue([]);
+    expect(await hasOffline(deps)).toBe(false);
+    expect(await hasOffline(null)).toBe(false);
   });
 });

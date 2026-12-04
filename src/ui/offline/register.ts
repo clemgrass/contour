@@ -60,6 +60,22 @@ export async function forgetOffline(
   );
 }
 
+// Hay una copia sin conexión: un registro o un caché de Contour. Para
+// "Guardado en este navegador" (#76).
+export async function hasOffline(
+  deps: OfflineDeps | null = browserDeps(),
+): Promise<boolean> {
+  if (!deps) return false;
+  const [registrations, names] = await Promise.all([
+    deps.registrations(),
+    deps.cacheKeys(),
+  ]);
+  return (
+    registrations.length > 0 ||
+    names.some((name) => name.startsWith(OFFLINE_CACHE_PREFIX))
+  );
+}
+
 // `true` es "Guardar"; `false` y `null` (sin respuesta) borran. Nunca lanza:
 // si el navegador no deja (ventana privada), la app sigue en línea.
 export async function syncOffline(

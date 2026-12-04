@@ -149,7 +149,7 @@ export const es = {
   privacyLicensesTitle: 'Licencias de terceros:',
   privacyEraseTitle: 'Cómo borrar lo guardado',
   privacyEraseIntro:
-    'Para borrarlo a mano, borra las cookies y datos del sitio de Contour en tu navegador:',
+    'También puedes borrarlo a mano, con las cookies y datos del sitio de Contour en tu navegador:',
   privacyEraseIos:
     'Si instalaste Contour en la pantalla de inicio del iPhone, la app guarda lo suyo aparte de Safari.',
   privacyHelp: 'Ayuda de {vendor}',
@@ -165,6 +165,19 @@ export const es = {
     'Se perderán tus fotos y todo su progreso, también las que están en cola. Descarga antes las que quieras conservar.',
   leaveYes: 'Salir',
   leaveNo: 'Quedarme',
+  // "Borrar" lo guardado (#76, docs/specs/2026-12-04-boton-borrar.md).
+  storedLine: 'Guardado en este navegador: {size}.',
+  storedSizeMb: '{mb} MB',
+  storedSizeSmall: 'menos de 1 MB',
+  storedNone: 'No hay nada guardado en este navegador.',
+  storedErase: 'Borrar',
+  storedBusy: 'Espera a que termine el lote en tu otra pestaña.',
+  storedDone: 'Listo. No queda nada guardado.',
+  storedFailed:
+    'No se pudo borrar todo. Prueba de nuevo o bórralo a mano, abajo.',
+  eraseTitle: '¿Borrar lo guardado?',
+  eraseBody:
+    'Se borrarán la calidad descargada y la copia para usar sin conexión. La próxima vez se descargará de nuevo y Contour volverá a preguntar si quieres guardarla.',
 };
 
 export type Messages = Record<keyof typeof es, string>;

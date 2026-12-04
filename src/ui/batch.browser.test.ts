@@ -1722,3 +1722,27 @@ describe('createBatch: batch lock', () => {
     await vi.waitFor(() => expect(lock.release).toHaveBeenCalled());
   });
 });
+
+// Otra pestaña borró lo guardado (#76): esta deja de guardar y libera el
+// modelo, sin cargar el motor si nunca lo cargó.
+describe('createBatch: forgetStored', () => {
+  it('stops saving and clears the engine it already has', async () => {
+    const segment = controlledSegmenter();
+    const keepStored = vi.spyOn(segment.segmenter, 'keepStored');
+    const clearStored = vi.spyOn(segment.segmenter, 'clearStored');
+    const ctx = setup(undefined, segment);
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.forgetStored();
+    await vi.waitFor(() => expect(clearStored).toHaveBeenCalledTimes(1));
+    expect(keepStored).toHaveBeenCalledWith(false);
+  });
+
+  it('does not load the engine just to forget', async () => {
+    const loadSegmenter = vi.fn(() => Promise.resolve(null));
+    const ctx = setup(undefined, undefined, { loadSegmenter });
+    ctx.batch.forgetStored();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(loadSegmenter).not.toHaveBeenCalled();
+  });
+});

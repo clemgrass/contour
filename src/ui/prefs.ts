@@ -40,3 +40,14 @@ export function writePref(
     // Sin almacenamiento la preferencia vale solo para esta visita.
   }
 }
+
+export function removePref(
+  key: PrefKey,
+  storage: Storage | null = defaultStorage(),
+): void {
+  try {
+    storage?.removeItem(key);
+  } catch {
+    // Sin almacenamiento no había nada que quitar.
+  }
+}
