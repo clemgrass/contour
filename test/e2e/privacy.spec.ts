@@ -15,13 +15,14 @@ const section = (page: Page, name: 'Privacidad' | 'Privacy') =>
 const helpLinks = (page: Page, name: 'Privacidad' | 'Privacy') =>
   section(page, name).getByRole('link', { name: /(Ayuda de|Help)/ });
 
-for (const [path, name, id, firefox, stored] of [
+for (const [path, name, id, firefox, stored, erase] of [
   [
     '/',
     'Privacidad',
     'privacidad',
     'https://support.mozilla.org/es/',
     'si elegiste “Guardar”, la calidad que descargaste, para no bajarla de nuevo, y la página, para usarla sin conexión;',
+    'Cómo borrar lo guardado',
   ],
   [
     '/en/',
@@ -29,6 +30,7 @@ for (const [path, name, id, firefox, stored] of [
     'privacy',
     'https://support.mozilla.org/en-US/',
     "if you chose “Save”, the quality you downloaded, so you don't download it again, and the page, so you can use it offline;",
+    "How to delete what's stored",
   ],
 ] as const) {
   test(`shows the section at the end of ${path}`, async ({ page }) => {
@@ -47,6 +49,10 @@ for (const [path, name, id, firefox, stored] of [
     await expect(section(page, name).getByRole('listitem').first()).toHaveText(
       stored,
     );
+    // Nombra lo que se borra: justo antes están las licencias (revisión final).
+    await expect(
+      section(page, name).getByRole('heading', { level: 3 }),
+    ).toHaveText(erase);
     await expect(helpLinks(page, name)).toHaveCount(7);
     for (const link of await helpLinks(page, name).all()) {
       await expect(link).toHaveAttribute('target', '_blank');
@@ -78,6 +84,23 @@ test.describe('without JavaScript', () => {
       section(page, 'Privacidad').locator('a[href="/licencias.txt"]'),
     ).toBeAttached();
   });
+});
+
+// Área táctil de 44 px (spec visual, "Botones"): un toque 10 px por encima
+// del texto todavía lo acierta; uno al costado, en la línea vacía, no.
+test('the lock line has a 44 px touch area, only as wide as its text', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const lock = page.getByRole('link', { name: 'Todo ocurre en tu navegador.' });
+  const box = await lock.boundingBox();
+  const empty = await page.locator('.empty').boundingBox();
+  if (!box || !empty) throw new Error('Sin caja');
+  expect(box.width).toBeLessThan(empty.width / 2);
+  await page.mouse.click(empty.x + 4, box.y + box.height / 2);
+  await expect(page).not.toHaveURL(/#privacidad$/);
+  await page.mouse.click(box.x + box.width / 2, box.y - 10);
+  await expect(page).toHaveURL(/#privacidad$/);
 });
 
 test('the lock line takes you to the section', async ({ page }) => {

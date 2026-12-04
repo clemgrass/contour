@@ -147,7 +147,7 @@ export const es = {
   privacyCodeBody: 'Contour es código abierto, con licencia MIT:',
   privacyCodeLink: 'ver el código',
   privacyLicensesTitle: 'Licencias de terceros:',
-  privacyEraseTitle: 'Cómo borrarlo a mano',
+  privacyEraseTitle: 'Cómo borrar lo guardado',
   privacyEraseIntro:
     'Para borrarlo a mano, borra las cookies y datos del sitio de Contour en tu navegador:',
   privacyEraseIos:

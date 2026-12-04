@@ -145,7 +145,7 @@ export const en: Messages = {
   privacyCodeBody: 'Contour is open source, under the MIT license:',
   privacyCodeLink: 'see the code',
   privacyLicensesTitle: 'Third-party licenses:',
-  privacyEraseTitle: 'How to delete it yourself',
+  privacyEraseTitle: "How to delete what's stored",
   privacyEraseIntro:
     "To delete it yourself, delete Contour's cookies and site data in your browser:",
   privacyEraseIos:

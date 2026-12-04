@@ -11,6 +11,7 @@
   // para todos (ADR 0019 y 0020). `onMount` no corre en el servidor, donde
   // no existe `navigator`.
   let other = $state<Lang | null>(null);
+  let hintHeight = $state(50);
   onMount(() => {
     other = suggestedLang(lang, navigator.languages, readPref('contour:lang'));
   });
@@ -23,7 +24,12 @@
 
 <!-- Fijo abajo: aparecer no mueve el resto de la página (CLS). -->
 {#if other}
-  <aside class="hint" lang={other} aria-label={t(other).langHint}>
+  <aside
+    class="hint"
+    lang={other}
+    aria-label={t(other).langHint}
+    bind:offsetHeight={hintHeight}
+  >
     <a
       href={pagePath(other)}
       hreflang={other}
@@ -46,10 +52,15 @@
       </svg>
     </button>
   </aside>
-  <!-- Al final de la página, el alto del aviso: lo último (la sección de
-  privacidad, #75) queda sobre él. Está debajo de todo, así que aparecer no
-  mueve nada a la vista. -->
-  <div class="space" aria-hidden="true"></div>
+  <!-- Al final de la página, el alto del aviso medido (crece con el texto):
+  lo último (la sección de privacidad, #75) queda sobre él. Está debajo de
+  todo, así que aparecer no mueve nada a la vista. `style:` va por el CSSOM,
+  que la CSP permite. -->
+  <div
+    class="space"
+    aria-hidden="true"
+    style:height="calc({hintHeight}px + 2 * var(--gutter))"
+  ></div>
 {/if}
 
 <style>
@@ -73,8 +84,8 @@
     animation: hint-in var(--dur-base) var(--ease-out);
   }
 
-  /* 50 px del aviso (botón de 32, padding de 8 + 8 y borde de 1 + 1), su
-     margen de abajo y uno de separación. */
+  /* Antes de medir: 50 px del aviso (botón de 32, padding de 8 + 8 y borde
+     de 1 + 1), su margen de abajo y uno de separación. */
   .space {
     height: calc(50px + 2 * var(--gutter));
   }

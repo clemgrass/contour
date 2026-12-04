@@ -569,9 +569,18 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     justify-content: center;
     align-items: center;
     gap: 6px;
+    position: relative;
+    justify-self: center;
     color: var(--muted);
     font-size: 12.5px;
     text-decoration: none;
+  }
+
+  /* Área táctil de 44 px sin agrandar la línea (spec visual, "Botones"). */
+  .privacy::after {
+    content: '';
+    position: absolute;
+    inset: -13px -8px;
   }
 
   .privacy:hover {

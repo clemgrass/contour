@@ -49,6 +49,8 @@ Español neutro con tuteo, e inglés. Título de la sección: "Privacidad" / "Pr
 *Decisión de Claude:* la marca temporal de caída no se nombra todavía. La agrega el #77, junto con la marca; hoy no existe.
 
 ### Cómo borrar lo guardado a mano
+Título de la sección: "Cómo borrar lo guardado" / "How to delete what's stored". *Revisión final (aprobado por el usuario, 2026-12-04):* "Cómo borrarlo a mano" iba justo después de las licencias y el "lo" se leía como ellas.
+
 Intro: "Para borrarlo a mano, borra las cookies y datos del sitio de Contour en tu navegador:" / "To delete it yourself, delete Contour's cookies and site data in your browser:"
 
 | Navegador | Ruta (es) | Ruta (en) | Enlace |
@@ -71,6 +73,7 @@ Intro: "Para borrarlo a mano, borra las cookies y datos del sitio de Contour en 
 - *Revisión final (decisión del usuario, 2026-12-04):* `_headers` lo sirve con `Content-Type: text/plain; charset=utf-8`. Sin charset y con `nosniff`, el navegador lo leía como windows-1252 y rompía los acentos.
 - Es `THIRD_PARTY_LICENSES`, ya bilingüe y ya revisado por `check-licenses`. El build lo copia a `dist/licencias.txt`; no se versiona otra copia.
 - Se sirve como `text/plain` por la extensión. Un solo archivo para los dos idiomas.
+- *Revisión final:* entra en la lista del service worker sin conexión (#53), para que el enlace funcione también sin red. Son 356 KB.
 
 ### La barra del idioma
 `LangHint` es `position: fixed` abajo y tapa el final de la página, que ahora es esta sección. Mientras está a la vista, la página deja abajo un espacio de su alto. Le pasaba también a la pregunta de "Guardar".
