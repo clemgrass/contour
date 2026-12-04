@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Quality } from '../segmentation';
   import { t, type Lang } from './i18n';
+  import { privacyId } from './privacy';
 
   // "¿Guardar la calidad para tus próximas visitas?" (ADR 0023). Aparece con
   // la primera descarga y no bloquea nada: el fondo se quita igual mientras
@@ -27,6 +28,8 @@
   // MB decimales, como el paso de descarga.
   const megabytes = $derived(String(Math.round(bytes / 1_000_000)));
   const titleId = $props.id();
+  // "También puedes borrarla en {privacy}.": el enlace va en el medio.
+  const erase = $derived(messages.saveModelErase.split('{privacy}'));
 </script>
 
 <section
@@ -38,7 +41,11 @@
   <p class="title" id={titleId}>
     {messages.saveModelTitle.replace('{quality}', names[quality])}
   </p>
-  <p class="body">{messages.saveModelBody.replace('{mb}', megabytes)}</p>
+  <p class="body">
+    {messages.saveModelBody.replace('{mb}', megabytes)}
+    <!-- Decisión del usuario en el #51: dónde borrarla (#75). -->
+    {erase[0]}<a href="#{privacyId(lang)}">{messages.privacyTitle}</a>{erase[1]}
+  </p>
   <div class="actions">
     <button class="btn primary" type="button" onclick={() => onanswer(true)}>
       {messages.saveModelYes}
@@ -67,6 +74,12 @@
 
   .body {
     color: var(--muted);
+  }
+
+  .body a {
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   .actions {

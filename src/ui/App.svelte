@@ -27,6 +27,8 @@
   } from './install/offer';
   import { installPrompt } from './install/prompt';
   import InstallOffer from './InstallOffer.svelte';
+  import PrivacySection from './PrivacySection.svelte';
+  import { privacyId } from './privacy';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
@@ -454,7 +456,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
           measured={batch.measured}
           bind:selected={quality}
         />
-        <p class="privacy">
+        <a class="privacy" href="#{privacyId(lang)}">
           <svg
             width="13"
             height="13"
@@ -469,10 +471,12 @@ el celular. Cada uno se oculta en el ancho del otro. -->
             <path d="M8 11V8a4 4 0 0 1 8 0v3" />
           </svg>
           {messages.privacyLine}
-        </p>
+        </a>
       </div>
     {/if}
   </main>
+
+  <PrivacySection {lang} />
 </div>
 
 <!-- Región viva fija para el aviso de espacio (#52) y la oferta de instalar
@@ -563,6 +567,13 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     gap: 6px;
     color: var(--muted);
     font-size: 12.5px;
+    text-decoration: none;
+  }
+
+  .privacy:hover {
+    color: var(--fg);
+    text-decoration: underline;
+    text-underline-offset: 2px;
   }
 
   @media (min-width: 768px) {

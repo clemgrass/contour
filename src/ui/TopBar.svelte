@@ -2,6 +2,7 @@
   import type { Snippet } from 'svelte';
   import { t, type Lang } from './i18n';
   import { writePref } from './prefs';
+  import { privacyId } from './privacy';
   import { pagePath } from './seo';
   import ThemeToggle from './ThemeToggle.svelte';
 
@@ -27,6 +28,8 @@
   </span>
   <span class="actions">
     {@render chip?.()}
+    <!-- Solo en escritorio (spec visual); en el celular está el candado. -->
+    <a class="nav" href="#{privacyId(lang)}">{t(lang).privacyTitle}</a>
     <!-- Un enlace a la otra versión, nunca una redirección (ADR 0019). -->
     <a
       class="chip"
@@ -96,5 +99,23 @@
 
   .chip:active {
     transform: scale(0.97);
+  }
+
+  .nav {
+    display: none;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+  }
+
+  .nav:hover {
+    color: var(--fg);
+  }
+
+  @media (min-width: 1024px) {
+    .nav {
+      display: inline;
+    }
   }
 </style>
