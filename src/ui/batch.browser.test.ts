@@ -18,6 +18,7 @@ import type {
 } from '../segmentation';
 import { queuePosition } from './batch';
 import { createBatch, type SessionDeps } from './batch.svelte';
+import { CRASH_KEY, createCrashMark } from './crash-mark';
 
 // El lote en Chromium real (ADR 0009, docs/specs/2026-11-30-lote.md): cola,
 // fondo común, memoria y errores, con dobles propios de readPhoto, Segmenter
@@ -30,6 +31,22 @@ function bitmap(): ImageBitmap {
 }
 
 const file = (name: string) => new File([new Uint8Array(4)], name);
+
+// La marca de caída real (#77) sobre un almacenamiento en memoria. Devuelve
+// la calidad marcada, o null.
+function crashMark() {
+  const data = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
+  } as Storage;
+  const marked = () => {
+    const raw = data.get(CRASH_KEY);
+    return raw ? (JSON.parse(raw) as { quality: Quality }).quality : null;
+  };
+  return { mark: createCrashMark({ storage, events: null }), marked };
+}
 const MASK: Mask = { width: 1, height: 1, alpha: new Uint8ClampedArray(1) };
 const WHITE = { kind: 'color', color: '#ffffff' } as const;
 const BLACK = { kind: 'color', color: '#000000' } as const;
@@ -60,6 +77,7 @@ function controlledSegmenter({ ignoreAbort = false } = {}) {
     release: () => {},
     clearStored: () => Promise.resolve(),
     keepStored: () => {},
+    idle: () => Promise.resolve(),
   };
   return {
     segmenter,
@@ -1068,6 +1086,12 @@ describe('createBatch: engine errors', () => {
     expect(lock.acquire.mock.calls.length).toBeGreaterThan(asked);
   });
 
+  it('leaves no crash mark while paused', async () => {
+    const { mark, marked } = crashMark();
+    await pausedBy('offline', { crashMark: mark });
+    expect(marked()).toBeNull();
+  });
+
   it('online does not resume a download-failed pause', async () => {
     const ctx = await pausedBy('download-failed');
     ctx.batch.reconnected();
@@ -1756,5 +1780,133 @@ describe('createBatch: forgetStored', () => {
     ctx.batch.forgetStored();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(loadSegmenter).not.toHaveBeenCalled();
+  });
+});
+
+// La marca de caída (#77): está mientras se procesa una foto y se va por
+// cualquier salida.
+describe('createBatch: crash mark', () => {
+  it('marks the photo in progress and clears it when done', async () => {
+    const { mark, marked } = crashMark();
+    const ctx = setup(undefined, undefined, { crashMark: mark });
+    ctx.batch.add([file('a.png')], 'detail');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect(marked()).toBe('detail');
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    expect(marked()).toBeNull();
+  });
+
+  it.each([
+    ['out-of-memory', { kind: 'out-of-memory' }],
+    ['unexpected', { kind: 'unexpected' }],
+  ] as const)('clears it when the photo fails with %s', async (_, error) => {
+    const { mark, marked } = crashMark();
+    const ctx = setup(undefined, undefined, { crashMark: mark });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish({ ok: false, error });
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(marked()).toBeNull();
+  });
+
+  it('clears it when the photo in progress is removed', async () => {
+    const { mark, marked } = crashMark();
+    const ctx = setup(undefined, undefined, { crashMark: mark });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.remove(ctx.idOf('a.png'));
+    await vi.waitFor(() => expect(marked()).toBeNull());
+  });
+
+  it('keeps the new quality when the quality changes mid-photo', async () => {
+    const { mark, marked } = crashMark();
+    const ctx = setup(undefined, undefined, { crashMark: mark });
+    ctx.batch.add([file('a.png')], 'detail');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.setQuality('fast');
+    await vi.waitFor(() => expect(ctx.segment.qualities).toHaveLength(2));
+    // La vuelta vieja termina después: no borra la marca nueva.
+    await vi.waitFor(() => expect(marked()).toBe('fast'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    expect(marked()).toBeNull();
+  });
+
+  // ORT no se corta a mitad: una inferencia abortada sigue en el worker. La
+  // marca se queda, con la calidad más pesada, hasta que el motor quede
+  // libre (revisión del #77).
+  function busyEngine() {
+    const segment = controlledSegmenter();
+    let free = () => {};
+    segment.segmenter.idle = () =>
+      new Promise<void>((resolve) => (free = resolve));
+    return { segment, free: () => free() };
+  }
+
+  it('keeps the mark until the engine is idle after removing the photo', async () => {
+    const { mark, marked } = crashMark();
+    const { segment, free } = busyEngine();
+    const ctx = setup(undefined, segment, { crashMark: mark });
+    ctx.batch.add([file('a.png')], 'detail');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.remove(ctx.idOf('a.png'));
+    // `process` cierra el bitmap al salir.
+    await vi.waitFor(() => expect(ctx.bitmaps.get('a.png')?.width).toBe(0));
+    await Promise.resolve();
+    expect(marked()).toBe('detail');
+    free();
+    await vi.waitFor(() => expect(marked()).toBeNull());
+  });
+
+  it('keeps the heavier quality while its inference finishes', async () => {
+    const { mark, marked } = crashMark();
+    const { segment, free } = busyEngine();
+    const ctx = setup(undefined, segment, { crashMark: mark });
+    ctx.batch.add([file('a.png')], 'detail');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.setQuality('fast');
+    await vi.waitFor(() => expect(ctx.segment.qualities).toHaveLength(2));
+    expect(marked()).toBe('detail');
+    free();
+    await vi.waitFor(() => expect(marked()).toBe('fast'));
+  });
+
+  it('marks nothing while it waits for the batch lock', async () => {
+    const { mark, marked } = crashMark();
+    let grant = () => {};
+    const batchLock = {
+      acquire: () => new Promise<void>((resolve) => (grant = resolve)),
+      release: () => {},
+    };
+    const ctx = setup(undefined, undefined, { crashMark: mark, batchLock });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.batch.items).toHaveLength(1));
+    expect(marked()).toBeNull();
+    grant();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect(marked()).toBe('normal');
+  });
+
+  it('marks the next photo once the one in progress is removed', async () => {
+    const { mark, marked } = crashMark();
+    const ctx = setup(undefined, undefined, { crashMark: mark });
+    ctx.batch.add([file('a.png'), file('b.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.batch.remove(ctx.idOf('a.png'));
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    expect(marked()).toBe('normal');
+  });
+
+  it('redo marks the new quality', async () => {
+    const { mark, marked } = crashMark();
+    const ctx = setup(undefined, undefined, { crashMark: mark });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    ctx.batch.redo(ctx.idOf('a.png'), 'fast');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect(marked()).toBe('fast');
   });
 });

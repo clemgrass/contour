@@ -116,6 +116,44 @@ describe('remote segmenter', () => {
     expect(next.ok).toBe(true);
   });
 
+  // ORT no se corta a mitad: idle() espera a que el worker termine también
+  // lo abortado (#77, la marca de caída).
+  it('idle waits for an aborted segment to finish in the worker', async () => {
+    const workers = fakeWorkers({ segmentMs: 300 });
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
+    await segmenter.prepare('fast', () => {}, signal());
+    await segmenter.idle();
+    const controller = new AbortController();
+    const pending = segmenter.segment(
+      await bitmap(64, 64),
+      'fast',
+      controller.signal,
+    );
+    await new Promise((done) => setTimeout(done, 50));
+    controller.abort();
+    await pending;
+    let idle = false;
+    const waiting = segmenter.idle().then(() => (idle = true));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(idle).toBe(false);
+    await waiting;
+    expect(idle).toBe(true);
+  });
+
+  it('idle resolves when the worker crashes mid-segment', async () => {
+    const workers = fakeWorkers({ crashOnSegment: true });
+    const segmenter = await createRemoteSegmenter({
+      keep: null,
+      makeWorker: workers.make,
+    });
+    await segmenter.prepare('fast', () => {}, signal());
+    await segmenter.segment(await bitmap(64, 64), 'fast', signal());
+    await expect(segmenter.idle()).resolves.toBeUndefined();
+  });
+
   it('aborting a prepare stops the download and leaves no downloading state', async () => {
     const workers = fakeWorkers({ prepareMs: 300 });
     const segmenter = await createRemoteSegmenter({

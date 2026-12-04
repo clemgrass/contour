@@ -68,6 +68,18 @@ export async function createRemoteSegmenter(options: {
   let next = 0;
   let info = { threads: 1, isolated: false };
   let current: { worker: Worker; ready: Promise<void> } | null = null;
+  // Las inferencias que el worker todavía corre, aunque se hayan abortado:
+  // ORT no se corta a mitad. El worker responde `done` a cada una (#77).
+  const running = new Set<number>();
+  let idleWaiters: (() => void)[] = [];
+  function finished(id: number | null) {
+    if (id === null) running.clear();
+    else running.delete(id);
+    if (running.size > 0) return;
+    const waiters = idleWaiters;
+    idleWaiters = [];
+    waiters.forEach((resolve) => resolve());
+  }
 
   function settle(id: number, result: Done) {
     const entry = pending.get(id);
@@ -81,6 +93,7 @@ export async function createRemoteSegmenter(options: {
     current?.worker.terminate();
     current = null;
     states.clear();
+    finished(null);
   }
 
   function crash() {
@@ -89,6 +102,7 @@ export async function createRemoteSegmenter(options: {
     preparing.clear();
     states.clear();
     for (const id of [...pending.keys()]) settle(id, UNEXPECTED);
+    finished(null);
   }
 
   function start(): Promise<void> {
@@ -109,6 +123,7 @@ export async function createRemoteSegmenter(options: {
         options.onStorageFull?.();
       } else {
         settle(data.id, data.result);
+        finished(data.id);
       }
     };
     worker.onerror = (event) => {
@@ -240,13 +255,20 @@ export async function createRemoteSegmenter(options: {
         small.close();
         return ABORTED;
       }
-      const { result } = request(
+      const { id, result } = request(
         (id) => [{ type: 'segment', id, quality, image: small }, [small]],
         signal,
       );
+      // Sin worker, `request` ya falló: no queda nada corriendo.
+      if (current) running.add(id);
       const done = await result;
       if (!done.ok) return done as Result<Mask, SegmentError>;
       return done.value ? { ok: true, value: done.value } : UNEXPECTED;
+    },
+
+    idle() {
+      if (running.size === 0) return Promise.resolve();
+      return new Promise<void>((resolve) => idleWaiters.push(resolve));
     },
 
     keepStored(value) {

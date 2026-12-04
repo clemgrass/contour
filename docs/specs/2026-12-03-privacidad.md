@@ -48,7 +48,7 @@ Español neutro con tuteo, e inglés. Título de la sección: "Privacidad" / "Pr
 
 *Cambio en la revisión final (decisión del usuario, 2026-12-04):* la calidad también va bajo "si elegiste Guardar". Sin "Guardar" no se guarda nada (ADR 0023); el texto aprobado decía que la calidad se guardaba siempre.
 
-*Decisión de Claude:* la marca temporal de caída no se nombra todavía. La agrega el #77, junto con la marca; hoy no existe.
+*Decisión de Claude:* la marca temporal de caída no se nombra todavía. La agrega el #77, junto con la marca; hoy no existe. *Resuelto en el #77 (2026-12-04):* la lista suma "mientras quitamos el fondo, la calidad en uso, para avisarte si la página se cierra; se borra al terminar;", antes de las preferencias (`docs/specs/2026-12-04-aviso-caida.md`).
 
 ### Cómo borrar lo guardado a mano
 Título de la sección: "Cómo borrar lo guardado" / "How to delete what's stored". *Revisión final (aprobado por el usuario, 2026-12-04):* "Cómo borrarlo a mano" iba justo después de las licencias y el "lo" se leía como ellas.

@@ -28,6 +28,7 @@
   import { installPrompt } from './install/prompt';
   import InstallOffer from './InstallOffer.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import { crashAdvice, lighterQuality, readCrash } from './crash-mark';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
@@ -50,6 +51,8 @@
   // aparece con la primera descarga y se queda hasta que la persona responde.
   let saveAnswer = $state<boolean | null>(null);
   let promptQuality = $state<Quality | null>(null);
+  // La calidad que se usaba cuando la pestaña se cayó (#77).
+  let crashed = $state<Quality | null>(null);
 
   // Ofrecer instalar en el celular, una vez, después de "Guardar" (#72). En
   // el prerender vale `desktop`: el HTML nunca trae la oferta.
@@ -184,6 +187,10 @@
       coarsePointer: matchMedia('(pointer: coarse)').matches,
     });
     quality = recommended;
+    // La pestaña se cayó mientras procesaba (#77): se avisa una vez y la
+    // calidad viene marcada con la siguiente más liviana.
+    crashed = readCrash();
+    if (crashed) quality = lighterQuality(crashed);
     saveAnswer = readSaveModel();
     batch.setSaveModel(saveAnswer);
     void syncOffline(saveAnswer);
@@ -556,6 +563,17 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     {/if}
   </main>
 </div>
+
+{#if crashed}
+  <ConfirmDialog
+    title={messages.crashTitle}
+    body={messages.crashBody
+      .replace('{quality}', messages[`${crashed}Name`])
+      .replace('{advice}', messages[crashAdvice(crashed)])}
+    yes={messages.crashOk}
+    onyes={() => (crashed = null)}
+  />
+{/if}
 
 {#if leaveFrom}
   <ConfirmDialog

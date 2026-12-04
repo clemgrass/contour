@@ -181,6 +181,8 @@ export function createFakeSegmenter(
     },
     // El fake no guarda nada; con `storageFull`, "Guardar" avisa que no hay
     // espacio.
+    // El fake no deja trabajo corriendo después de un abort.
+    idle: () => Promise.resolve(),
     keepStored(value) {
       keep = value;
       warnFull();
