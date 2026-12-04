@@ -9,8 +9,8 @@ import { build } from 'vite';
 
 const SW_ENTRY = 'src/ui/offline/sw.ts';
 
-// Lo que la página necesita para cargar y quitar un fondo, y las licencias
-// que enlaza la sección de privacidad (#75). Rutas relativas al outDir, con
+// Lo que la página necesita para cargar y quitar un fondo, y la privacidad
+// con sus licencias (#75, #80). Rutas relativas al outDir, con
 // `/`. Quedan fuera `/modelo/*` (sale de OPFS), `version.json`,
 // `robots.txt`, `sitemap.xml`, las imágenes `og-*`, `_headers` y `sw.js`.
 export function precacheList(files: string[]): string[] {
@@ -20,6 +20,8 @@ export function precacheList(files: string[]): string[] {
     else if (file === 'en/index.html') urls.push('/en/');
     else if (file === 'theme.js') urls.push('/theme.js');
     else if (file === 'licencias.txt') urls.push('/licencias.txt');
+    else if (file === 'privacidad/index.html') urls.push('/privacidad/');
+    else if (file === 'en/privacy/index.html') urls.push('/en/privacy/');
     else if (file.startsWith('assets/')) urls.push(`/${file}`);
   }
   return urls.sort();
@@ -40,9 +42,10 @@ export function offlineCacheName(
   return `contour-offline-${hash.digest('hex').slice(0, 12)}`;
 }
 
-// El archivo de outDir que responde a una URL de la lista.
-const fileOf = (url: string) =>
-  url === '/' ? 'index.html' : url === '/en/' ? 'en/index.html' : url.slice(1);
+// El archivo de outDir que responde a una URL de la lista: una página
+// (termina en `/`) se sirve desde su index.html.
+export const fileOf = (url: string) =>
+  url.endsWith('/') ? `${url.slice(1)}index.html` : url.slice(1);
 
 function filesIn(dir: string): string[] {
   return readdirSync(dir, { recursive: true, withFileTypes: true })

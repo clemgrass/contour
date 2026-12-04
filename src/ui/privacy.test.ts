@@ -1,17 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { LANGS } from './i18n';
-import { BROWSER_HELP, LICENSES_PATH, privacyId, REPO_URL } from './privacy';
+import { BROWSER_HELP, LICENSES_PATH, REPO_URL } from './privacy';
 
 // Sección de privacidad (#75, docs/specs/2026-12-03-privacidad.md).
 
 const SPANISH_HELP = /hl=es|\/es-es\/|\/es\//;
-
-describe('privacyId', () => {
-  it('names the anchor in the language of the page', () => {
-    expect(privacyId('es')).toBe('privacidad');
-    expect(privacyId('en')).toBe('privacy');
-  });
-});
 
 describe('links', () => {
   it('points to the repository and the licenses file', () => {

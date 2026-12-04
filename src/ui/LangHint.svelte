@@ -3,9 +3,10 @@
   import { t, type Lang } from './i18n';
   import { suggestedLang } from './i18n/suggest';
   import { readPref, writePref } from './prefs';
-  import { pagePath } from './seo';
+  import { pagePath, type Page } from './seo';
 
-  let { lang }: { lang: Lang } = $props();
+  // `page`: sugiere la misma página en el otro idioma (#80).
+  let { lang, page = 'home' }: { lang: Lang; page?: Page } = $props();
 
   // Se decide en el navegador, después de hidratar: el prerender es igual
   // para todos (ADR 0019 y 0020). `onMount` no corre en el servidor, donde
@@ -31,7 +32,7 @@
     bind:offsetHeight={hintHeight}
   >
     <a
-      href={pagePath(other)}
+      href={pagePath(other, page)}
       hreflang={other}
       onclick={() => other && writePref('contour:lang', other)}
     >
@@ -53,7 +54,7 @@
     </button>
   </aside>
   <!-- Al final de la página, el alto del aviso medido (crece con el texto):
-  lo último (la sección de privacidad, #75) queda sobre él. Está debajo de
+  lo último de la página queda sobre él (#75). Está debajo de
   todo, así que aparecer no mueve nada a la vista. `style:` va por el CSSOM,
   que la CSP permite. -->
   <div

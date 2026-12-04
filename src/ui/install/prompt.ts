@@ -1,6 +1,6 @@
 // El evento con que Chrome deja instalar Contour (#72,
-// docs/specs/2026-12-03-instalar.md, "Android"). Se escucha desde `main.ts`,
-// antes de montar la app, porque puede llegar antes. Siempre se cancela: así
+// docs/specs/2026-12-03-instalar.md, "Android"). Se escucha desde `main.ts`
+// y `privacy-main.ts`, antes de montar, porque puede llegar antes. Siempre se cancela: así
 // Chrome no muestra su propia barrita, y la única oferta es la de Contour,
 // después de "Guardar". Sin runas: la app se suscribe.
 

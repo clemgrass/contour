@@ -27,12 +27,11 @@
   } from './install/offer';
   import { installPrompt } from './install/prompt';
   import InstallOffer from './InstallOffer.svelte';
-  import PrivacySection from './PrivacySection.svelte';
-  import { jumpTo } from './jump';
-  import { privacyId } from './privacy';
+  import LeaveDialog from './LeaveDialog.svelte';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
+  import { pagePath } from './seo';
 
   // El idioma llega como prop para que el HTML del prerender y el del
   // navegador coincidan (ADR 0020).
@@ -282,10 +281,63 @@
     if (wasOpen && openInHistory()) history.back();
   }
 
+  // El aviso antes de salir a Privacidad con fotos cargadas (#80,
+  // docs/specs/2026-12-04-pagina-privacidad.md). `leaveFrom`: el enlace
+  // tocado, para seguirlo o devolverle el foco. `leaving`: la persona ya
+  // confirmó, así que el aviso del navegador no se repite.
+  let leaveFrom = $state<HTMLAnchorElement | null>(null);
+  let leaving = false;
+
+  function privacyClick(event: MouseEvent) {
+    if (count === 0) return;
+    // Con Ctrl, Cmd, Mayús o Alt el navegador abre otra pestaña o ventana,
+    // o descarga: aquí no se pierde nada.
+    if (
+      event.button !== 0 ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    if (!(event.currentTarget instanceof HTMLAnchorElement)) return;
+    event.preventDefault();
+    leaveFrom = event.currentTarget;
+  }
+
+  function leave() {
+    if (!leaveFrom) return;
+    leaving = true;
+    location.assign(leaveFrom.href);
+  }
+
+  function stay() {
+    // Con la red lenta, "Quedarme" puede llegar después de "Salir": se
+    // detiene la salida y vuelve el aviso del navegador.
+    if (leaving) {
+      window.stop();
+      leaving = false;
+    }
+    // Si el enlace ya no está (otra pestaña respondió "Guardar"), el foco va
+    // al título de la foto y no al principio de la página (WCAG 2.4.3).
+    if (leaveFrom?.isConnected) leaveFrom.focus();
+    else view?.focusHeading();
+    leaveFrom = null;
+  }
+
+  // Al volver con "atrás", el navegador puede devolver la página tal como
+  // quedó (bfcache): sin el aviso abierto y con el del navegador de nuevo.
+  function pageshow(event: PageTransitionEvent) {
+    if (!event.persisted) return;
+    leaving = false;
+    leaveFrom = null;
+  }
+
   // Aviso del navegador al salir con fotos en cola, en proceso o sin
   // descargar (spec de la app, "Salir de la página").
   function beforeunload(event: BeforeUnloadEvent) {
-    if (!batch.hasUnsaved) return;
+    if (leaving || !batch.hasUnsaved) return;
     event.preventDefault();
     // Navegadores más antiguos (Safari) piden además `returnValue`.
     event.returnValue = '';
@@ -341,6 +393,7 @@
   ononline={() => batch.reconnected()}
   onstorage={storageChanged}
   onbeforeunload={beforeunload}
+  onpageshow={pageshow}
   onpopstate={popstate}
   ondragenter={dragenter}
   ondragleave={dragleave}
@@ -357,6 +410,7 @@ se está mirando, para no tapar nada. -->
       quality={promptQuality}
       bytes={downloadBytes(promptQuality)}
       onanswer={answerSave}
+      onprivacy={privacyClick}
     />
   {:else if batch.storageFull && !storageNoteClosed}
     <!-- Sin espacio para guardar: una nota, una vez por visita (#52). -->
@@ -393,7 +447,11 @@ el celular. Cada uno se oculta en el ancho del otro. -->
 {/snippet}
 
 <div class="page">
-  <TopBar {lang} chip={count > 0 ? barChip : undefined} />
+  <TopBar
+    {lang}
+    chip={count > 0 ? barChip : undefined}
+    onprivacy={privacyClick}
+  />
 
   <main>
     {#if count > 0}
@@ -459,8 +517,8 @@ el celular. Cada uno se oculta en el ancho del otro. -->
         />
         <a
           class="privacy"
-          href="#{privacyId(lang)}"
-          onclick={(event) => jumpTo(event, privacyId(lang))}
+          href={pagePath(lang, 'privacy')}
+          onclick={privacyClick}
         >
           <svg
             width="13"
@@ -480,9 +538,11 @@ el celular. Cada uno se oculta en el ancho del otro. -->
       </div>
     {/if}
   </main>
-
-  <PrivacySection {lang} />
 </div>
+
+{#if leaveFrom}
+  <LeaveDialog {lang} onleave={leave} onstay={stay} />
+{/if}
 
 <!-- Región viva fija para el aviso de espacio (#52) y la oferta de instalar
 (#72): una región que se inserta ya llena, VoiceOver no siempre la lee. -->

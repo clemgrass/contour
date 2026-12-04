@@ -95,7 +95,10 @@ puntero. -->
     margin: auto 0 0;
     padding: 0;
     overflow: auto;
+    /* El borde separa el panel del fondo en el tema oscuro, donde los dos
+       son negros (#80). */
     border: 0;
+    border-top: 1px solid var(--line);
     border-radius: var(--r) var(--r) 0 0;
     background: var(--bg);
     color: var(--fg);
@@ -182,6 +185,7 @@ puntero. -->
           calc((100vw - var(--content-max)) / 2 + var(--gutter))
         )
         auto auto;
+      border: 1px solid var(--line);
       border-radius: var(--r);
       box-shadow: 0 12px 40px rgb(0 0 0 / 18%);
     }

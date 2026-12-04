@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { offlineCacheName, precacheList } from '../scripts/offline.ts';
+import { fileOf, offlineCacheName, precacheList } from '../scripts/offline.ts';
 
 // La lista que guarda el service worker sin conexión y el nombre de su caché
 // (#53, docs/specs/2026-12-03-sin-conexion.md, "Qué guarda").
@@ -13,6 +13,8 @@ describe('precacheList', () => {
         'en/index.html',
         'theme.js',
         'licencias.txt',
+        'privacidad/index.html',
+        'en/privacy/index.html',
         'assets/index-Ab.js',
         'assets/ort-wasm-simd-threaded-Cd.wasm',
         'modelo/abc/0.bin',
@@ -28,9 +30,26 @@ describe('precacheList', () => {
       '/assets/index-Ab.js',
       '/assets/ort-wasm-simd-threaded-Cd.wasm',
       '/en/',
+      '/en/privacy/',
       '/licencias.txt',
+      '/privacidad/',
       '/theme.js',
     ]);
+  });
+});
+
+// Cada URL de la lista se lee de un archivo de outDir para el nombre de la
+// caché. Una página en una carpeta se lee de su index.html (#80).
+describe('fileOf', () => {
+  it.each([
+    ['/', 'index.html'],
+    ['/en/', 'en/index.html'],
+    ['/privacidad/', 'privacidad/index.html'],
+    ['/en/privacy/', 'en/privacy/index.html'],
+    ['/theme.js', 'theme.js'],
+    ['/assets/index-Ab.js', 'assets/index-Ab.js'],
+  ])('reads %s from %s', (url, file) => {
+    expect(fileOf(url)).toBe(file);
   });
 });
 

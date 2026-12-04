@@ -2,6 +2,8 @@
 
 Estado: aprobada por el usuario, 2026-12-03.
 
+*Actualización (2026-12-04, #80):* la privacidad pasa a su propia página, `/privacidad/` y `/en/privacy/` (`docs/specs/2026-12-04-pagina-privacidad.md`). El contenido sigue siendo el de esta spec; lo que aquí dice "al final de la página", el ancla y `jumpTo` ya no rige.
+
 ## Qué y por qué
 La promesa de privacidad tiene que estar escrita en la página y ser verificable (ADR 0007). Es la primera parte del #30 y del paso 5 de `docs/specs/2026-11-29-app.md`, que ya fija el contenido (sección "Privacidad"). Esta spec fija lo que esa no dice: los textos exactos, cómo borrar a mano y los enlaces.
 

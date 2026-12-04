@@ -39,7 +39,7 @@ Sale del #26, que se partió en dos. El aspecto lo fijan el tablero y `docs/spec
   - La opción por defecto sigue la regla de la spec de la app: `defaultQuality({ deviceMemory, coarsePointer })` da `fast` si `deviceMemory ≤ 4`, o si no existe y el puntero es táctil; si no, `normal`. El prerender marca Normal, y en el navegador `onMount` aplica la regla.
   - Una línea de nota bajo la lista dice "Puedes cambiarla después". Si la regla eligió Rápido, dice el aviso de Máximo detalle: "En celulares, Máximo detalle puede cerrar la página por falta de memoria". *Decisión de Claude:* el aviso va en esa línea, que siempre existe y tiene alto reservado, y no dentro de la opción. Así la lista no salta.
 - **Tiempos:** `aboutSeconds(n, lang)`. En español, "unos N s" y, para 1, "1 s aprox." (*decisión de Claude:* "unos 1 s" no es correcto). En inglés, "about N s".
-- **Privacidad:** una línea con candado, "Todo ocurre en tu navegador.", sin enlace hasta el #30. Es el texto del tablero. *Actualización (2026-12-04, #75):* ahora enlaza a la sección de privacidad (`docs/specs/2026-12-03-privacidad.md`).
+- **Privacidad:** una línea con candado, "Todo ocurre en tu navegador.", sin enlace hasta el #30. Es el texto del tablero. *Actualización (2026-12-04, #75):* ahora enlaza a la sección de privacidad (`docs/specs/2026-12-03-privacidad.md`). *(2026-12-04, #80):* enlaza a la página `/privacidad/` (`/en/privacy/` en inglés).
 - **`og.png`:**
   - `scripts/og.ts` usa Playwright para renderizar una plantilla con los tokens y Figtree, y genera `public/og-es.png` y `public/og-en.png` de 1200 × 630. Los dos quedan versionados.
   - `seoHead` agrega `og:image` (absoluta), `og:image:width`, `og:image:height` y `og:image:alt`.

@@ -12,6 +12,10 @@ describe('messages', () => {
 
   it.each(LANGS)('keeps descriptions within 160 characters (%s)', (lang) => {
     expect(t(lang).metaDescription.length).toBeLessThanOrEqual(MAX_DESCRIPTION);
+    expect(t(lang).privacyMetaDescription.length).toBeLessThanOrEqual(
+      MAX_DESCRIPTION,
+    );
+    expect(t(lang).privacyMetaTitle.length).toBeLessThanOrEqual(MAX_TITLE);
   });
 
   it.each(LANGS)('has no empty message (%s)', (lang) => {

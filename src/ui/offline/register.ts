@@ -30,7 +30,7 @@ function browserDeps(): OfflineDeps | null {
 }
 
 // Quita todos los registros y borra los cachés de Contour. La usa también el
-// botón "Borrar" de la sección de privacidad (#30).
+// botón "Borrar" de la página de privacidad (#30, #80).
 export async function forgetOffline(
   deps: OfflineDeps | null = browserDeps(),
 ): Promise<void> {

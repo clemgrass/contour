@@ -6,6 +6,9 @@ import { versionFile } from './scripts/version.ts';
 
 export default defineConfig({
   plugins: [svelte(), previewHeaders(), versionFile()],
+  // Dos plantillas (#80): el inicio y la privacidad. La de privacidad no
+  // carga la app; scripts/prerender.ts la llena por idioma y la borra.
+  input: { index: 'index.html', privacy: 'privacy.html' },
   // El worker del motor carga ORT con import(): los workers IIFE no lo admiten.
   worker: { format: 'es' },
   build: {

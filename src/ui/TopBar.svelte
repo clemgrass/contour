@@ -2,45 +2,60 @@
   import type { Snippet } from 'svelte';
   import { t, type Lang } from './i18n';
   import { writePref } from './prefs';
-  import { jumpTo } from './jump';
-  import { privacyId } from './privacy';
-  import { pagePath } from './seo';
+  import { pagePath, type Page } from './seo';
   import ThemeToggle from './ThemeToggle.svelte';
 
-  // `chip`: el chip "Calidad: …", solo con fotos cargadas.
-  let { lang, chip }: { lang: Lang; chip?: Snippet } = $props();
+  // `chip`: el chip "Calidad: …", solo con fotos cargadas. `page`: la página
+  // donde está la barra (#80); el chip de idioma lleva a la misma página en
+  // el otro idioma. `onprivacy`: el inicio avisa antes de salir con fotos.
+  let {
+    lang,
+    chip,
+    page = 'home',
+    onprivacy,
+  }: {
+    lang: Lang;
+    chip?: Snippet;
+    page?: Page;
+    onprivacy?: (event: MouseEvent) => void;
+  } = $props();
   const other = $derived<Lang>(lang === 'es' ? 'en' : 'es');
 </script>
 
+{#snippet logo()}
+  <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
+    <circle
+      cx="10"
+      cy="10"
+      r="8"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="1.6"
+    />
+    <path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor" />
+  </svg>
+  Contour
+{/snippet}
+
 <header class="bar">
-  <span class="brand">
-    <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true">
-      <circle
-        cx="10"
-        cy="10"
-        r="8"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
-      />
-      <path d="M10 2a8 8 0 0 0 0 16z" fill="currentColor" />
-    </svg>
-    Contour
-  </span>
+  <!-- En el inicio, la marca no enlaza a sí misma; fuera, lleva al inicio. -->
+  {#if page === 'home'}
+    <span class="brand">{@render logo()}</span>
+  {:else}
+    <a class="brand" href={pagePath(lang)}>{@render logo()}</a>
+  {/if}
   <span class="actions">
     {@render chip?.()}
     <!-- Solo en escritorio (spec visual); en el celular está el candado. -->
-    <a
-      class="nav"
-      href="#{privacyId(lang)}"
-      onclick={(event) => jumpTo(event, privacyId(lang))}
-    >
-      {t(lang).privacyTitle}
-    </a>
+    {#if page === 'home'}
+      <a class="nav" href={pagePath(lang, 'privacy')} onclick={onprivacy}>
+        {t(lang).privacyTitle}
+      </a>
+    {/if}
     <!-- Un enlace a la otra versión, nunca una redirección (ADR 0019). -->
     <a
       class="chip"
-      href={pagePath(other)}
+      href={pagePath(other, page)}
       hreflang={other}
       lang={other}
       onclick={() => writePref('contour:lang', other)}
@@ -71,6 +86,8 @@
     font-size: 15px;
     font-weight: 600;
     letter-spacing: -0.01em;
+    color: var(--fg);
+    text-decoration: none;
   }
 
   .actions {

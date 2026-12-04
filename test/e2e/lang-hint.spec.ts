@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures.ts';
-import { layoutShift } from './layout-shift.ts';
+import { verticalShift } from './layout-shift.ts';
 
 // Chip de idioma y aviso de la otra versión (ADR 0019).
 
@@ -18,7 +18,8 @@ test.describe('English browser', () => {
     await expect(hint).toBeVisible();
     await expect(hint).toHaveAttribute('href', '/en/');
     expect(new URL(page.url()).pathname).toBe('/');
-    expect(await layoutShift(page)).toBe(0);
+    // El aviso va fijo abajo: no empuja nada (CLS).
+    expect(await verticalShift(page)).toBe(0);
   });
 
   test('stays quiet on /en/', async ({ page }) => {
@@ -74,13 +75,13 @@ test.describe('English browser', () => {
       .toBe('rgb(0, 0, 0)');
   });
 
-  // El aviso va fijo abajo: al final de la página no tapa la sección de
-  // privacidad (#75).
+  // El aviso va fijo abajo: al final de la página no tapa lo último. Se mide
+  // en la de privacidad, la más larga (#75, #80).
   for (const size of ['13px', '40px'] as const) {
     test(`leaves the end of the page readable (text ${size})`, async ({
       page,
     }) => {
-      await page.goto('/');
+      await page.goto('/privacidad/');
       // Con texto grande el aviso ocupa dos líneas: el espacio que deja
       // tiene que crecer con él (revisión final).
       // Con `style`: la CSP no deja agregar una hoja en línea.

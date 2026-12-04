@@ -59,5 +59,6 @@ test('serves robots.txt with the sitemap', async ({ request }) => {
 
   const sitemap = await request.get('/sitemap.xml');
   expect(sitemap.status()).toBe(200);
-  expect((await sitemap.text()).match(/<loc>/g)).toHaveLength(2);
+  // El inicio y la privacidad, en los dos idiomas (#80).
+  expect((await sitemap.text()).match(/<loc>/g)).toHaveLength(4);
 });
