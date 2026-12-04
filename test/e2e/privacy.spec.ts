@@ -15,9 +15,21 @@ const section = (page: Page, name: 'Privacidad' | 'Privacy') =>
 const helpLinks = (page: Page, name: 'Privacidad' | 'Privacy') =>
   section(page, name).getByRole('link', { name: /(Ayuda de|Help)/ });
 
-for (const [path, name, id, firefox] of [
-  ['/', 'Privacidad', 'privacidad', 'https://support.mozilla.org/es/'],
-  ['/en/', 'Privacy', 'privacy', 'https://support.mozilla.org/en-US/'],
+for (const [path, name, id, firefox, stored] of [
+  [
+    '/',
+    'Privacidad',
+    'privacidad',
+    'https://support.mozilla.org/es/',
+    'si elegiste “Guardar”, la calidad que descargaste, para no bajarla de nuevo, y la página, para usarla sin conexión;',
+  ],
+  [
+    '/en/',
+    'Privacy',
+    'privacy',
+    'https://support.mozilla.org/en-US/',
+    "if you chose “Save”, the quality you downloaded, so you don't download it again, and the page, so you can use it offline;",
+  ],
 ] as const) {
   test(`shows the section at the end of ${path}`, async ({ page }) => {
     await page.goto(path);
@@ -30,6 +42,11 @@ for (const [path, name, id, firefox] of [
     await expect(section(page, name)).not.toContainText(/\( | \)/);
     // El aviso para lectores de pantalla va separado del texto del enlace.
     await expect(section(page, name)).not.toContainText(/\S\((se abre|opens)/);
+    // Sin "Guardar" no se guarda nada (ADR 0023): la calidad también va
+    // condicionada (decisión del usuario, revisión final).
+    await expect(section(page, name).getByRole('listitem').first()).toHaveText(
+      stored,
+    );
     await expect(helpLinks(page, name)).toHaveCount(7);
     for (const link of await helpLinks(page, name).all()) {
       await expect(link).toHaveAttribute('target', '_blank');
@@ -119,9 +136,17 @@ test('stays after the photos once there are photos', async ({ page }) => {
 test('serves the third-party licenses as text', async ({ request }) => {
   const response = await request.get('/licencias.txt');
   expect(response.status()).toBe(200);
-  expect(response.headers()['content-type']).toMatch(/^text\/plain/);
+  // Sin charset, el navegador lo lee como windows-1252 (revisión final).
+  expect(response.headers()['content-type']).toBe('text/plain; charset=utf-8');
   const body = await response.text();
   expect(body).toContain('onnxruntime-web');
   expect(body).toContain('MODNet');
   expect(body).toBe(readFileSync('THIRD_PARTY_LICENSES', 'utf8'));
+});
+
+test('shows the accents of the licenses in the browser', async ({ page }) => {
+  await page.goto('/licencias.txt');
+  await expect(page.locator('body')).toContainText(
+    'Contour distribuye el código',
+  );
 });

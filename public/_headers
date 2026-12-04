@@ -23,3 +23,9 @@
 /modelo/*
   ! Cache-Control
   Cache-Control: public, max-age=31536000, immutable
+
+# Las licencias de terceros (#75) tienen acentos: sin charset, con nosniff, el
+# navegador las lee como windows-1252. Decisión del usuario (2026-12-04).
+/licencias.txt
+  ! Content-Type
+  Content-Type: text/plain; charset=utf-8
