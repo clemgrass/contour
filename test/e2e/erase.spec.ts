@@ -98,7 +98,7 @@ test('erases the model, the offline copy and the answer', async ({
   await dialog(page).getByRole('button', { name: 'Borrar' }).click();
 
   await expect(page.getByRole('status')).toHaveText(
-    'Listo. No queda nada guardado.',
+    'Listo. Se borró lo guardado.',
   );
   await expect(dialog(page)).toHaveCount(0);
   await expect(eraseButton(page)).toHaveCount(0);
@@ -145,7 +145,7 @@ test('reads again when you come back to the tab', async ({ page }) => {
   await expect(stored(page)).toContainText('Guardado en este navegador');
   await eraseButton(page).click();
   await dialog(page).getByRole('button', { name: 'Borrar' }).click();
-  await expect(stored(page)).toHaveText('Listo. No queda nada guardado.');
+  await expect(stored(page)).toHaveText('Listo. Se borró lo guardado.');
   await page.evaluate(() => localStorage.setItem('contour:save-model', 'no'));
   await comeBack(page);
   await expect(stored(page)).toContainText('Guardado en este navegador');
@@ -199,7 +199,7 @@ test('another home tab forgets and asks again', async ({ page, context }) => {
   await eraseButton(page).click();
   await dialog(page).getByRole('button', { name: 'Borrar' }).click();
   await expect(page.getByRole('status')).toHaveText(
-    'Listo. No queda nada guardado.',
+    'Listo. Se borró lo guardado.',
   );
 
   await expect

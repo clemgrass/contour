@@ -28,7 +28,7 @@ Lo que Contour guarda en el navegador se tiene que poder borrar desde la página
 ### Confirmar
 - Un `<dialog>` modal dentro de la página, como el aviso de salida (#80). No `confirm()`.
 - Título: "¿Borrar lo guardado?" / "Delete what's stored?"
-- Cuerpo: "Se borrarán la calidad descargada y la copia para usar sin conexión. La próxima vez se descargará de nuevo y Contour volverá a preguntar si quieres guardarla." / "The downloaded quality and the offline copy will be deleted. Next time it will download again, and Contour will ask again whether to save it."
+- Cuerpo: "Se borrarán la calidad descargada y la copia para usar sin conexión. La próxima vez se descargará de nuevo y Contour volverá a preguntar si quieres guardarla. Tu navegador puede conservar una copia en su caché; para quitarla, bórrala a mano abajo." / "The downloaded quality and the offline copy will be deleted. Next time it will download again, and Contour will ask again whether to save it. Your browser may keep a copy in its cache; to remove it, delete it yourself below."
 - Botones: "Borrar" y "Cancelar" / "Delete" and "Cancel". El foco parte en "Cancelar".
 
 ### Qué borra
@@ -38,7 +38,7 @@ Lo que Contour guarda en el navegador se tiene que poder borrar desde la página
 
 Se mantienen el tema, el idioma y si ya se ofreció instalar: son preferencias, no datos de la app.
 
-Al terminar: "Listo. No queda nada guardado." / "Done. Nothing is stored." en una región viva, y la línea pasa a "No hay nada guardado en este navegador.".
+Al terminar: "Listo. Se borró lo guardado." / "Done. What was stored is deleted." en una región viva, y la línea pasa a "No hay nada guardado en este navegador.".
 
 Si algo falla (que no sea "no existía"): "No se pudo borrar todo. Prueba de nuevo o bórralo a mano, abajo." / "Couldn't delete everything. Try again, or delete it yourself below."
 
@@ -81,13 +81,15 @@ Si algo falla (que no sea "no existía"): "No se pudo borrar todo. Prueba de nue
 - **Capturas** en escritorio y celular.
 
 ## Ajustes al construir y tras la revisión final (2026-12-04)
-- **Al terminar:** la línea dice "Listo. No queda nada guardado." y es la región viva. Al volver a la pestaña o recargar, pasa a "No hay nada guardado en este navegador.".
+- **Al terminar:** la línea dice "Listo. Se borró lo guardado." y es la región viva. Al volver a la pestaña o recargar, pasa a "No hay nada guardado en este navegador.".
 - **Con un lote en otra pestaña:** el aviso reemplaza el texto del tamaño en la misma línea, para no mover la página.
 - **La línea se relee** al cargar, al volver a la pestaña y cada 2 s mientras el bloqueo está tomado. Así refleja lo que se guardó en otra pestaña.
 - **En pausa** (sin conexión, sin memoria) el lote suelta el bloqueo: no escribe nada. Lo pide de nuevo al reanudar.
 - **Si el navegador niega la Locks API** (por ejemplo, con los datos del sitio bloqueados), el lote sigue sin bloqueo y "Borrar" borra sin revisar otras pestañas, como sin Web Locks.
 - **Si falla una parte del borrado,** las otras se borran igual y se muestra el error.
 - **Al volver del bfcache,** el inicio relee la respuesta a "Guardar": el evento `storage` puede no haber llegado.
+
+- **Caché HTTP (decisión del usuario):** si se eligió "Guardar", la calidad también puede quedar en el caché HTTP del navegador (`/modelo/*` es `immutable`, ADR 0023), y la página no puede borrarla. La confirmación lo dice y remite al borrado a mano. Por eso el final dice "Se borró lo guardado" y no "No queda nada guardado".
 
 ## Lo que queda a quien construya
 - La forma exacta de la API pública de `segmentation/` para borrar OPFS sin cargar el motor.

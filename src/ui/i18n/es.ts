@@ -172,12 +172,12 @@ export const es = {
   storedNone: 'No hay nada guardado en este navegador.',
   storedErase: 'Borrar',
   storedBusy: 'Espera a que termine el lote en tu otra pestaña.',
-  storedDone: 'Listo. No queda nada guardado.',
+  storedDone: 'Listo. Se borró lo guardado.',
   storedFailed:
     'No se pudo borrar todo. Prueba de nuevo o bórralo a mano, abajo.',
   eraseTitle: '¿Borrar lo guardado?',
   eraseBody:
-    'Se borrarán la calidad descargada y la copia para usar sin conexión. La próxima vez se descargará de nuevo y Contour volverá a preguntar si quieres guardarla.',
+    'Se borrarán la calidad descargada y la copia para usar sin conexión. La próxima vez se descargará de nuevo y Contour volverá a preguntar si quieres guardarla. Tu navegador puede conservar una copia en su caché; para quitarla, bórrala a mano abajo.',
 };
 
 export type Messages = Record<keyof typeof es, string>;

@@ -170,10 +170,10 @@ export const en: Messages = {
   storedNone: 'Nothing is stored in this browser.',
   storedErase: 'Delete',
   storedBusy: 'Wait for the batch in your other tab to finish.',
-  storedDone: 'Done. Nothing is stored.',
+  storedDone: 'Done. What was stored is deleted.',
   storedFailed:
     "Couldn't delete everything. Try again, or delete it yourself below.",
   eraseTitle: "Delete what's stored?",
   eraseBody:
-    'The downloaded quality and the offline copy will be deleted. Next time it will download again, and Contour will ask again whether to save it.',
+    'The downloaded quality and the offline copy will be deleted. Next time it will download again, and Contour will ask again whether to save it. Your browser may keep a copy in its cache; to remove it, delete it yourself below.',
 };
