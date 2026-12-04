@@ -11,6 +11,8 @@ export type {
   Segmenter,
 } from './types';
 export { QUALITIES } from './types';
+// Lo guardado del modelo, sin cargar el motor (#76).
+export { clearStoredModels, hasStoredModels } from './stored';
 import { MANIFEST } from '../model';
 import type { Quality } from './types';
 
