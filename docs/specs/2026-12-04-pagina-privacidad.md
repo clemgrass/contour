@@ -25,7 +25,7 @@ El contenido no cambia: es el de `docs/specs/2026-12-03-privacidad.md` (textos, 
 - El chip de idioma lleva a la página de privacidad del otro idioma. El aviso de idioma (`LangHint`) sugiere esa misma página.
 - Título `<h1>` "Privacidad" / "Privacy". "Cómo borrar lo guardado" pasa a `<h2>`.
 - El contenido es el del #75, sin cambios de texto.
-- `<head>`: título "Privacidad · Contour" / "Privacy · Contour", descripción propia, `canonical`, `hreflang` entre las dos y `x-default` a la de español, la misma imagen `og`. Sin el JSON-LD de la app. El manifest y los íconos, como en el inicio (#72).
+- `<head>`: título "Privacidad · Contour" / "Privacy · Contour", descripción propia, `canonical`, `hreflang` entre las dos y `x-default` a la de inglés (como el inicio, ADR 0019), la misma imagen `og`. Sin el JSON-LD de la app. El manifest y los íconos, como en el inicio (#72).
 - Entran en `sitemap.xml` y en la lista del service worker sin conexión (#53).
 
 Descripciones (≤ 160 caracteres):
