@@ -319,7 +319,10 @@
       window.stop();
       leaving = false;
     }
-    leaveFrom?.focus();
+    // Si el enlace ya no está (otra pestaña respondió "Guardar"), el foco va
+    // al título de la foto y no al principio de la página (WCAG 2.4.3).
+    if (leaveFrom?.isConnected) leaveFrom.focus();
+    else view?.focusHeading();
     leaveFrom = null;
   }
 

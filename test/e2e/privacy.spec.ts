@@ -271,4 +271,54 @@ test.describe('leaving with photos', () => {
     await expect(leaveDialog(page)).toHaveCount(0);
     await expect(photoShown(page)).toBeAttached();
   });
+
+  // Si otra pestaña responde la pregunta de "Guardar", el enlace tocado
+  // desaparece: al cerrar el aviso, el foco va al título de la foto y no al
+  // principio de la página (WCAG 2.4.3).
+  test('returns the focus to the photo if the link is gone', async ({
+    page,
+    context,
+  }) => {
+    await loadPhoto(page);
+    await saveLink(page).click();
+    await expect(leaveDialog(page)).toBeVisible();
+    const other = await context.newPage();
+    await other.goto('/');
+    await other.evaluate(() =>
+      localStorage.setItem('contour:save-model', 'no'),
+    );
+    await expect(saveLink(page)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(leaveDialog(page)).toBeHidden();
+    await expect(photoShown(page)).toBeFocused();
+  });
+
+  // Playwright no deja probar el bfcache de verdad: se simula el `pageshow`
+  // con que el navegador devuelve la página guardada en memoria.
+  test('a page restored by back shows no warning and asks again', async ({
+    page,
+  }) => {
+    // Un 204 cancela la navegación: la página se queda con `leaving` puesto,
+    // como la que el navegador guarda en memoria al salir.
+    await page.route('**/privacidad/', (route) =>
+      route.fulfill({ status: 204 }),
+    );
+    await loadPhoto(page);
+    await saveLink(page).click();
+    const answered = page.waitForResponse('**/privacidad/');
+    await leaveDialog(page)
+      .getByRole('button', { name: 'Salir' })
+      .click({ noWaitAfter: true });
+    await answered;
+    const asks = await page.evaluate(() => {
+      window.dispatchEvent(
+        new PageTransitionEvent('pageshow', { persisted: true }),
+      );
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      return event.defaultPrevented;
+    });
+    await expect(leaveDialog(page)).toHaveCount(0);
+    expect(asks).toBe(true);
+  });
 });
