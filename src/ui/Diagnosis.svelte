@@ -47,14 +47,37 @@
     width: 100%;
   }
 
+  /* Sin el triángulo del navegador (display: flex lo quita): un chevron
+  que gira al abrir dice que se despliega. */
   summary {
     min-height: 44px;
     display: flex;
     align-items: center;
+    gap: 6px;
     color: var(--link);
     font-size: 14px;
     font-weight: 600;
     cursor: pointer;
+  }
+
+  summary::before {
+    content: '';
+    width: 7px;
+    height: 7px;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    transform: rotate(-45deg);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+
+  details[open] summary::before {
+    transform: rotate(45deg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    summary::before {
+      transition: none;
+    }
   }
 
   pre {

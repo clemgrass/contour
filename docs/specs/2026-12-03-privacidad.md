@@ -83,7 +83,7 @@ Intro: "También puedes borrarlo a mano, con las cookies y datos del sitio de Co
 ### Lo que no entra
 - El tamaño real de lo guardado y el botón "Borrar" (#76).
 - La marca de caída (#77).
-- El diagnóstico y la pantalla de navegador no compatible (#78).
+- El diagnóstico y la pantalla de navegador no compatible (#78). Ya está: `docs/specs/2026-12-04-diagnostico.md`.
 
 ## Restricciones
 - Nada sale del equipo (ADR 0007). Los enlaces a las ayudas son navegación que la persona elige, no recursos que la página carga. La CSP no cambia.
