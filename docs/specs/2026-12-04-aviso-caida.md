@@ -1,6 +1,6 @@
 # Aviso si la pestaña se cayó (#77)
 
-Estado: propuesta, 2026-12-04.
+Estado: aprobada por el usuario, 2026-12-04.
 
 ## Qué y por qué
 En un celular de 4 GB la pestaña se puede caer por falta de memoria mientras quita el fondo. Al recargar, la persona tiene que saber qué pasó y qué probar. Es parte del #30. La spec de la app ya fija la marca y el aviso (`docs/specs/2026-11-29-app.md`, "Salir de la página" y el error `tab-crashed`). Esta spec fija lo que esa no dice: dónde va el aviso, sus textos por calidad y qué cambia después de una caída.
