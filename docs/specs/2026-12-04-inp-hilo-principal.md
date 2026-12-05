@@ -28,7 +28,7 @@ Lo que sube es la presentación: el raster y la composición, que Chromium headl
 - **Si el navegador no tiene Long Animation Frames**, el test falla con ese motivo; no mide otra cosa en silencio.
 - **Dos tests de regresión** en el proyecto `timing`, que la provocan a propósito con `addInitScript`:
   - un clic que bloquea el hilo 250 ms;
-  - un clic que agrega 20.000 nodos y fuerza el layout.
+  - un clic que agrega 20.000 nodos. No lee `offsetHeight`: el estilo y el layout los hace el cuadro siguiente, así que solo los ve la medida con Long Animation Frames (*ajuste de Claude al planear*).
 
   En los dos, la medida tiene que pasar de 200 ms.
 
