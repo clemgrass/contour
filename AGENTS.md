@@ -81,18 +81,17 @@ Prioridades: primero diseño y rendimiento (tiene que verse muy bien y andar en 
 - El motor y el modelo se cargan al primer uso con `import()` dinámico. Nunca en el bundle inicial.
 - Dispositivos de referencia: celular clase Galaxy A06 (4 GB) y notebook de 8 GB con gráficos integrados.
 
-## Testing (ADR 0009)
+## Testing (ADR 0009, 0025)
 - TDD: ve el test fallar por la razón correcta. Por cada comportamiento nuevo, al menos un caso feliz, uno borde y uno negativo.
-- Niveles: Vitest en Node, Vitest Browser Mode en Chromium, Playwright headless con axe y `FakeSegmenter`, y evals con el modelo real.
+- Niveles: Vitest en Node, Vitest Browser Mode en Chromium y Playwright headless con axe y `FakeSegmenter`. Sin evals automáticos: la calidad del modelo se mide como en `docs/investigacion/2026-11-28-modelo.md` cuando cambia el modelo.
 - Dobles en orden: real, fake, stub y, al final, mock, solo de tipos propios. El motor nunca se mockea: se reemplaza `Segmenter`.
-- Datos sintéticos y deterministas. Fotos reales solo en los evals, con licencia y consentimiento.
+- Datos sintéticos y deterministas. Sin fotos reales en el repo.
 - Cada bug parte con un test que lo reproduce. Un test inestable se reproduce y se arregla: sin reintentos, esperas ni `skip`.
 - La cobertura es análisis, no meta. El test que no se puede escribir se declara en el PR.
 
 ## Comandos
 - `pnpm check`: chequeo rápido (< 30 s).
 - `pnpm verify`: chequeo completo (< 5 min). El mismo corre en la CI y en el hook `pre-push`.
-- `pnpm eval`: evals del modelo.
 
 ## Prueba manual
 - Cada PR lleva una sección "Prueba manual" corta: qué probó el usuario y dónde (URL del preview).
