@@ -28,17 +28,12 @@ async function clickQualities(page: Page) {
 
 async function worstAfterClicks(page: Page) {
   await clickQualities(page);
-  await expect
-    .poll(async () =>
-      (await readTimings(page)).samples.some((s) => s.interactionId > 0),
-    )
-    .toBe(true);
   const timings = await readTimings(page);
   const worst = worstMainThread(timings.samples, timings.frames);
   console.log(
-    `Hilo principal: ${Math.round(worst?.latency ?? 0)} ms · INP completo: ${worst ? breakdown(worst.sample) : '-'}`,
+    `Hilo principal: ${Math.round(worst?.latency ?? 0)} ms (${worst ? breakdown(worst.sample) : '-'})`,
   );
-  return worst;
+  return { worst, samples: timings.samples };
 }
 
 test('detects a click handler that blocks the main thread', async ({
@@ -51,7 +46,7 @@ test('detects a click handler that blocks the main thread', async ({
       while (performance.now() - start < 250);
     });
   });
-  const worst = await worstAfterClicks(page);
+  const { worst } = await worstAfterClicks(page);
   expect(worst?.latency ?? 0).toBeGreaterThan(200);
 });
 
@@ -59,20 +54,37 @@ test('detects a click that makes the next frame lay out a lot', async ({
   page,
 }) => {
   await collectTimings(page);
-  // No lee `offsetHeight`: el estilo y el layout los hace el cuadro, fuera
-  // del handler.
+  // 20.000 nodos creados al cargar. El clic solo cambia el tamaño de letra
+  // del contenedor y no lee el layout: el estilo y el layout de todos los
+  // nodos los hace el cuadro siguiente, fuera del handler. Es un contador y no
+  // un toggle: un clic en la etiqueta dispara dos `click` (etiqueta y radio),
+  // y un toggle doble no cambia nada.
   await page.addInitScript(() => {
-    document.addEventListener('click', () => {
+    document.addEventListener('DOMContentLoaded', () => {
       const box = document.createElement('div');
+      box.id = 'heavy';
       for (let i = 0; i < 20_000; i++) {
         const node = document.createElement('div');
         node.textContent = `x${i}`;
-        node.style.cssText = `display:inline-block;padding:${i % 7}px`;
+        // Por CSSOM: la CSP no deja agregar un <style>.
+        node.style.display = 'inline-block';
         box.append(node);
       }
       document.body.append(box);
+      let clicks = 0;
+      document.addEventListener('click', () => {
+        box.style.fontSize = `${12 + (++clicks % 5)}px`;
+      });
     });
   });
-  const worst = await worstAfterClicks(page);
+  const { worst, samples } = await worstAfterClicks(page);
   expect(worst?.latency ?? 0).toBeGreaterThan(200);
+  // El tiempo está en el cuadro, no en los handlers: sin Long Animation
+  // Frames, la medida no lo vería.
+  const longestHandler = Math.max(
+    ...samples
+      .filter((s) => s.interactionId > 0)
+      .map((s) => s.processingEnd - s.processingStart),
+  );
+  expect(longestHandler).toBeLessThan(50);
 });

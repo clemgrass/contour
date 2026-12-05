@@ -20,9 +20,8 @@ export async function collectTimings(page: Page): Promise<void> {
         'long-animation-frame',
       ),
     };
-    Object.assign(window, { __timings: collected });
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as PerformanceEventTiming[]) {
+    const addEvents = (entries: PerformanceEntryList) => {
+      for (const entry of entries as PerformanceEventTiming[]) {
         const target = entry.target as HTMLElement | null;
         collected.samples.push({
           name: entry.name,
@@ -34,32 +33,57 @@ export async function collectTimings(page: Page): Promise<void> {
           target: `${target?.tagName ?? '-'}:${(target?.textContent ?? '').trim().slice(0, 24)}`,
         });
       }
-      // `durationThreshold` es de Event Timing y no está en los tipos de TS.
-    }).observe({
+    };
+    const addFrames = (entries: PerformanceEntryList) => {
+      for (const entry of entries) {
+        collected.frames.push({
+          startTime: entry.startTime,
+          duration: entry.duration,
+        });
+      }
+    };
+    const events = new PerformanceObserver((list) => {
+      addEvents(list.getEntries());
+    });
+    // `durationThreshold` es de Event Timing y no está en los tipos de TS.
+    events.observe({
       type: 'event',
       buffered: true,
       durationThreshold: 16,
     } as PerformanceObserverInit);
+    const longFrames = new PerformanceObserver((list) => {
+      addFrames(list.getEntries());
+    });
     if (collected.loaf) {
-      new PerformanceObserver((list) => {
-        for (const entry of list.getEntries()) {
-          collected.frames.push({
-            startTime: entry.startTime,
-            duration: entry.duration,
-          });
-        }
-      }).observe({ type: 'long-animation-frame', buffered: true });
+      longFrames.observe({ type: 'long-animation-frame', buffered: true });
     }
+    // El navegador informa los eventos y los cuadros largos después de pintar
+    // el cuadro, y los entrega a los observers en una tarea aparte. Antes de
+    // leer: dos cuadros pintados, una tarea más, y lo que los observers aún no
+    // entregaron.
+    const settle = () =>
+      new Promise<Collected>((resolve) => {
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() =>
+            setTimeout(() => {
+              addEvents(events.takeRecords());
+              addFrames(longFrames.takeRecords());
+              resolve(collected);
+            }),
+          ),
+        );
+      });
+    Object.assign(window, { __timings: settle });
   });
 }
 
-// Lo recogido hasta ahora. Falla si el navegador no tiene Long Animation
+// Lo recogido hasta el último cuadro pintado. Falla si el navegador no tiene Long Animation
 // Frames: sin ellos no se mide el estilo ni el layout del cuadro.
 export async function readTimings(
   page: Page,
 ): Promise<{ samples: EventSample[]; frames: FrameSample[] }> {
-  const collected = await page.evaluate(
-    () => (window as unknown as { __timings: Collected }).__timings,
+  const collected = await page.evaluate(() =>
+    (window as unknown as { __timings: () => Promise<Collected> }).__timings(),
   );
   if (!collected.loaf) {
     throw new Error('Este navegador no tiene Long Animation Frames');
