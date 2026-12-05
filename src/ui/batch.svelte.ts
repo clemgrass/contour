@@ -61,6 +61,10 @@ export interface BatchPhoto {
   // Vista previa de ≤ 1024 px y miniatura de ≤ 80 px: nunca el original.
   thumb: ImageBitmap | null;
   preview: ImageBitmap | null;
+  // El tamaño que tendrá la vista previa, leído de la cabecera antes de
+  // decodificar: la vista reserva el marco con él (auditoría visual, V1).
+  // `null` antes de leerla y si la foto falla.
+  size: { width: number; height: number } | null;
   // El PNG ya codificado: se codifica al quedar lista, no al descargar.
   result: Composed | null;
   // El fondo con que se compuso `result`.
@@ -80,7 +84,10 @@ export interface PhotoDetails {
 }
 
 export interface SessionDeps {
-  readPhoto: (file: File) => Promise<Result<Photo, InputError>>;
+  readPhoto: (
+    file: File,
+    onSize?: (size: { width: number; height: number }) => void,
+  ) => Promise<Result<Photo, InputError>>;
   // `keep`: la respuesta guardada a "¿Guardar la calidad?" (ADR 0023).
   // `onStorageFull`: no hubo espacio para guardar la calidad (#52).
   loadSegmenter: (options: {
@@ -126,11 +133,25 @@ const plain = (background: Background): Background =>
     ? { kind: 'color', color: background.color }
     : { kind: 'transparent' };
 
+// Ancho y alto que caben en `max` px por lado, sin agrandar.
+function fitted(width: number, height: number, max: number) {
+  const scale = Math.min(1, max / Math.max(width, height));
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+// El tamaño de la vista previa de una foto de `width` × `height`.
+export function previewSize(width: number, height: number) {
+  return fitted(width, height, PREVIEW_MAX);
+}
+
 function resized(source: ImageBitmap, max: number): Promise<ImageBitmap> {
-  const scale = Math.min(1, max / Math.max(source.width, source.height));
+  const size = fitted(source.width, source.height, max);
   return createImageBitmap(source, {
-    resizeWidth: Math.max(1, Math.round(source.width * scale)),
-    resizeHeight: Math.max(1, Math.round(source.height * scale)),
+    resizeWidth: size.width,
+    resizeHeight: size.height,
     resizeQuality: 'medium',
   });
 }
@@ -249,6 +270,8 @@ export function createBatch(
     if (detail) detail.cause = cause;
     photo.status = nextStatus(photo.status, 'fail');
     photo.error = error;
+    // Sin marco reservado: el error no muestra una foto (V1).
+    photo.size = null;
   }
 
   // Un error del motor, con su tipo. Los de la calidad pausan las fotos en
@@ -369,7 +392,10 @@ export function createBatch(
     try {
       let read: Awaited<ReturnType<SessionDeps['readPhoto']>>;
       try {
-        read = await deps.readPhoto(file);
+        read = await deps.readPhoto(file, (size) => {
+          if (!signal.aborted)
+            photo.size = previewSize(size.width, size.height);
+        });
       } catch (error) {
         // Inesperado: se atrapa en el borde y se explica (ADR 0005).
         if (!signal.aborted) fail(photo, { kind: 'unexpected' }, error);
@@ -602,6 +628,7 @@ export function createBatch(
   function requeueAtEnd(photo: BatchPhoto, inPlace = false) {
     photo.preview?.close();
     photo.preview = null;
+    photo.size = null;
     photo.thumb?.close();
     photo.thumb = null;
     delete photo.error;
@@ -725,6 +752,7 @@ export function createBatch(
           progress: 0,
           thumb: null,
           preview: null,
+          size: null,
           result: null,
           composedWith: null,
           composing: false,

@@ -673,6 +673,12 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     margin: 0 auto;
   }
 
+  /* Contiene el margen de arriba de la foto: sin esto colapsa con el de
+     `main`, y `main` baja 16 px al elegir una foto (auditoría visual, V1). */
+  main {
+    display: flow-root;
+  }
+
   .hero {
     max-width: 640px;
     margin: 0 auto;
