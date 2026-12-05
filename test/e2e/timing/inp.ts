@@ -35,3 +35,41 @@ export function breakdown(sample: EventSample): string {
   );
   return `${sample.name} ${Math.round(sample.duration)} ms en ${sample.target}: espera ${wait}, proceso ${run}, presentación ${paint}`;
 }
+
+// Un Long Animation Frame (más de 50 ms): el trabajo del hilo principal de
+// un cuadro, con script, estilo y layout, sin raster ni composición.
+export interface FrameSample {
+  startTime: number;
+  duration: number;
+}
+
+// Del toque al fin del trabajo del hilo principal en su cuadro (#69): el
+// final del LoAF que contiene `processingEnd` o, si no hay, `processingEnd`
+// (un cuadro sin LoAF dura menos de 50 ms). Deja fuera el raster y la
+// composición, que en Chromium headless se comparten con otros navegadores.
+export function mainThreadLatency(
+  sample: EventSample,
+  frames: FrameSample[],
+): number {
+  const frame = frames.find(
+    (f) =>
+      f.startTime <= sample.processingEnd &&
+      sample.processingEnd <= f.startTime + f.duration,
+  );
+  const end = frame ? frame.startTime + frame.duration : sample.processingEnd;
+  return end - sample.startTime;
+}
+
+// La interacción con más tiempo de hilo principal.
+export function worstMainThread(
+  samples: EventSample[],
+  frames: FrameSample[],
+): { sample: EventSample; latency: number } | null {
+  let worst: { sample: EventSample; latency: number } | null = null;
+  for (const sample of samples) {
+    if (sample.interactionId === 0) continue;
+    const latency = mainThreadLatency(sample, frames);
+    if (!worst || latency > worst.latency) worst = { sample, latency };
+  }
+  return worst;
+}
