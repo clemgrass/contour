@@ -2079,6 +2079,45 @@ describe('createBatch: reserved size', () => {
     expect(previewSize(400, 3000)).toEqual({ width: 137, height: 1024 });
   });
 
+  it('redo drops the old size until the photo opens again', async () => {
+    const read = readsByName();
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      readPhoto: (f, onSize) => {
+        onSize?.({ width: 600, height: 400 });
+        return read(f);
+      },
+    });
+    ctx.batch.add([file('a.png'), file('b.png')], 'fast');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    expect(ctx.batch.items[0]?.size).toEqual({ width: 600, height: 400 });
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    ctx.batch.redo(ctx.idOf('a.png'), 'normal');
+    expect(ctx.batch.items[1]?.status).toBe('queued');
+    expect(ctx.batch.items[1]?.size).toBeNull();
+  });
+
+  it('ignores a size that arrives after the photo was removed', async () => {
+    const segment = controlledSegmenter();
+    let late: ((size: { width: number; height: number }) => void) | undefined;
+    const batch = createBatch({
+      readPhoto: (_f, onSize) => {
+        late = onSize;
+        return new Promise(() => {});
+      },
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: instantComposer,
+    });
+    batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(late).toBeDefined());
+    const photo = batch.items[0];
+    if (!photo) throw new Error('Sin foto');
+    batch.remove(photo.id);
+    late?.({ width: 600, height: 400 });
+    expect(photo.size).toBeNull();
+  });
+
   it('drops the size when the photo fails', async () => {
     const segment = controlledSegmenter();
     const batch = createBatch({

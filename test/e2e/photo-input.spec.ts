@@ -46,6 +46,17 @@ async function pick(page: Page, file: ReturnType<typeof photo>) {
   await chooser(page).setInputFiles(file);
 }
 
+// "Agregar fotos" alineado con la columna (V10), sin que el botón ni su
+// anillo de foco (2 px de borde y 2 de separación) salgan de la pantalla.
+test('Agregar fotos stays inside the screen', async ({ page }) => {
+  await page.goto('/?fake=slow');
+  await pick(page, photo('photo.png'));
+  const add = page.getByRole('button', { name: 'Agregar fotos' });
+  await expect(add).toBeVisible();
+  const box = await add.boundingBox();
+  expect(box?.x).toBeGreaterThanOrEqual(4);
+});
+
 test('picks a photo and reaches ready', async ({ page }) => {
   await page.goto('/');
   await pick(page, photo('photo.png'));

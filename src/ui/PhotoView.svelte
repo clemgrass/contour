@@ -99,13 +99,12 @@
       photo.status === 'processing' ||
       photo.status === 'waiting-model',
   );
-  // Se está abriendo y todavía no hay marco: no se pinta nada más, para que
-  // la barra y los pasos no salten cuando llegue (auditoría visual, V1).
-  // Dura lo que tarda en leerse la cabecera.
+  // Se está abriendo y todavía no hay marco: la barra y los pasos esperan,
+  // para no saltar cuando llegue (auditoría visual, V1). Suele durar lo que
+  // tarda en leerse la cabecera. "Cancelar" se ve igual: la lectura puede
+  // tardar, por ejemplo con un archivo en la nube.
   const blank = $derived(
-    !photo.preview &&
-      !photo.size &&
-      (photo.status === 'opening' || (photo.status === 'queued' && !inBatch)),
+    !photo.preview && !photo.size && photo.status === 'opening',
   );
   const names = $derived({
     fast: messages.fastName,
@@ -251,34 +250,36 @@
         {messages.remove}
       </button>
     </div>
-  {:else if photo.status !== 'done' && !blank}
-    <div class="progress">
-      <div
-        class="bar"
-        role="progressbar"
-        aria-label={messages.progressLabel}
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow={percent}
-      >
-        <span class="fill" style:transform="scaleX({photo.progress})"></span>
+  {:else if photo.status !== 'done'}
+    {#if !blank}
+      <div class="progress">
+        <div
+          class="bar"
+          role="progressbar"
+          aria-label={messages.progressLabel}
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow={percent}
+        >
+          <span class="fill" style:transform="scaleX({photo.progress})"></span>
+        </div>
+        <span class="percent">{percent} %</span>
       </div>
-      <span class="percent">{percent} %</span>
-    </div>
-    <p class="sr-only" aria-live="polite">
-      {messages.progressAnnounce.replace('{percent}', String(announced))}
-    </p>
+      <p class="sr-only" aria-live="polite">
+        {messages.progressAnnounce.replace('{percent}', String(announced))}
+      </p>
 
-    <ol class="steps">
-      <!-- Mientras se abre todavía no hay pasos (52b). -->
-      {#if photo.status === 'opening'}
-        <li class="current">{messages.statusOpening}</li>
-      {:else}
-        {#each photo.steps as step (step)}
-          <li class={stepState(step)}>{label(step)}</li>
-        {/each}
-      {/if}
-    </ol>
+      <ol class="steps">
+        <!-- Mientras se abre todavía no hay pasos (52b). -->
+        {#if photo.status === 'opening'}
+          <li class="current">{messages.statusOpening}</li>
+        {:else}
+          {#each photo.steps as step (step)}
+            <li class={stepState(step)}>{label(step)}</li>
+          {/each}
+        {/if}
+      </ol>
+    {/if}
 
     <button class="btn secondary" type="button" onclick={onremove}>
       {messages.cancel}
@@ -439,11 +440,12 @@
     gap: var(--space-2);
   }
 
-  /* El texto de "Agregar fotos" alineado con la columna: el botón fantasma
-     tiene 20 px de padding, que siguen siendo área táctil (V10). */
+  /* "Agregar fotos" más cerca del borde de la columna (V10). El botón
+     fantasma tiene 20 px de padding: se corre hasta 4 px del borde de la
+     pantalla, lo justo para que su anillo de foco no se corte. */
   .add {
     justify-self: start;
-    margin-inline-start: -20px;
+    margin-inline-start: calc(4px - var(--gutter));
   }
 
   .waiting {

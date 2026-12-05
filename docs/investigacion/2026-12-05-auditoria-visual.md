@@ -18,7 +18,7 @@ El usuario decidió hacer los 18 en el PR del #23 (spec `docs/specs/2026-12-05-a
 
 | Hallazgo | Resultado | Cómo se verifica |
 |---|---|---|
-| V1. Salto al elegir fotos | Hecho. El marco se reserva con el tamaño del encabezado, girado según el EXIF. `main` contiene el margen de la foto. CLS de 0,113 y 0,139 a ~0,002. | `test/e2e/photo-layout-shift.spec.ts`, `src/image/header.test.ts`, `src/ui/batch.browser.test.ts` |
+| V1. Salto al elegir fotos | Hecho. El marco se reserva con el tamaño del encabezado, girado según el EXIF. `main` contiene el margen de la foto. CLS de 0,113 y 0,139 a ~0,002. | `test/e2e/photo-layout-shift.spec.ts`, `src/ui/PhotoView.browser.test.ts`, `src/image/header.test.ts`, `src/ui/batch.browser.test.ts` |
 | V2. El aviso de idioma tapa lo enfocado | Hecho: `scroll-padding-bottom` con el alto medido del aviso. | `test/e2e/lang-hint.spec.ts` |
 | V3. Damero claro | Hecho: `#f5f5f7` y `#e8e8ed`. Spec visual actualizada. | Capturas |
 | V4. Foto vertical y herramientas | **Descartado** por el usuario: los botones bajaban a otra fila. | — |
@@ -27,7 +27,7 @@ El usuario decidió hacer los 18 en el PR del #23 (spec `docs/specs/2026-12-05-a
 | V7. Tarjeta dentro de tarjeta | Hecho. | `test/e2e/batch.spec.ts` |
 | V8. Pregunta de guardar larga | Hecho (ADR 0026). | `test/e2e/privacy.spec.ts`, `test/e2e/offline.spec.ts` |
 | V9. Doce copias del botón | Hecho: `base.css`. | E2e con axe en los dos temas, capturas |
-| V10. "Agregar fotos" desalineado | Hecho. | Capturas |
+| V10. "Agregar fotos" desalineado | Hecho: a 8 px de la columna en vez de 20, para que el anillo de foco no se corte en el celular. | `test/e2e/photo-input.spec.ts` |
 | V11. Dos nombres para la misma acción | Hecho. | `test/e2e/photo-input.spec.ts` |
 | V12. Error cortado en la fila | Hecho: primera oración. | `src/ui/errors.test.ts` |
 | V13. Ícono azul sin compatibilidad | Hecho. | Capturas |
