@@ -80,7 +80,7 @@
     display: grid;
     gap: var(--space-3);
     color: var(--muted);
-    font-size: 13.5px;
+    font-size: 14px;
     line-height: 1.5;
   }
 
@@ -112,7 +112,8 @@
   }
 
   a {
-    color: var(--fg);
+    /* Enlaces en --link, como pide la spec visual (V17). */
+    color: var(--link);
     text-decoration: underline;
     text-underline-offset: 2px;
   }

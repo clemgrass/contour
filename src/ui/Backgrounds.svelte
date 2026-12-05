@@ -180,6 +180,11 @@
     outline-offset: 4px;
   }
 
+  /* Un solo anillo: el de la muestra reemplaza al del botón (V5). */
+  .more:focus-visible {
+    outline: none;
+  }
+
   .checker {
     background: repeating-conic-gradient(
         var(--check-b) 0 25%,

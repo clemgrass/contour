@@ -740,7 +740,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     position: relative;
     justify-self: center;
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: 13px;
     text-decoration: none;
   }
 

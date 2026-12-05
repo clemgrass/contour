@@ -17,8 +17,10 @@
   --link: #0a5cc4;
   --ok: #1a8f3c;
   --danger: #d70015;
-  --check-a: #ffffff;
-  --check-b: #ebebef;
+  /* El damero en claro parte en --surface, como en oscuro: el borde del
+     resultado transparente no se pierde contra la página (V3). */
+  --check-a: #f5f5f7;
+  --check-b: #e8e8ed;
 
   --font:
     Figtree, 'Figtree Fallback Arial', 'Figtree Fallback Roboto', sans-serif;

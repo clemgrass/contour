@@ -147,14 +147,14 @@
 
   h1,
   h2 {
-    font-size: 22px;
+    font-size: 24px;
     font-weight: 650;
     letter-spacing: -0.02em;
   }
 
   .summary {
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: 13px;
     font-variant-numeric: tabular-nums;
   }
 

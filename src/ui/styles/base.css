@@ -55,6 +55,11 @@ button {
   outline-offset: 2px;
 }
 
+/* Los enlaces de texto con el anillo redondeado, como el resto (V18). */
+a:focus-visible {
+  border-radius: 4px;
+}
+
 /* Texto solo para lectores de pantalla. */
 .sr-only {
   position: absolute;

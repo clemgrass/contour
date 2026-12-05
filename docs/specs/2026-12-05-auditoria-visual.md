@@ -17,6 +17,7 @@ Salieron 18 hallazgos (V1 a V18). El informe completo con capturas queda en `doc
 - **V2. El aviso de idioma no tapa lo enfocado.** `scroll-padding-bottom` con el alto del aviso. No cambia cuándo aparece.
 - **V3. Damero en tema claro.** `--check-a` pasa a `#f5f5f7` (`--surface`) y `--check-b` a `#e8e8ed`, como ya hace el oscuro. Se actualiza la tabla de tokens de la spec visual.
 - **V4. Foto vertical alineada con sus herramientas.** El ancho pasa de `.compare` a `.result`, y `.result` va centrado.
+  - **Descartado (decisión del usuario, 2026-12-05).** Con una foto vertical, el bloque queda del ancho de la foto (unos 420 px) y "Empezar de nuevo" baja a otra fila. "Agregar fotos" y la pregunta tampoco se alinean con la foto. Queda como estaba.
 - **V5. Un solo anillo de foco en "Otro color".** Se quita el del botón y queda el de la muestra.
 - **V6. Lote terminado sin tinte azul.** Las filas del próximo guardado conservan el borde y pierden el tinte; la fila abierta vuelve a destacar.
 - **V7. Sin tarjeta dentro de tarjeta.** En el celular, "¿Guardar la calidad?" se pinta después del bloque del lote, no dentro, igual que en escritorio.

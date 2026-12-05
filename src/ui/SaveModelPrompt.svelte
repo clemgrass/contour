@@ -81,7 +81,8 @@
   }
 
   .body a {
-    color: var(--fg);
+    /* Enlaces en --link, como pide la spec visual (V17). */
+    color: var(--link);
     text-decoration: underline;
     text-underline-offset: 2px;
   }
