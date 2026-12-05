@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   breakdown,
   mainThreadLatency,
+  worstInteraction,
   worstMainThread,
   type EventSample,
 } from './e2e/timing/inp.ts';
@@ -18,6 +19,33 @@ function sample(over: Partial<EventSample>): EventSample {
     ...over,
   };
 }
+
+describe('worstInteraction', () => {
+  // El INP solo cuenta interacciones: pasar el puntero no lo es (#78, push).
+  it('ignores events that are not part of an interaction', () => {
+    const hover = sample({
+      name: 'pointerover',
+      duration: 264,
+      interactionId: 0,
+    });
+    const click = sample({ duration: 120 });
+    expect(worstInteraction([hover, click])).toBe(click);
+  });
+
+  it('is null without interactions', () => {
+    expect(worstInteraction([])).toBeNull();
+    expect(
+      worstInteraction([sample({ name: 'pointerout', interactionId: 0 })]),
+    ).toBeNull();
+  });
+
+  it('takes the longest interaction', () => {
+    const slow = sample({ duration: 180, interactionId: 2 });
+    expect(worstInteraction([sample({}), slow, sample({ duration: 40 })])).toBe(
+      slow,
+    );
+  });
+});
 
 describe('breakdown', () => {
   it('splits the time into wait, run and paint', () => {
@@ -53,6 +81,15 @@ describe('mainThreadLatency', () => {
     ).toBe(30);
   });
 
+  it('uses the frame that holds processingEnd when two overlap the event', () => {
+    expect(
+      mainThreadLatency(sample({}), [
+        { startTime: 980, duration: 30 },
+        { startTime: 1010, duration: 80 },
+      ]),
+    ).toBe(90);
+  });
+
   it('ignores a frame that does not hold processingEnd', () => {
     expect(
       mainThreadLatency(sample({}), [
@@ -85,6 +122,22 @@ describe('worstMainThread', () => {
       [{ startTime: 5000, duration: 260 }],
     );
     expect(worst).toEqual({ sample: busy, latency: 260 });
+  });
+
+  it('takes the slowest event of an interaction with several events', () => {
+    const down = sample({ name: 'pointerdown', interactionId: 7 });
+    const click = sample({
+      name: 'click',
+      interactionId: 7,
+      startTime: 1040,
+      processingStart: 1045,
+      processingEnd: 1050,
+    });
+    const worst = worstMainThread(
+      [down, click],
+      [{ startTime: 1045, duration: 200 }],
+    );
+    expect(worst).toEqual({ sample: click, latency: 205 });
   });
 
   it('is null without interactions', () => {

@@ -2,14 +2,14 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures.ts';
 import { collectTimings, readTimings } from './collect.ts';
-import { breakdown, worstMainThread } from './inp.ts';
+import { breakdown, worstInteraction, worstMainThread } from './inp.ts';
 
 // INP ≤ 200 ms también durante un lote (ADR 0011), medido en el hilo
 // principal de la página: del toque al fin del trabajo de su cuadro, con
 // script, estilo y layout, sin el raster ni la composición
 // (docs/specs/2026-12-04-inp-hilo-principal.md). Chromium headless pinta por
 // software y comparte eso con cualquier otro navegador de la máquina; un
-// celular real lo hace con GPU. El INP completo queda en el registro.
+// celular real lo hace con GPU. El peor INP completo queda en el registro.
 //
 // Corre en el proyecto `timing`, después de los demás y sin otros navegadores
 // en paralelo (playwright.config.ts). Para probarlo con carga externa:
@@ -55,9 +55,16 @@ test('keeps INP under 200 ms during a batch of 10', async ({ page }) => {
 
   const { samples, frames } = await readTimings(page);
   const worst = worstMainThread(samples, frames);
-  // Si falla, dice dónde se fue el tiempo.
+  // Si falla, dice dónde se fue el tiempo. La peor por INP completo puede ser
+  // otra interacción: una regresión de pintado se ve aquí aunque no se
+  // asserte.
+  const slowest = worstInteraction(samples);
+  const none = 'ninguna interacción sobre 16 ms';
   console.log(
-    `Hilo principal: ${Math.round(worst?.latency ?? 0)} ms · INP completo: ${worst ? breakdown(worst.sample) : 'ninguna interacción sobre 16 ms'}`,
+    [
+      `Hilo principal: ${Math.round(worst?.latency ?? 0)} ms (${worst ? breakdown(worst.sample) : none})`,
+      `Peor INP completo: ${slowest ? breakdown(slowest) : none}`,
+    ].join('\n'),
   );
   expect(worst?.latency ?? 0).toBeLessThanOrEqual(200);
 });

@@ -53,3 +53,9 @@ Lo que sube es la presentación: el raster y la composición, que Chromium headl
 
 ## Lo que queda a quien construya
 - Los nombres del helper y de los campos que se guardan de cada Long Animation Frame.
+
+## Ajustes tras la revisión final (decisiones de Claude, 2026-12-04)
+- **El registro muestra dos líneas:** la interacción con más hilo principal, con su desglose, y la peor por INP completo, que puede ser otra. Así una regresión de pintado (raster o composición) se ve aunque no falle el test.
+- **Límites conocidos de la medida.** Se aceptan por ahora; la prueba manual en el celular cubre el INP real.
+  - Un cuadro de menos de 50 ms no genera Long Animation Frame. Ahí la medida termina en `processingEnd` y se pierde el estilo y el layout de ese cuadro, hasta unos 50 ms. Una regresión de ese tamaño, sumada a una espera larga, podría pasar.
+  - Si el clic no cambia nada visible y la página actualiza en una tarea posterior (un mensaje del worker o un `setTimeout`) antes de pintar, ese trabajo forma otro Long Animation Frame y no se cuenta en esa interacción. El test anterior, con la duración completa, sí lo contaba. Hoy los controles cambian en el mismo clic.
