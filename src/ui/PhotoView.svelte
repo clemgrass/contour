@@ -227,8 +227,9 @@
             {messages.redoOther}
           </button>
         {/if}
+        <!-- Con una sola foto se llama como en el resultado (V11). -->
         <button class="btn secondary" type="button" onclick={onremove}>
-          {messages.remove}
+          {inBatch ? messages.remove : messages.startOver}
         </button>
       </div>
       <!-- Solo los errores sin explicación para la persona (#78). -->

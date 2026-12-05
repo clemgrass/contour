@@ -73,8 +73,8 @@ export function photoErrorMessage(
   }
 }
 
-// El mensaje de la fila del lote: corto para los errores del motor; los demás
-// ya son cortos y quedan iguales.
+// El mensaje de la fila del lote: corto para los errores del motor y los de
+// entrada; los demás ya son cortos y quedan iguales.
 export function photoErrorShort(error: PhotoError, messages: Messages): string {
   switch (error.kind) {
     case 'offline':
@@ -85,9 +85,20 @@ export function photoErrorShort(error: PhotoError, messages: Messages): string {
       return messages.shortIntegrity;
     case 'out-of-memory':
       return messages.shortOutOfMemory;
+    // Los de entrada, hasta el primer punto: "Formato no compatible."
+    // (auditoría visual, V12). La foto abierta da el mensaje completo.
+    case 'unsupported-type':
+    case 'too-large':
+    case 'decode-failed':
+      return firstSentence(inputErrorMessage(error, messages));
     default:
       return photoErrorMessage(error, messages);
   }
+}
+
+function firstSentence(text: string): string {
+  const end = text.indexOf('. ');
+  return end === -1 ? text : text.slice(0, end + 1);
 }
 
 // Una foto en cola de una calidad en pausa: "En pausa · Sin conexión".

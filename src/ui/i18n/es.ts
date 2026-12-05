@@ -105,11 +105,11 @@ export const es = {
   inNextSave: 'En el próximo guardado',
   shareFailed: 'No se pudo compartir.',
   downloadZip: 'Descargar ZIP',
-  // ¿Guardar la calidad? (ADR 0023).
+  // ¿Guardar la calidad? (ADR 0023; texto de la ADR 0026).
   saveModelRegion: 'Guardar la calidad',
   saveModelTitle: '¿Guardar la calidad {quality} para tus próximas visitas?',
   saveModelBody:
-    'Si la guardas, normalmente no tendrás que descargarla de nuevo ({mb} MB) cuando vuelvas a abrir Contour, aunque cierres la pestaña o el navegador. El navegador puede borrarla por su cuenta, por ejemplo si le falta espacio. Si no la guardas, se descarga cada vez que abras la página. Mientras decides, seguimos quitando el fondo. También podrás usar Contour sin conexión.',
+    'Si la guardas, normalmente no tendrás que descargarla de nuevo ({mb} MB) y podrás usar Contour sin conexión. Si no, se descarga en cada visita. Mientras decides, seguimos quitando el fondo.',
   saveModelYes: 'Guardar',
   saveModelNo: 'No guardar',
   // Instalar en el celular (#72, docs/specs/2026-12-03-instalar.md).
@@ -161,7 +161,7 @@ export const es = {
     'Si instalaste Contour en la pantalla de inicio del iPhone, la app guarda lo suyo aparte de Safari.',
   privacyHelp: 'Ayuda de {vendor}',
   newTab: '(se abre en otra pestaña)',
-  saveModelErase: 'También puedes borrarla en {privacy}.',
+  saveModelErase: 'Puedes borrarla en {privacy}.',
   // Privacidad en su propia página (#80, docs/specs/2026-12-04-pagina-privacidad.md).
   privacyMetaTitle: 'Privacidad · Contour',
   privacyMetaDescription:

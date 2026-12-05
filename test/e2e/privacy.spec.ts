@@ -93,10 +93,25 @@ test('the save question links the privacy page', async ({ page }) => {
   await page.goto('/?fake=slow');
   await page.locator('main input[type="file"]').first().setInputFiles(photo);
   const prompt = page.getByRole('region', { name: 'Guardar la calidad' });
-  await expect(prompt).toContainText('También puedes borrarla en Privacidad.');
+  // Texto de la ADR 0026.
+  await expect(prompt).toContainText('. Puedes borrarla en Privacidad.');
   await expect(
     prompt.getByRole('link', { name: 'Privacidad' }),
   ).toHaveAttribute('href', '/privacidad/');
+});
+
+// La pregunta en inglés, con el texto de la ADR 0026.
+test('the save question is short in English too', async ({ page }) => {
+  await page.goto('/en/?fake=slow');
+  await page.locator('main input[type="file"]').first().setInputFiles(photo);
+  const prompt = page.getByRole('region', { name: 'Save the quality' });
+  await expect(prompt).toContainText(
+    'and you can use Contour offline. If not, it downloads on every visit. While you decide, we keep removing the background. You can delete it in Privacy.',
+  );
+  await expect(prompt.getByRole('link', { name: 'Privacy' })).toHaveAttribute(
+    'href',
+    '/en/privacy/',
+  );
 });
 
 test('serves the third-party licenses as text', async ({ request }) => {

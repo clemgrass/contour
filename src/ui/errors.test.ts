@@ -100,9 +100,44 @@ describe('engine errors', () => {
     expect(photoErrorShort(error, t('en'))).toBe(enShort);
   });
 
+  // Los errores de entrada, solo la primera oración: la fila es angosta y
+  // la foto abierta da el mensaje completo (auditoría visual, V12).
+  it('shortens input errors to their first sentence', () => {
+    const cases: [PhotoError, string, string][] = [
+      [
+        { kind: 'unsupported-type', heic: false },
+        'Formato no compatible.',
+        'Unsupported format.',
+      ],
+      [
+        { kind: 'unsupported-type', heic: true },
+        'Esta foto es HEIC.',
+        'This photo is HEIC.',
+      ],
+      [
+        { kind: 'too-large', megapixels: 81 },
+        'La foto es muy grande (81 MP).',
+        'This photo is too large (81 MP).',
+      ],
+      [
+        { kind: 'too-large' },
+        'La foto pesa más de 100 MB.',
+        'This photo is over 100 MB.',
+      ],
+      [
+        { kind: 'decode-failed' },
+        'No se pudo abrir la foto.',
+        "Couldn't open this photo.",
+      ],
+    ];
+    for (const [error, es, en] of cases) {
+      expect(photoErrorShort(error, t('es'))).toBe(es);
+      expect(photoErrorShort(error, t('en'))).toBe(en);
+    }
+  });
+
   it('keeps the full message in the row for the other errors', () => {
     const others: PhotoError[] = [
-      { kind: 'decode-failed' },
       { kind: 'no-subject' },
       { kind: 'unexpected' },
     ];
