@@ -1,0 +1,55 @@
+# El test de INP mide el hilo principal de la página (#69)
+
+Estado: aprobada por el usuario, 2026-12-04.
+
+## Qué y por qué
+El test `keeps INP under 200 ms during a batch of 10` (`test/e2e/timing/inp.spec.ts`) falla según la carga de la máquina, no según la app. El #84 ya lo dejó contando solo interacciones y corriendo aislado. Falta que no dependa de otros navegadores y que se pruebe que detecta una regresión real.
+
+Medido el 2026-12-04, con el test aislado:
+- **Con 8 núcleos ocupados por procesos que no pintan** (carga 12): pasa siempre, de 112 a 144 ms.
+- **Con otro Chromium headless pintando al lado:** falla una vez de tres. Ejemplo: `pointerdown 232 ms: espera 6, proceso 2, presentación 224`.
+
+Lo que sube es la presentación: el raster y la composición, que Chromium headless hace por software y comparte con cualquier navegador de la máquina. Un celular real pinta con GPU, así que esa parte no representa a la app.
+
+## Decisión del usuario (2026-12-04)
+**Medir el tiempo del hilo principal de la página** (opción 1).
+
+## Opciones
+1. **Hilo principal, con Long Animation Frames** (elegida). Por interacción: espera, proceso y el trabajo de estilo y layout del cuadro siguiente. Deja fuera solo el raster y la composición. Ve un handler lento y también un layout pesado. Contra: no es el INP completo; el INP real se ve en la prueba manual en el celular.
+2. **Solo espera y proceso.** Descartada: no ve una regresión de estilo o layout.
+3. **INP completo en la CI y solo un aviso en local.** Descartada: el hook y la CI dejarían de correr el mismo chequeo, y en local una regresión pasaría con un aviso.
+
+## Comportamiento
+- **La medida, por cada evento de una interacción** (`interactionId > 0`):
+  - Desde `startTime` del evento hasta el fin del trabajo del hilo principal de su cuadro.
+  - Ese fin es el final del Long Animation Frame que contiene `processingEnd`, si lo hay. Si no lo hay, es `processingEnd`: un cuadro sin LoAF dura menos de 50 ms.
+  - Vale el máximo de todos los eventos. El límite sigue en 200 ms (ADR 0011).
+- **El registro** dice, de la peor interacción, la medida, el INP completo y el desglose (espera, proceso, presentación). Así, si falla, se ve dónde se fue el tiempo.
+- **Si el navegador no tiene Long Animation Frames**, el test falla con ese motivo; no mide otra cosa en silencio.
+- **Dos tests de regresión** en el proyecto `timing`, que la provocan a propósito con `addInitScript`:
+  - un clic que bloquea el hilo 250 ms;
+  - un clic que agrega 20.000 nodos y fuerza el layout.
+
+  En los dos, la medida tiene que pasar de 200 ms.
+
+## Restricciones
+- No cambia la app: solo el test, su helper y su prueba en Node.
+- El hook y la CI siguen corriendo el mismo chequeo.
+- Sin paquetes.
+
+## Antiobjetivos
+- Un test que pase ante un handler lento o un layout pesado.
+- Un test que falle porque otro navegador pinta al lado.
+
+## Cómo se verifica
+- **Node** (`test/inp.test.ts`):
+  - la medida con y sin Long Animation Frame;
+  - una interacción con varios eventos;
+  - los eventos sin interacción se ignoran.
+- **e2e:** el test del lote pasa, y los dos de regresión miden más de 200 ms.
+- **Con carga externa:**
+  - corriendo el test aislado con otro Chromium pintando al lado, pasa 5 de 5, y los dos de regresión siguen pasando de 200 ms;
+  - el script que pinta queda versionado en `test/e2e/timing/painter.ts`, con cómo usarlo.
+
+## Lo que queda a quien construya
+- Los nombres del helper y de los campos que se guardan de cada Long Animation Frame.
