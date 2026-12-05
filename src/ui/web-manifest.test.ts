@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { en } from './i18n/en';
 import { es } from './i18n/es';
-import { appLinks, manifestPath, webManifest } from './web-manifest';
+import {
+  appLinks,
+  manifestPath,
+  THEME_COLORS,
+  webManifest,
+} from './web-manifest';
+import themeScript from '../../public/theme.js?raw';
 
 // El manifest de la app, uno por idioma, y sus enlaces en el <head> (#72,
 // docs/specs/2026-12-03-instalar.md, "Manifest e íconos").
@@ -85,5 +91,14 @@ describe('appLinks', () => {
     expect(head).toContain(
       '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
     );
+  });
+});
+
+// theme.js es un script clásico, fuera del bundle: repite los colores de la
+// barra del navegador. Tienen que ser los mismos (auditoría visual, V18).
+describe('theme.js', () => {
+  it('uses the same browser bar colors as the manifest', () => {
+    expect(themeScript).toContain(`light: '${THEME_COLORS.light}'`);
+    expect(themeScript).toContain(`dark: '${THEME_COLORS.dark}'`);
   });
 });
