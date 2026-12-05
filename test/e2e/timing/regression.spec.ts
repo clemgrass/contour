@@ -54,7 +54,7 @@ test('detects a click that makes the next frame lay out a lot', async ({
   page,
 }) => {
   await collectTimings(page);
-  // 20.000 nodos creados al cargar. El clic solo cambia el tamaño de letra
+  // 50.000 nodos creados al cargar. El clic solo cambia el tamaño de letra
   // del contenedor y no lee el layout: el estilo y el layout de todos los
   // nodos los hace el cuadro siguiente, fuera del handler. Es un contador y no
   // un toggle: un clic en la etiqueta dispara dos `click` (etiqueta y radio),
@@ -63,7 +63,7 @@ test('detects a click that makes the next frame lay out a lot', async ({
     document.addEventListener('DOMContentLoaded', () => {
       const box = document.createElement('div');
       box.id = 'heavy';
-      for (let i = 0; i < 20_000; i++) {
+      for (let i = 0; i < 50_000; i++) {
         const node = document.createElement('div');
         node.textContent = `x${i}`;
         // Por CSSOM: la CSP no deja agregar un <style>.
