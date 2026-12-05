@@ -141,36 +141,6 @@ puntero. -->
     gap: var(--space-2);
   }
 
-  .btn {
-    min-height: 44px;
-    padding: 11px 20px;
-    border: 0;
-    border-radius: var(--r-pill);
-    font-size: 14.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform var(--dur-press) var(--ease-out);
-  }
-
-  .btn:active:not(:disabled) {
-    transform: scale(0.97);
-  }
-
-  .btn:disabled {
-    cursor: default;
-    opacity: 0.45;
-  }
-
-  .primary {
-    background: var(--accent);
-    color: var(--accent-fg);
-  }
-
-  .secondary {
-    background: var(--surface-2);
-    color: var(--fg);
-  }
-
   /* Escritorio: un panel de 360 px. El del lote va bajo el chip de la
      barra; el de rehacer, centrado, porque su botón no está en la barra. */
   @media (min-width: 768px) {
@@ -187,7 +157,6 @@ puntero. -->
         auto auto;
       border: 1px solid var(--line);
       border-radius: var(--r);
-      box-shadow: 0 12px 40px rgb(0 0 0 / 18%);
     }
 
     dialog.redo {

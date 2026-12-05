@@ -17,7 +17,7 @@ import type {
   SegmentError,
 } from '../segmentation';
 import { queuePosition } from './batch';
-import { createBatch, type SessionDeps } from './batch.svelte';
+import { createBatch, previewSize, type SessionDeps } from './batch.svelte';
 import { CRASH_KEY, createCrashMark } from './crash-mark';
 
 // El lote en Chromium real (ADR 0009, docs/specs/2026-11-30-lote.md): cola,
@@ -2040,5 +2040,96 @@ describe('createBatch: diagnosis details', () => {
     ctx.batch.add([file('a.png')], 'normal');
     await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
     expect(ctx.batch.engineThreads).toBe(4);
+  });
+});
+
+// El tamaño de la vista previa se conoce apenas se valida la cabecera, antes
+// de decodificar: la vista reserva el marco con él (auditoría visual, V1).
+describe('createBatch: reserved size', () => {
+  it('fills size from the header before the preview exists', async () => {
+    const segment = controlledSegmenter();
+    let decode: (() => void) | undefined;
+    const batch = createBatch({
+      readPhoto: (_f, onSize) => {
+        onSize?.({ width: 3000, height: 2000 });
+        return new Promise((resolve) => {
+          decode = () => {
+            const photo = bitmap();
+            resolve({
+              ok: true,
+              value: { bitmap: photo, width: 60, height: 40, name: 'a.png' },
+            });
+          };
+        });
+      },
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: instantComposer,
+    });
+    batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() =>
+      expect(batch.items[0]?.size).toEqual({ width: 1024, height: 683 }),
+    );
+    expect(batch.items[0]?.preview).toBeNull();
+    decode?.();
+    await vi.waitFor(() => expect(batch.items[0]?.preview).not.toBeNull());
+  });
+
+  it('keeps a small photo at its own size', () => {
+    expect(previewSize(600, 400)).toEqual({ width: 600, height: 400 });
+    expect(previewSize(400, 3000)).toEqual({ width: 137, height: 1024 });
+  });
+
+  it('redo drops the old size until the photo opens again', async () => {
+    const read = readsByName();
+    const ctx = setup(instantComposer, controlledSegmenter(), {
+      readPhoto: (f, onSize) => {
+        onSize?.({ width: 600, height: 400 });
+        return read(f);
+      },
+    });
+    ctx.batch.add([file('a.png'), file('b.png')], 'fast');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('done'));
+    expect(ctx.batch.items[0]?.size).toEqual({ width: 600, height: 400 });
+    await vi.waitFor(() => expect(ctx.status('b.png')).toBe('processing'));
+    ctx.batch.redo(ctx.idOf('a.png'), 'normal');
+    expect(ctx.batch.items[1]?.status).toBe('queued');
+    expect(ctx.batch.items[1]?.size).toBeNull();
+  });
+
+  it('ignores a size that arrives after the photo was removed', async () => {
+    const segment = controlledSegmenter();
+    let late: ((size: { width: number; height: number }) => void) | undefined;
+    const batch = createBatch({
+      readPhoto: (_f, onSize) => {
+        late = onSize;
+        return new Promise(() => {});
+      },
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: instantComposer,
+    });
+    batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(late).toBeDefined());
+    const photo = batch.items[0];
+    if (!photo) throw new Error('Sin foto');
+    batch.remove(photo.id);
+    late?.({ width: 600, height: 400 });
+    expect(photo.size).toBeNull();
+  });
+
+  it('drops the size when the photo fails', async () => {
+    const segment = controlledSegmenter();
+    const batch = createBatch({
+      readPhoto: (_f, onSize) => {
+        onSize?.({ width: 10, height: 10 });
+        return Promise.resolve({ ok: false, error: { kind: 'decode-failed' } });
+      },
+      loadSegmenter: () => Promise.resolve(segment.segmenter),
+      createComposer: instantComposer,
+    });
+    batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(batch.items[0]?.status).toBe('failed'));
+    expect(batch.items[0]?.size).toBeNull();
   });
 });

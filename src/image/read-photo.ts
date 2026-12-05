@@ -53,8 +53,12 @@ export function checkHeader(
   return { ok: true, value: { type, ...dimensions } };
 }
 
+// `onSize` recibe ancho y alto apenas se valida la cabecera, antes de
+// decodificar, ya con la orientación del EXIF aplicada: con eso la vista
+// reserva el marco de la foto (auditoría visual, V1).
 export async function readPhoto(
   file: File,
+  onSize?: (size: { width: number; height: number }) => void,
 ): Promise<Result<Photo, InputError>> {
   let head: Uint8Array;
   try {
@@ -65,6 +69,7 @@ export async function readPhoto(
   }
   const checked = checkHeader(head, file.size);
   if (!checked.ok) return checked;
+  onSize?.({ width: checked.value.width, height: checked.value.height });
   let bitmap: ImageBitmap;
   try {
     // Con la orientación del EXIF ya aplicada (spec de la app, "Salida").

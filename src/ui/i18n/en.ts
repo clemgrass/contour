@@ -105,11 +105,11 @@ export const en: Messages = {
   inNextSave: 'In the next save',
   shareFailed: "Couldn't share.",
   downloadZip: 'Download ZIP',
-  // ¿Guardar la calidad? (ADR 0023).
+  // ¿Guardar la calidad? (ADR 0023; texto de la ADR 0026).
   saveModelRegion: 'Save the quality',
   saveModelTitle: 'Save the {quality} quality for your next visits?',
   saveModelBody:
-    "If you save it, you usually won't need to download it again ({mb} MB) when you open Contour again, even after closing the tab or the browser. The browser may delete it on its own, for example if it runs low on space. If you don't save it, it downloads every time you open the page. While you decide, we keep removing the background. You'll also be able to use Contour offline.",
+    "If you save it, you usually won't need to download it again ({mb} MB), and you can use Contour offline. If not, it downloads on every visit. While you decide, we keep removing the background.",
   saveModelYes: 'Save',
   saveModelNo: "Don't save",
   // Instalar en el celular (#72, docs/specs/2026-12-03-instalar.md).
@@ -159,7 +159,7 @@ export const en: Messages = {
     'If you added Contour to your iPhone Home Screen, the app keeps its own data, separate from Safari.',
   privacyHelp: '{vendor} Help',
   newTab: '(opens in a new tab)',
-  saveModelErase: 'You can also delete it in {privacy}.',
+  saveModelErase: 'You can delete it in {privacy}.',
   // Privacidad en su propia página (#80, docs/specs/2026-12-04-pagina-privacidad.md).
   privacyMetaTitle: 'Privacy · Contour',
   privacyMetaDescription:

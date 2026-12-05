@@ -182,14 +182,10 @@
   }
 
   /* En el próximo guardado: el mismo borde de lo elegido que usa la
-     tarjeta de calidad (spec visual, "Selección"). */
+     tarjeta de calidad (spec visual, "Selección"). Sin tinte: así la fila
+     abierta sigue destacando con --bg (V6). */
   .row.next {
     box-shadow: inset 0 0 0 1.5px var(--accent);
-    background: color-mix(in srgb, var(--accent) 7%, transparent);
-  }
-
-  .row.next[aria-current='true'] {
-    background: color-mix(in srgb, var(--accent) 7%, var(--bg));
   }
 
   .thumb {
@@ -233,6 +229,7 @@
   }
 
   .text {
+    position: relative;
     display: grid;
     min-width: 0;
   }
@@ -257,9 +254,14 @@
     color: var(--danger);
   }
 
+  /* Bajo el estado, sin ocupar alto: aparecer y desaparecer no cambia el
+     alto de la fila ni empuja las de abajo (V18). */
   .mbar {
+    position: absolute;
+    top: calc(100% + 2px);
+    right: 0;
+    left: 0;
     height: 3px;
-    margin-top: 5px;
     overflow: hidden;
     border-radius: var(--r-pill);
     background: var(--surface-2);

@@ -19,7 +19,7 @@
     place-items: center;
     border: 2px dashed var(--accent);
     border-radius: var(--r);
-    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    background: color-mix(in srgb, var(--bg) 95%, transparent);
     pointer-events: none;
     animation: appear var(--dur-fast) var(--ease-out);
   }

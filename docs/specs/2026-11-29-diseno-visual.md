@@ -65,8 +65,8 @@ Van como custom properties en `:root`, con su versión oscura bajo `[data-theme=
 | `--link` | `#0a5cc4` | `#4c9dff` | Enlaces, botón fantasma, etiquetas, foco |
 | `--ok` | `#1a8f3c` | `#32d15d` | Ícono de "lista" |
 | `--danger` | `#d70015` | `#ff6961` | Errores. No aparece en el tablero |
-| `--check-a` | `#ffffff` | `#1c1c1e` | Cuadros del fondo transparente |
-| `--check-b` | `#ebebef` | `#2a2a2d` | Cuadros del fondo transparente |
+| `--check-a` | `#f5f5f7` | `#1c1c1e` | Cuadros del fondo transparente |
+| `--check-b` | `#e8e8ed` | `#2a2a2d` | Cuadros del fondo transparente |
 
 El tablero tenía tres pares bajo AA y se corrigieron:
 - `--muted` en claro pasó de `#6e6e73` a `#636366`.

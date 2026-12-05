@@ -105,21 +105,6 @@
     gap: var(--space-3);
   }
 
-  .btn {
-    min-height: 44px;
-    padding: 11px 20px;
-    border: 0;
-    border-radius: var(--r-pill);
-    font-size: 14.5px;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .secondary {
-    background: var(--surface-2);
-    color: var(--fg);
-  }
-
   .said {
     color: var(--muted);
     font-size: 13px;

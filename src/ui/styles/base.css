@@ -55,6 +55,11 @@ button {
   outline-offset: 2px;
 }
 
+/* Los enlaces de texto con el anillo redondeado, como el resto (V18). */
+a:focus-visible {
+  border-radius: 4px;
+}
+
 /* Texto solo para lectores de pantalla. */
 .sr-only {
   position: absolute;
@@ -66,4 +71,61 @@ button {
   clip-path: inset(50%);
   white-space: nowrap;
   border: 0;
+}
+
+/* Botones en píldora (spec visual, "Componentes"), definidos una sola vez
+   (auditoría visual, V9): principal, secundario y fantasma. Con reducción de
+   movimiento las duraciones son 0 (tokens.css). */
+.btn {
+  min-height: 44px;
+  padding: 11px 20px;
+  border: 0;
+  border-radius: var(--r-pill);
+  font-size: 14.5px;
+  font-weight: 600;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    filter var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
+}
+
+.btn:active:enabled {
+  transform: scale(0.97);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.primary {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.secondary {
+  background: var(--surface-2);
+  color: var(--fg);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--link);
+}
+
+/* Hover solo con puntero: en el celular quedaría pegado después del toque. */
+@media (hover: hover) {
+  .primary:hover:enabled {
+    filter: brightness(1.08);
+  }
+
+  .secondary:hover:enabled {
+    background: color-mix(in srgb, var(--surface-2), var(--fg) 6%);
+  }
+
+  .ghost:hover:enabled {
+    background: var(--surface);
+  }
 }

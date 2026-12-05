@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from './fixtures.ts';
 import { verticalShift } from './layout-shift.ts';
@@ -73,6 +74,54 @@ test.describe('English browser', () => {
         page.evaluate(() => getComputedStyle(document.body).backgroundColor),
       )
       .toBe('rgb(0, 0, 0)');
+  });
+
+  // Lo enfocado con el teclado nunca queda debajo del aviso: `html` lleva
+  // `scroll-padding-bottom` con su alto (auditoría visual, V2; WCAG 2.4.11).
+  // En 360 px, con una foto vertical, tapaba "Cancelar" mientras se procesa.
+  test('the hint never covers the focused control', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto('/?fake=slow');
+    const hint = page.getByRole('complementary', { name: HINT_EN });
+    await expect(hint).toBeVisible();
+    await page
+      .locator('main input[type="file"]')
+      .first()
+      .setInputFiles({
+        name: 'retrato.png',
+        mimeType: 'image/png',
+        buffer: readFileSync('test/fixtures/photos/figure.png'),
+      });
+    const cancel = page.getByRole('button', { name: 'Cancelar' });
+    await expect(cancel).toBeVisible();
+    // Con Tab desde arriba, como lo haría una persona.
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator('body').focus();
+    for (let i = 0; i < 30; i++) {
+      await page.keyboard.press('Tab');
+      if (
+        await cancel.evaluate((element) => element === document.activeElement)
+      )
+        break;
+    }
+    await expect(cancel).toBeFocused();
+    const cancelBox = await cancel.boundingBox();
+    const hintBox = await hint.boundingBox();
+    if (!cancelBox || !hintBox) throw new Error('Sin cajas');
+    expect(cancelBox.y + cancelBox.height).toBeLessThanOrEqual(hintBox.y);
+  });
+
+  test('closing the hint drops the scroll padding', async ({ page }) => {
+    await page.goto('/');
+    const padding = () =>
+      page.evaluate(
+        () => getComputedStyle(document.documentElement).scrollPaddingBottom,
+      );
+    await expect(page.getByRole('link', { name: HINT_EN })).toBeVisible();
+    expect(await padding()).not.toBe('auto');
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(page.getByRole('link', { name: HINT_EN })).toBeHidden();
+    expect(await padding()).toBe('auto');
   });
 
   // El aviso va fijo abajo: al final de la página no tapa lo último. Se mide

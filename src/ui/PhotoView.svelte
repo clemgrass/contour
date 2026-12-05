@@ -75,12 +75,20 @@
   // La vista previa reducida se dibuja en un canvas (spec de la app,
   // "Memoria": nunca el original completo).
   let canvas = $state<HTMLCanvasElement>();
+  // Antes de la vista previa, el canvas toma el tamaño leído de la cabecera:
+  // el marco ocupa su lugar desde el primer cuadro y la barra no salta
+  // (auditoría visual, V1).
   $effect(() => {
     const preview = photo.preview;
-    if (!canvas || !preview || preview.width === 0) return;
-    canvas.width = preview.width;
-    canvas.height = preview.height;
-    canvas.getContext('2d')?.drawImage(preview, 0, 0);
+    if (!canvas) return;
+    if (preview && preview.width > 0) {
+      canvas.width = preview.width;
+      canvas.height = preview.height;
+      canvas.getContext('2d')?.drawImage(preview, 0, 0);
+    } else if (photo.size) {
+      canvas.width = photo.size.width;
+      canvas.height = photo.size.height;
+    }
   });
 
   const percent = $derived(Math.round(photo.progress * 100));
@@ -90,6 +98,13 @@
     photo.status === 'opening' ||
       photo.status === 'processing' ||
       photo.status === 'waiting-model',
+  );
+  // Se está abriendo y todavía no hay marco: la barra y los pasos esperan,
+  // para no saltar cuando llegue (auditoría visual, V1). Suele durar lo que
+  // tarda en leerse la cabecera. "Cancelar" se ve igual: la lectura puede
+  // tardar, por ejemplo con un archivo en la nube.
+  const blank = $derived(
+    !photo.preview && !photo.size && photo.status === 'opening',
   );
   const names = $derived({
     fast: messages.fastName,
@@ -183,7 +198,7 @@
       {onredo}
       onclear={onremove}
     />
-  {:else if photo.preview}
+  {:else if photo.preview || photo.size}
     <div class="frame" class:working>
       <canvas bind:this={canvas} aria-hidden="true"></canvas>
       {#if working}<span class="sweep" aria-hidden="true"></span>{/if}
@@ -211,8 +226,9 @@
             {messages.redoOther}
           </button>
         {/if}
+        <!-- Con una sola foto se llama como en el resultado (V11). -->
         <button class="btn secondary" type="button" onclick={onremove}>
-          {messages.remove}
+          {inBatch ? messages.remove : messages.startOver}
         </button>
       </div>
       <!-- Solo los errores sin explicación para la persona (#78). -->
@@ -235,40 +251,42 @@
       </button>
     </div>
   {:else if photo.status !== 'done'}
-    <div class="progress">
-      <div
-        class="bar"
-        role="progressbar"
-        aria-label={messages.progressLabel}
-        aria-valuemin="0"
-        aria-valuemax="100"
-        aria-valuenow={percent}
-      >
-        <span class="fill" style:transform="scaleX({photo.progress})"></span>
+    {#if !blank}
+      <div class="progress">
+        <div
+          class="bar"
+          role="progressbar"
+          aria-label={messages.progressLabel}
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow={percent}
+        >
+          <span class="fill" style:transform="scaleX({photo.progress})"></span>
+        </div>
+        <span class="percent">{percent} %</span>
       </div>
-      <span class="percent">{percent} %</span>
-    </div>
-    <p class="sr-only" aria-live="polite">
-      {messages.progressAnnounce.replace('{percent}', String(announced))}
-    </p>
+      <p class="sr-only" aria-live="polite">
+        {messages.progressAnnounce.replace('{percent}', String(announced))}
+      </p>
 
-    <ol class="steps">
-      <!-- Mientras se abre todavía no hay pasos (52b). -->
-      {#if photo.status === 'opening'}
-        <li class="current">{messages.statusOpening}</li>
-      {:else}
-        {#each photo.steps as step (step)}
-          <li class={stepState(step)}>{label(step)}</li>
-        {/each}
-      {/if}
-    </ol>
+      <ol class="steps">
+        <!-- Mientras se abre todavía no hay pasos (52b). -->
+        {#if photo.status === 'opening'}
+          <li class="current">{messages.statusOpening}</li>
+        {:else}
+          {#each photo.steps as step (step)}
+            <li class={stepState(step)}>{label(step)}</li>
+          {/each}
+        {/if}
+      </ol>
+    {/if}
 
     <button class="btn secondary" type="button" onclick={onremove}>
       {messages.cancel}
     </button>
   {/if}
 
-  {#if onadd}
+  {#if onadd && !blank}
     <div class="add"><AddPhotos {lang} onfiles={onadd} {onpick} /></div>
   {/if}
   {@render notice?.()}
@@ -278,6 +296,8 @@
   .view {
     display: grid;
     gap: var(--space-4);
+    /* En la grilla del lote ocupa su columna (V1). */
+    width: 100%;
     max-width: 640px;
     margin: var(--space-4) auto 0;
     padding: 0 var(--gutter) var(--space-12);
@@ -420,8 +440,12 @@
     gap: var(--space-2);
   }
 
+  /* "Agregar fotos" más cerca del borde de la columna (V10). El botón
+     fantasma tiene 20 px de padding: se corre hasta 4 px del borde de la
+     pantalla, lo justo para que su anillo de foco no se corte. */
   .add {
     justify-self: start;
+    margin-inline-start: calc(4px - var(--gutter));
   }
 
   .waiting {
@@ -470,25 +494,7 @@
 
   .btn {
     justify-self: start;
-    min-height: 44px;
-    padding: 11px 20px;
-    border: 0;
-    border-radius: var(--r-pill);
-    font-size: 14.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform var(--dur-press) var(--ease-out);
   }
-
-  .btn:active {
-    transform: scale(0.97);
-  }
-
-  .secondary {
-    background: var(--surface-2);
-    color: var(--fg);
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .sweep,
     .steps li.current::before {

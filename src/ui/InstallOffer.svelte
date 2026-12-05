@@ -76,7 +76,6 @@ se inserta ya llena no siempre se lee. -->
     display: grid;
     gap: var(--space-2);
     padding: var(--space-4);
-    border: 1px solid var(--line);
     border-radius: var(--r);
     background: var(--surface);
     font-size: 13px;
@@ -96,31 +95,5 @@ se inserta ya llena no siempre se lee. -->
     flex-wrap: wrap;
     gap: var(--space-2);
     margin-top: var(--space-1);
-  }
-
-  .btn {
-    min-height: 44px;
-    padding: 11px 20px;
-    border: 0;
-    border-radius: var(--r-pill);
-    font-size: 14.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      transform var(--dur-press) var(--ease-out),
-      filter var(--dur-fast) var(--ease-out);
-  }
-  .btn:active {
-    transform: scale(0.97);
-  }
-
-  .primary {
-    background: var(--accent);
-    color: var(--accent-fg);
-  }
-
-  .secondary {
-    background: var(--surface-2);
-    color: var(--fg);
   }
 </style>

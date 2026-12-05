@@ -74,8 +74,9 @@ test('forgets everything when another tab answers No guardar', async ({
 test('mentions offline use in the question', async ({ page }) => {
   await page.goto('/?fake=slow');
   await page.locator('main input[type="file"]').first().setInputFiles(photo);
+  // Texto de la ADR 0026.
   await expect(prompt(page)).toContainText(
-    'También podrás usar Contour sin conexión.',
+    'y podrás usar Contour sin conexión. Si no, se descarga en cada visita.',
   );
 });
 

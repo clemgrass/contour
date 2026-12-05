@@ -1,5 +1,6 @@
 <script lang="ts">
   import { writePref } from './prefs';
+  import { THEME_COLORS } from './web-manifest';
 
   let { label }: { label: string } = $props();
 
@@ -13,6 +14,12 @@
     const next = dark ? 'light' : 'dark';
     root.dataset.theme = next;
     writePref('contour:theme', next);
+    // La barra del navegador sigue al tema elegido, no al del sistema (V18).
+    for (const meta of document.querySelectorAll<HTMLMetaElement>(
+      'meta[name="theme-color"]',
+    )) {
+      meta.content = THEME_COLORS[next];
+    }
   }
 </script>
 

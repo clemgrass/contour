@@ -21,8 +21,38 @@ const isSof = (marker: number) =>
 const isStandalone = (marker: number) =>
   marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7);
 
+// La orientación del EXIF de un segmento APP1 (`start` apunta a sus datos),
+// o `null` si no está o el EXIF está incompleto. Con 5 a 8 la foto se ve
+// girada 90°: `createImageBitmap` la endereza al decodificar.
+function exifOrientation(
+  view: DataView,
+  start: number,
+  end: number,
+): number | null {
+  const has = (at: number, size: number) => at >= start && at + size <= end;
+  // "Exif" y dos ceros.
+  if (!has(start, 6) || view.getUint32(start) !== 0x45786966) return null;
+  const tiff = start + 6;
+  if (!has(tiff, 8)) return null;
+  const order = view.getUint16(tiff);
+  if (order !== 0x4949 && order !== 0x4d4d) return null;
+  const little = order === 0x4949;
+  const ifd = tiff + view.getUint32(tiff + 4, little);
+  if (!has(ifd, 2)) return null;
+  const count = view.getUint16(ifd, little);
+  for (let i = 0; i < count; i++) {
+    const entry = ifd + 2 + i * 12;
+    if (!has(entry, 12)) return null;
+    if (view.getUint16(entry, little) === 0x0112) {
+      return view.getUint16(entry + 8, little);
+    }
+  }
+  return null;
+}
+
 function jpegDimensions(bytes: Uint8Array): Dimensions | null {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let orientation: number | null = null;
   let offset = 2;
   while (offset + 4 <= bytes.length) {
     if (bytes[offset] !== 0xff) return null;
@@ -38,12 +68,20 @@ function jpegDimensions(bytes: Uint8Array): Dimensions | null {
     }
     if (marker === 0xd9 || marker === 0xda) return null; // EOI o datos: sin SOF
     const length = view.getUint16(offset + 2);
+    if (marker === 0xe1 && orientation === null) {
+      orientation = exifOrientation(
+        view,
+        offset + 4,
+        Math.min(offset + 2 + length, bytes.length),
+      );
+    }
     if (isSof(marker)) {
       if (offset + 9 > bytes.length) return null;
-      return {
-        height: view.getUint16(offset + 5),
-        width: view.getUint16(offset + 7),
-      };
+      const height = view.getUint16(offset + 5);
+      const width = view.getUint16(offset + 7);
+      const rotated =
+        orientation !== null && orientation >= 5 && orientation <= 8;
+      return rotated ? { width: height, height: width } : { width, height };
     }
     offset += 2 + length;
   }

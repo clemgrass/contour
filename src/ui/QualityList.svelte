@@ -194,7 +194,7 @@
   .q-time {
     padding-top: 1px;
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: 13px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }

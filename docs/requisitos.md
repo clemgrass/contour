@@ -18,7 +18,7 @@ remove.bg deja de funcionar el 2026-12-01 y pasa a Canva. Contour es una versió
    - **Rápido**, para equipos con poca memoria o cuando hay apuro;
    - **Máximo detalle**, para pelo y bordes finos en un computador.
 
-   La página explica para qué sirve cada opción y cuánto tarda en promedio, sin nombrar modelos. Trae elegida la que conviene al equipo. Si una opción no encuentra el sujeto, prueba sola con Rápido.
+   La página explica para qué sirve cada opción y cuánto tarda en promedio, sin nombrar modelos. Trae elegida la que conviene al equipo. Si una opción no encuentra el sujeto, la página sugiere probar con otra (ADR 0024).
 3. Muestra el antes y el después con un deslizador que se usa con mouse, toque y teclado.
 4. Deja elegir fondo transparente o de un color.
 5. Descarga el resultado como PNG, a la resolución original.

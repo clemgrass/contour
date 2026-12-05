@@ -12,6 +12,10 @@ const BACKGROUND = '#ffffff';
 // `<meta name="theme-color">`, que sí admite `media`.
 const DARK_BACKGROUND = '#000000';
 
+// El color de la barra del navegador para cada tema. Con un tema elegido en
+// el botón, theme.js y ThemeToggle lo ponen en los dos `meta` (V18).
+export const THEME_COLORS = { light: BACKGROUND, dark: DARK_BACKGROUND };
+
 const ICONS = [
   { src: '/icons/icon-192.png', sizes: '192x192', purpose: 'any' },
   { src: '/icons/icon-512.png', sizes: '512x512', purpose: 'any' },

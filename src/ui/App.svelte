@@ -552,10 +552,12 @@ el celular. Cada uno se oculta en el ancho del otro. -->
               onselect={open}
               onfiles={add}
               onpick={warm}
-              notice={shown ? undefined : saveNotice}
               chip={shown ? undefined : contentChip}
               pauseOf={(photo: BatchPhoto) => batch.pauseOf(photo)}
             />
+            <!-- Sin foto abierta, la pregunta va después del lote, no dentro
+            (auditoría visual, V7). Con foto abierta la muestra PhotoView. -->
+            {#if !shown}<div class="notice">{@render saveNotice()}</div>{/if}
           </div>
         {/if}
       </div>
@@ -673,6 +675,12 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     margin: 0 auto;
   }
 
+  /* Contiene el margen de arriba de la foto: sin esto colapsa con el de
+     `main`, y `main` baja 16 px al elegir una foto (auditoría visual, V1). */
+  main {
+    display: flow-root;
+  }
+
   .hero {
     max-width: 640px;
     margin: 0 auto;
@@ -702,6 +710,10 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     padding: 0 var(--gutter) var(--space-8);
   }
 
+  .notice:not(:empty) {
+    margin-top: var(--space-4);
+  }
+
   /* La lista de calidad sigue siendo hija de la grilla de .empty. */
   .quality {
     display: contents;
@@ -728,7 +740,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     position: relative;
     justify-self: center;
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: 13px;
     text-decoration: none;
   }
 

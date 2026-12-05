@@ -144,3 +144,71 @@ describe('readDimensions', () => {
     expect(readDimensions(jpeg(segment(0xe0, [1, 2, 3])), 'jpeg')).toBeNull();
   });
 });
+
+// Orientación EXIF (auditoría visual, V1): el marco se reserva con estas
+// medidas antes de decodificar, y `createImageBitmap` aplica la orientación.
+// Con 5 a 8 la foto queda girada 90°, así que ancho y alto se cambian.
+describe('readDimensions with EXIF orientation', () => {
+  const u32le = (n: number) => [
+    n & 0xff,
+    (n >> 8) & 0xff,
+    (n >> 16) & 0xff,
+    (n >>> 24) & 0xff,
+  ];
+  // APP1 con "Exif\0\0", cabecera TIFF y un IFD con una sola entrada: la
+  // orientación (0x0112, SHORT, 1 valor).
+  const exif = (orientation: number, littleEndian = false) => {
+    const u16 = littleEndian ? u16le : u16be;
+    const u32 = littleEndian ? u32le : u32be;
+    return segment(0xe1, [
+      ...[...'Exif'].map((c) => c.charCodeAt(0)),
+      0,
+      0,
+      ...(littleEndian ? [0x49, 0x49] : [0x4d, 0x4d]),
+      ...u16(42),
+      ...u32(8),
+      ...u16(1),
+      ...u16(0x0112),
+      ...u16(3),
+      ...u32(1),
+      ...u16(orientation),
+      0,
+      0,
+      ...u32(0),
+    ]);
+  };
+
+  it('swaps width and height when the photo is rotated 90°', () => {
+    expect(readDimensions(jpeg(exif(6), sof(0xc0, 400, 300)), 'jpeg')).toEqual({
+      width: 300,
+      height: 400,
+    });
+  });
+
+  it('reads little-endian EXIF too', () => {
+    expect(
+      readDimensions(jpeg(exif(8, true), sof(0xc0, 400, 300)), 'jpeg'),
+    ).toEqual({ width: 300, height: 400 });
+  });
+
+  it('keeps the size without rotation', () => {
+    for (const orientation of [1, 2, 3, 4]) {
+      expect(
+        readDimensions(jpeg(exif(orientation), sof(0xc0, 400, 300)), 'jpeg'),
+      ).toEqual({ width: 400, height: 300 });
+    }
+  });
+
+  it('ignores a broken EXIF and keeps the SOF size', () => {
+    const broken = segment(0xe1, [
+      ...[...'Exif'].map((c) => c.charCodeAt(0)),
+      0,
+      0,
+      0x4d,
+    ]);
+    expect(readDimensions(jpeg(broken, sof(0xc0, 400, 300)), 'jpeg')).toEqual({
+      width: 400,
+      height: 300,
+    });
+  });
+});

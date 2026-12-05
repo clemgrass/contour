@@ -46,6 +46,17 @@ async function pick(page: Page, file: ReturnType<typeof photo>) {
   await chooser(page).setInputFiles(file);
 }
 
+// "Agregar fotos" alineado con la columna (V10), sin que el botón ni su
+// anillo de foco (2 px de borde y 2 de separación) salgan de la pantalla.
+test('Agregar fotos stays inside the screen', async ({ page }) => {
+  await page.goto('/?fake=slow');
+  await pick(page, photo('photo.png'));
+  const add = page.getByRole('button', { name: 'Agregar fotos' });
+  await expect(add).toBeVisible();
+  const box = await add.boundingBox();
+  expect(box?.x).toBeGreaterThanOrEqual(4);
+});
+
 test('picks a photo and reaches ready', async ({ page }) => {
   await page.goto('/');
   await pick(page, photo('photo.png'));
@@ -242,12 +253,38 @@ test.describe('input errors', () => {
       await expect(page.getByRole('alert')).toHaveText(message);
       // La foto no se pudo leer: no queda un marco vacío sobre el mensaje.
       await expect(page.locator('canvas')).toHaveCount(0);
-      await page.getByRole('button', { name: 'Quitar' }).click();
+      // Con una sola foto, la acción se llama como en el resultado: "Quitar"
+      // queda para el lote (auditoría visual, V11).
+      await expect(page.getByRole('button', { name: 'Quitar' })).toHaveCount(0);
+      await page.getByRole('button', { name: 'Empezar de nuevo' }).click();
       await expect(
         page.getByRole('button', { name: 'Elegir fotos' }),
       ).toBeVisible();
     });
   }
+
+  // En el lote, la foto con error se quita sola: ahí sí dice "Quitar" (V11).
+  test('a failed photo in a batch offers Quitar', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'En el celular el lote abre primero la lista');
+    await page.goto('/');
+    await chooser(page).setInputFiles([
+      {
+        name: 'rota.png',
+        buffer: pngHeader(10, 10),
+        mimeType: 'application/octet-stream',
+      },
+      photo('photo.png'),
+    ]);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Empezar de nuevo' }),
+    ).toHaveCount(0);
+    await page.getByRole('button', { name: 'Quitar' }).click();
+    await expect(page.getByText('photo.png').first()).toBeVisible();
+  });
 
   test('explains more than 100 MB', async ({ page }, testInfo) => {
     // Playwright no acepta búferes de más de 50 MB: va como archivo, en la

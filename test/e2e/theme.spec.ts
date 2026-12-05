@@ -76,3 +76,36 @@ test('ignores an invalid saved theme', async ({ page }) => {
     await page.evaluate(() => document.documentElement.dataset.theme),
   ).toBeUndefined();
 });
+
+// La barra del navegador (`theme-color`) sigue al tema elegido con el botón,
+// no solo al del sistema (auditoría visual, V18). Sin elección, cada `meta`
+// sigue su `media`.
+const themeColors = (page: import('@playwright/test').Page) =>
+  page.evaluate(() =>
+    [...document.querySelectorAll('meta[name="theme-color"]')].map(
+      (meta) => (meta as HTMLMetaElement).content,
+    ),
+  );
+
+test('the browser bar follows the chosen theme', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Cambiar tema' }).click();
+  expect(await themeColors(page)).toEqual(['#000000', '#000000']);
+  await page.getByRole('button', { name: 'Cambiar tema' }).click();
+  expect(await themeColors(page)).toEqual(['#ffffff', '#ffffff']);
+});
+
+test('the browser bar uses the saved theme on load', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.addInitScript(() => localStorage.setItem('contour:theme', 'dark'));
+  await page.goto('/');
+  expect(await themeColors(page)).toEqual(['#000000', '#000000']);
+});
+
+test('without a choice the browser bar follows the system', async ({
+  page,
+}) => {
+  await page.goto('/');
+  expect(await themeColors(page)).toEqual(['#ffffff', '#000000']);
+});
