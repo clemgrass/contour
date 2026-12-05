@@ -83,18 +83,18 @@ test('an expected error has no diagnosis', async ({ page }) => {
   await expect(page.getByText('Ver diagnóstico')).toHaveCount(0);
 });
 
-test('the open diagnosis passes axe', async ({ page }) => {
-  await failed(page, 'throw');
-  await page.getByText('Ver diagnóstico', { exact: true }).click();
-  for (const theme of ['light', 'dark'] as const) {
-    await page.evaluate(
-      (value) => (document.documentElement.dataset.theme = value),
-      theme,
-    );
+// El esquema se fija antes de cargar: cambiar el tema con la página abierta
+// dispara la transición de color del body, y axe la mediría a mitad de camino
+// (falló así en la CI del #84).
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the open diagnosis passes axe (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await failed(page, 'throw');
+    await page.getByText('Ver diagnóstico', { exact: true }).click();
     const axe = await new AxeBuilder({ page }).include('main').analyze();
     expect(axe.violations).toEqual([]);
-  }
-});
+  });
+}
 
 test('the diagnosis in English', async ({ page }) => {
   await page.goto('/en/?fake=throw');
@@ -138,18 +138,19 @@ test('an unsupported browser says so in the drop zone', async ({ page }) => {
   await expect(alert).toBeVisible();
 });
 
-test('the unsupported message passes axe and has English', async ({ page }) => {
-  await withoutDecompression(page);
-  await page.goto('/');
-  await expect(page.getByRole('alert')).toBeVisible();
-  for (const theme of ['light', 'dark'] as const) {
-    await page.evaluate(
-      (value) => (document.documentElement.dataset.theme = value),
-      theme,
-    );
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the unsupported message passes axe (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await withoutDecompression(page);
+    await page.goto('/');
+    await expect(page.getByRole('alert')).toBeVisible();
     const axe = await new AxeBuilder({ page }).include('main').analyze();
     expect(axe.violations).toEqual([]);
-  }
+  });
+}
+
+test('the unsupported message in English', async ({ page }) => {
+  await withoutDecompression(page);
   await page.goto('/en/');
   await expect(page.getByRole('alert')).toHaveText(
     "Your browser can't run Contour. Update it or try another one.",

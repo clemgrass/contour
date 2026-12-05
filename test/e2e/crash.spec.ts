@@ -92,20 +92,25 @@ test('warns in English', async ({ page }) => {
   await expect(english.getByRole('button')).toHaveText('Got it');
 });
 
-test('the warning does not move the page and passes axe', async ({ page }) => {
+test('the warning does not move the page', async ({ page }) => {
   await crashedWith(page, markOf('detail'));
   await page.goto('/');
   await expect(dialog(page)).toBeVisible();
   expect(await verticalShift(page)).toBe(0);
-  for (const theme of ['light', 'dark'] as const) {
-    await page.evaluate(
-      (value) => (document.documentElement.dataset.theme = value),
-      theme,
-    );
+});
+
+// El esquema se fija antes de cargar: cambiar el tema con la página abierta
+// dispara la transición de color, y axe la mediría a mitad de camino (#84).
+for (const scheme of ['light', 'dark'] as const) {
+  test(`the warning passes axe (${scheme})`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: scheme });
+    await crashedWith(page, markOf('detail'));
+    await page.goto('/');
+    await expect(dialog(page)).toBeVisible();
     const axe = await new AxeBuilder({ page }).include('dialog').analyze();
     expect(axe.violations).toEqual([]);
-  }
-});
+  });
+}
 
 test('marks the photo while it is processed', async ({ page }) => {
   await page.goto('/?fake=slow');
