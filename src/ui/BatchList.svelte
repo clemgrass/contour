@@ -20,7 +20,6 @@
     onselect,
     onfiles,
     onpick,
-    notice,
     chip,
     pauseOf = () => null,
   }: {
@@ -36,8 +35,6 @@
     onfiles: (files: FileList) => void;
     // Se abrió el selector: App prepara la calidad (52b).
     onpick?: () => void;
-    // "¿Guardar la calidad?": App la manda solo a una vista (ADR 0023).
-    notice?: Snippet;
     // El chip "Calidad: …" del celular, en la fila del título.
     chip?: Snippet;
     // Por qué espera cada foto en cola, si su calidad está en pausa (#52).
@@ -102,7 +99,6 @@
     </div>
   {/if}
   <AddPhotos {lang} {onfiles} {onpick} />
-  {@render notice?.()}
 </aside>
 
 <style>

@@ -76,7 +76,6 @@ se inserta ya llena no siempre se lee. -->
     display: grid;
     gap: var(--space-2);
     padding: var(--space-4);
-    border: 1px solid var(--line);
     border-radius: var(--r);
     background: var(--surface);
     font-size: 13px;

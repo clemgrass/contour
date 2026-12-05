@@ -17,6 +17,16 @@
     other = suggestedLang(lang, navigator.languages, readPref('contour:lang'));
   });
 
+  // Mientras se ve el aviso, lo enfocado con el teclado se desplaza hasta
+  // quedar sobre él: `scroll-padding-bottom` en `html` con su alto
+  // (auditoría visual, V2; WCAG 2.4.11). Va por el CSSOM, que la CSP permite.
+  $effect(() => {
+    if (!other) return;
+    const root = document.documentElement;
+    root.style.scrollPaddingBottom = `calc(${hintHeight}px + 2 * var(--gutter))`;
+    return () => root.style.removeProperty('scroll-padding-bottom');
+  });
+
   function close() {
     writePref('contour:lang', lang);
     other = null;

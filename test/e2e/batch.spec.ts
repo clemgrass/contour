@@ -135,6 +135,22 @@ test.describe('mobile', () => {
   const list = (page: Page) => page.getByRole('main').getByRole('list');
   const back = (page: Page) => page.getByRole('button', { name: 'Lote' });
 
+  // Sin tarjeta dentro de tarjeta: la pregunta va después del lote, como
+  // en escritorio (auditoría visual, V7).
+  test('the save prompt sits outside the batch card', async ({ page }) => {
+    await start(page, '/?fake=slow', 'a.png', 'b.png');
+    const prompt = page.getByRole('region', { name: 'Guardar la calidad' });
+    await expect(prompt).toBeVisible();
+    await expect(column(page)).toBeVisible();
+    await expect(
+      column(page).getByRole('region', { name: 'Guardar la calidad' }),
+    ).toHaveCount(0);
+    const card = await column(page).boundingBox();
+    const box = await prompt.boundingBox();
+    if (!card || !box) throw new Error('Sin cajas');
+    expect(box.y).toBeGreaterThanOrEqual(card.y + card.height);
+  });
+
   test('shows the list first and opens a photo', async ({ page }) => {
     await start(page, '/', 'a.png', 'b.png', 'c.png');
     await allReady(page, 3);
