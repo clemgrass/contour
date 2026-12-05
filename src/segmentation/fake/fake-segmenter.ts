@@ -25,6 +25,8 @@ export interface FakeOptions {
   fail?: 'download-failed' | 'integrity-failed';
   // `segment` se queda sin memoria, salvo con Rápido.
   oom?: boolean;
+  // `segment` lanza un Error, para "Copiar diagnóstico" (#78).
+  throws?: boolean;
   // Con "Guardar", avisa que no hay espacio (`onStorageFull`), una vez: al
   // responder "Guardar", o al terminar una descarga si ya estaba respondido
   // (`keep`), como el motor real.
@@ -60,6 +62,7 @@ export function readFakeOptions(search: string): FakeOptions {
     return { pace: 'fast', fail: fake };
   }
   if (fake === 'oom') return { pace: 'fast', oom: true };
+  if (fake === 'throw') return { pace: 'fast', throws: true };
   if (fake === 'storage-full') return { pace: 'fast', storageFull: true };
   if (fake === 'stored') return { pace: 'fast', stored: true };
   return { pace: 'fast' };
@@ -173,6 +176,7 @@ export function createFakeSegmenter(
     },
     async segment(_image, quality, signal) {
       if (!(await wait(delays.segment, signal))) return aborted;
+      if (options.throws) throw new Error('fake: segment threw');
       if (options.empty?.includes(quality))
         return { ok: false, error: { kind: 'no-subject' } };
       if (options.oom && quality !== 'fast')

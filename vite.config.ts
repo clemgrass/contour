@@ -2,10 +2,12 @@ import { defineConfig } from 'vitest/config';
 import { playwright } from '@vitest/browser-playwright';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
 import { previewHeaders } from './scripts/headers.ts';
-import { versionFile } from './scripts/version.ts';
+import { buildCommit, versionFile } from './scripts/version.ts';
 
 export default defineConfig({
   plugins: [svelte(), previewHeaders(), versionFile()],
+  // El commit para "Copiar diagnóstico" (#78), el mismo de version.json.
+  define: { __APP_COMMIT__: JSON.stringify(buildCommit()) },
   // Dos plantillas (#80): el inicio y la privacidad. La de privacidad no
   // carga la app; scripts/prerender.ts la llena por idioma y la borra.
   input: { index: 'index.html', privacy: 'privacy.html' },

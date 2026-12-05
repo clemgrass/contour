@@ -37,6 +37,13 @@ export const es = {
   startOver: 'Empezar de nuevo',
   progressLabel: 'Progreso',
   errorUnexpected: 'Algo salió mal.',
+  // "Copiar diagnóstico" y navegador no compatible (#78).
+  diagnosisShow: 'Ver diagnóstico',
+  diagnosisCopy: 'Copiar diagnóstico',
+  diagnosisCopied: 'Copiado',
+  diagnosisSelect: 'Selecciona el texto y cópialo',
+  unsupportedBrowser:
+    'Tu navegador no puede ejecutar Contour. Actualízalo o prueba con otro.',
   // Máscara vacía (ADR 0024).
   errorNoSubject:
     'No encontramos un sujeto claro en esta foto. Prueba con otra calidad.',

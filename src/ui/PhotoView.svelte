@@ -3,6 +3,7 @@
   import { onMount } from 'svelte';
   import type { Background } from '../image';
   import AddPhotos from './AddPhotos.svelte';
+  import Diagnosis from './Diagnosis.svelte';
   import type { BatchPhoto } from './batch.svelte';
   import { pausedStatus, photoErrorMessage, type PhotoError } from './errors';
   import ResultView from './ResultView.svelte';
@@ -31,6 +32,7 @@
     onpick,
     notice,
     chip,
+    diagnose,
   }: {
     lang: Lang;
     photo: BatchPhoto;
@@ -57,6 +59,8 @@
     notice?: Snippet;
     // El chip "Calidad: …" del celular.
     chip?: Snippet;
+    // El texto de "Copiar diagnóstico" de esta foto (#78).
+    diagnose?: () => string;
   } = $props();
   const messages = $derived(t(lang));
   // Los errores que se reintentan (docs/specs/2026-12-02-errores-motor.md).
@@ -211,6 +215,10 @@
           {messages.remove}
         </button>
       </div>
+      <!-- Solo los errores sin explicación para la persona (#78). -->
+      {#if diagnose && (photo.error.kind === 'unexpected' || photo.error.kind === 'integrity-failed')}
+        <Diagnosis {lang} text={diagnose()} />
+      {/if}
     </div>
   {:else if inBatch && photo.status === 'queued' && !photo.preview}
     <!-- En cola: todavía no se decodifica (docs/specs/2026-11-30-lote.md). -->

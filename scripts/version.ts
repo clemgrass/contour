@@ -25,14 +25,19 @@ export function resolveCommit(
   return commit;
 }
 
+// El commit de este build: lo usan version.json y el diagnóstico (#78).
+export function buildCommit(): string {
+  return resolveCommit(process.env, () =>
+    execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }),
+  );
+}
+
 export function versionFile(): Plugin {
   return {
     name: 'contour:version-file',
     apply: 'build',
     generateBundle() {
-      const commit = resolveCommit(process.env, () =>
-        execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }),
-      );
+      const commit = buildCommit();
       this.emitFile({
         type: 'asset',
         fileName: 'version.json',

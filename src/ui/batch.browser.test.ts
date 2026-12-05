@@ -1910,3 +1910,135 @@ describe('createBatch: crash mark', () => {
     expect(marked()).toBe('fast');
   });
 });
+
+describe('createBatch: diagnosis details', () => {
+  // a.png se lee como un bitmap de 61 × 40 y su archivo pesa 4 bytes.
+  it('keeps the size of each photo, without the error yet', () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png')], 'normal');
+    expect(ctx.batch.detailsOf(ctx.idOf('a.png'))).toEqual({
+      width: null,
+      height: null,
+      bytes: 4,
+      cause: null,
+    });
+  });
+
+  it('keeps what readPhoto threw', async () => {
+    const error = new Error('lectura');
+    const ctx = setup(undefined, undefined, {
+      readPhoto: () => Promise.reject(error),
+    });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.detailsOf(ctx.idOf('a.png'))).toEqual({
+      width: null,
+      height: null,
+      bytes: 4,
+      cause: error,
+    });
+  });
+
+  it('keeps what segment threw, with the decoded size', async () => {
+    const error = new Error('segment');
+    const segment = controlledSegmenter();
+    segment.segmenter.segment = () => Promise.reject(error);
+    const ctx = setup(undefined, segment);
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.detailsOf(ctx.idOf('a.png'))).toEqual({
+      width: 61,
+      height: 40,
+      bytes: 4,
+      cause: error,
+    });
+  });
+
+  it('keeps the message of an unexpected engine error', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish({
+      ok: false,
+      error: { kind: 'unexpected', message: 'ort: bad input' },
+    });
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.detailsOf(ctx.idOf('a.png'))?.cause).toBe(
+      'ort: bad input',
+    );
+  });
+
+  it('keeps the error that stopped the engine from loading', async () => {
+    const error = new Error('import');
+    const ctx = setup(undefined, undefined, {
+      loadSegmenter: () => Promise.reject(error),
+      online: () => true,
+    });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.detailsOf(ctx.idOf('a.png'))?.cause).toBe(error);
+  });
+
+  // El worker de composición no informa la excepción: la causa dice al
+  // menos en qué etapa falló (revisión final).
+  it('names the stage when composing fails', async () => {
+    const ctx = setup(() => ({
+      compose: () =>
+        Promise.resolve({ ok: false, error: { kind: 'unexpected' } }),
+      dispose: () => {},
+    }));
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish();
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.detailsOf(ctx.idOf('a.png'))?.cause).toBe(
+      'compose failed',
+    );
+  });
+
+  it('has no cause for an expected error', async () => {
+    const ctx = setup();
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    ctx.segment.finish({ ok: false, error: { kind: 'no-subject' } });
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    expect(ctx.batch.detailsOf(ctx.idOf('a.png'))?.cause).toBeNull();
+  });
+
+  it('forgets the cause on retry and everything on remove', async () => {
+    const segment = controlledSegmenter();
+    segment.segmenter.segment = () => Promise.reject(new Error('segment'));
+    const ctx = setup(undefined, segment);
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('failed'));
+    const id = ctx.idOf('a.png');
+    ctx.batch.retry(id);
+    expect(ctx.batch.detailsOf(id)?.cause).toBeNull();
+    ctx.batch.remove(id);
+    expect(ctx.batch.detailsOf(id)).toBeNull();
+  });
+
+  it('knows nothing about a photo that is not there', () => {
+    expect(setup().batch.detailsOf(99)).toBeNull();
+  });
+
+  it('reports the engine threads and quality state once loaded', async () => {
+    const plain = setup();
+    expect(plain.batch.engineThreads).toBeNull();
+    expect(plain.batch.qualityState('normal')).toBeNull();
+    plain.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(plain.status('a.png')).toBe('processing'));
+    // El doble no dice cuántos hilos usa.
+    expect(plain.batch.engineThreads).toBeNull();
+    expect(plain.batch.qualityState('normal')).toBe('ready');
+
+    const segment = controlledSegmenter();
+    const ctx = setup(undefined, segment, {
+      loadSegmenter: () =>
+        Promise.resolve(Object.assign(segment.segmenter, { threads: 4 })),
+    });
+    ctx.batch.add([file('a.png')], 'normal');
+    await vi.waitFor(() => expect(ctx.status('a.png')).toBe('processing'));
+    expect(ctx.batch.engineThreads).toBe(4);
+  });
+});

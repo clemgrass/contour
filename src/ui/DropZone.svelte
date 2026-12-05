@@ -9,12 +9,15 @@
     onfiles,
     onpick,
     focusOnMount = false,
+    unsupported = false,
   }: {
     lang: Lang;
     onfiles: (files: FileList) => void;
     // Se abrió el selector, antes de elegir (52b).
     onpick?: () => void;
     focusOnMount?: boolean;
+    // Al navegador le falta algo (#78): el aviso va en el mismo lugar.
+    unsupported?: boolean;
   } = $props();
   const messages = $derived(t(lang));
   let input = $state<HTMLInputElement>();
@@ -48,28 +51,37 @@
       <path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
     </svg>
   </span>
-  <button
-    bind:this={button}
-    class="btn primary"
-    type="button"
-    onclick={() => {
-      onpick?.();
-      input?.click();
-    }}
-  >
-    {messages.pickPhotos}
-  </button>
-  <!-- El tipo real se revisa por los bytes (ADR 0010): `accept` solo ordena
-  el selector del sistema. -->
-  <input
-    bind:this={input}
-    type="file"
-    accept="image/jpeg,image/png,image/webp"
-    multiple
-    hidden
-    onchange={chosen}
-  />
-  <p class="drop-hint">{messages.dropHint}</p>
+  <!-- Los dos en la misma celda: el aviso de "no compatible" ocupa el lugar
+  de "Elegir fotos" sin mover nada (ADR 0011). -->
+  <div class="stack">
+    <div class="pick" class:gone={unsupported} inert={unsupported}>
+      <button
+        bind:this={button}
+        class="btn primary"
+        type="button"
+        onclick={() => {
+          onpick?.();
+          input?.click();
+        }}
+      >
+        {messages.pickPhotos}
+      </button>
+      <!-- El tipo real se revisa por los bytes (ADR 0010): `accept` solo ordena
+        el selector del sistema. -->
+      <input
+        bind:this={input}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        multiple
+        hidden
+        onchange={chosen}
+      />
+      <p class="drop-hint">{messages.dropHint}</p>
+    </div>
+    {#if unsupported}
+      <p class="unsupported" role="alert">{messages.unsupportedBrowser}</p>
+    {/if}
+  </div>
 </section>
 
 <style>
@@ -122,6 +134,33 @@
   .primary:disabled {
     opacity: 0.5;
     cursor: not-allowed;
+  }
+
+  .stack {
+    display: grid;
+    justify-items: center;
+  }
+
+  .stack > * {
+    grid-area: 1 / 1;
+  }
+
+  .pick {
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+  }
+
+  .gone {
+    visibility: hidden;
+  }
+
+  .unsupported {
+    align-self: center;
+    max-width: 36ch;
+    color: var(--fg);
+    font-size: 14.5px;
+    font-weight: 600;
   }
 
   .drop-hint {

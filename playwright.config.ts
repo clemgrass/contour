@@ -39,12 +39,12 @@ export default defineConfig({
     {
       name: 'desktop',
       use: { ...devices['Desktop Chrome'] },
-      testIgnore: 'engine/**',
+      testIgnore: ['engine/**', 'timing/**'],
     },
     {
       name: 'mobile',
       use: { ...devices['Pixel 7'] },
-      testIgnore: 'engine/**',
+      testIgnore: ['engine/**', 'timing/**'],
     },
     {
       name: 'engine',
@@ -53,6 +53,15 @@ export default defineConfig({
       // Después de los demás: ORT con 4 hilos le quita CPU a los tests que
       // miden tiempos (INP, recomposiciones).
       dependencies: ['desktop', 'mobile'],
+    },
+    {
+      // Los tests que miden tiempos (INP), al final y sin otros navegadores
+      // en paralelo: con varios Chromium headless, pintar el cuadro tarda
+      // según la carga de la máquina, no según la app (revisión del #78).
+      name: 'timing',
+      use: { ...devices['Desktop Chrome'] },
+      testMatch: 'timing/**/*.spec.ts',
+      dependencies: ['desktop', 'mobile', 'engine'],
     },
   ],
 });

@@ -29,6 +29,8 @@
   import InstallOffer from './InstallOffer.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
   import { crashAdvice, lighterQuality, readCrash } from './crash-mark';
+  import { APP_COMMIT, diagnosis } from './diagnosis';
+  import { missingFeatures } from './support';
   import SaveModelPrompt from './SaveModelPrompt.svelte';
   import StorageFullNote from './StorageFullNote.svelte';
   import TopBar from './TopBar.svelte';
@@ -53,6 +55,9 @@
   let promptQuality = $state<Quality | null>(null);
   // La calidad que se usaba cuando la pestaña se cayó (#77).
   let crashed = $state<Quality | null>(null);
+  // Al navegador le falta algo que Contour necesita (#78): se revisa al
+  // montar, porque el prerender no lo sabe.
+  let unsupported = $state(false);
 
   // Ofrecer instalar en el celular, una vez, después de "Guardar" (#72). En
   // el prerender vale `desktop`: el HTML nunca trae la oferta.
@@ -191,6 +196,7 @@
     // calidad viene marcada con la siguiente más liviana.
     crashed = readCrash();
     if (crashed) quality = lighterQuality(crashed);
+    unsupported = missingFeatures().length > 0;
     saveAnswer = readSaveModel();
     batch.setSaveModel(saveAnswer);
     void syncOffline(saveAnswer);
@@ -277,6 +283,7 @@
   }
 
   function add(files: FileList) {
+    if (unsupported) return;
     const before = batch.items;
     batch.add(files, quality);
     focusView = true;
@@ -389,10 +396,37 @@
   // Preparar antes (52b): al abrir el selector o arrastrar archivos, la
   // calidad guardada empieza a prepararse.
   function warm() {
-    batch.warmUp(quality);
+    if (!unsupported) batch.warmUp(quality);
+  }
+
+  // El texto de "Copiar diagnóstico" (#78): lo que sabe el lote de la foto y
+  // lo que dice el navegador. Nunca la foto ni su nombre.
+  function diagnosisOf(photo: BatchPhoto): string {
+    const detail = batch.detailsOf(photo.id);
+    const { deviceMemory } = navigator as Navigator & {
+      deviceMemory?: number;
+    };
+    return diagnosis({
+      commit: APP_COMMIT,
+      userAgent: navigator.userAgent,
+      isolated: crossOriginIsolated,
+      threads: batch.engineThreads,
+      hardwareConcurrency: navigator.hardwareConcurrency ?? null,
+      deviceMemory: deviceMemory ?? null,
+      quality: photo.quality,
+      qualityState: batch.qualityState(photo.quality) ?? 'not loaded',
+      error: photo.error?.kind ?? 'none',
+      cause: detail?.cause ?? null,
+      photo: {
+        width: detail?.width ?? null,
+        height: detail?.height ?? null,
+        bytes: detail?.bytes ?? 0,
+      },
+      name: photo.name,
+    });
   }
   function dragenter(event: DragEvent) {
-    if (!hasFiles(event)) return;
+    if (!hasFiles(event) || unsupported) return;
     warm();
     dragging += 1;
     keepDrag();
@@ -502,6 +536,7 @@ el celular. Cada uno se oculta en el ancho del otro. -->
               onpick={warm}
               notice={saveNotice}
               chip={contentChip}
+              diagnose={() => (shown ? diagnosisOf(shown) : '')}
             />
           {/key}
         {/if}
@@ -532,13 +567,23 @@ el celular. Cada uno se oculta en el ancho del otro. -->
 
       <!-- Pantalla vacía (docs/specs/2026-11-29-pantalla-vacia.md). -->
       <div class="empty">
-        <DropZone {lang} onfiles={add} onpick={warm} focusOnMount={returning} />
-        <QualityList
+        <DropZone
           {lang}
-          {recommended}
-          measured={batch.measured}
-          bind:selected={quality}
+          {unsupported}
+          onfiles={add}
+          onpick={warm}
+          focusOnMount={returning}
         />
+        <!-- Sin soporte, la lista se oculta sin dejar su lugar: así nada se
+        mueve (ADR 0011). -->
+        <div class="quality" class:gone={unsupported} inert={unsupported}>
+          <QualityList
+            {lang}
+            {recommended}
+            measured={batch.measured}
+            bind:selected={quality}
+          />
+        </div>
         <a
           class="privacy"
           href={pagePath(lang, 'privacy')}
@@ -655,6 +700,15 @@ el celular. Cada uno se oculta en el ancho del otro. -->
     max-width: 640px;
     margin: var(--space-4) auto 0;
     padding: 0 var(--gutter) var(--space-8);
+  }
+
+  /* La lista de calidad sigue siendo hija de la grilla de .empty. */
+  .quality {
+    display: contents;
+  }
+
+  .gone {
+    visibility: hidden;
   }
 
   .empty {
