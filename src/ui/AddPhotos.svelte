@@ -45,27 +45,4 @@ selector del sistema. -->
 />
 
 <style>
-  .btn {
-    min-height: 44px;
-    padding: 11px 20px;
-    border: 0;
-    border-radius: var(--r-pill);
-    background: transparent;
-    color: var(--link);
-    font: inherit;
-    font-size: 14.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform var(--dur-press) var(--ease-out);
-  }
-
-  .btn:active {
-    transform: scale(0.97);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .btn {
-      transition: none;
-    }
-  }
 </style>

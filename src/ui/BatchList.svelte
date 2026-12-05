@@ -74,8 +74,10 @@
     {/each}
   </ul>
 
+  <!-- Principal en el celular, donde la lista es la pantalla; secundario
+  en la columna de escritorio (spec visual). -->
   <button
-    class="btn save"
+    class={['btn', standalone ? 'primary' : 'secondary']}
     type="button"
     disabled={!saver.enabled}
     onclick={() => void saver.save()}
@@ -156,38 +158,6 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .btn {
-    min-height: 44px;
-    padding: 11px 20px;
-    border: 0;
-    border-radius: var(--r-pill);
-    font: inherit;
-    font-size: 14.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform var(--dur-press) var(--ease-out);
-  }
-
-  .btn:active {
-    transform: scale(0.97);
-  }
-
-  .btn:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-
-  /* En el celular, el botón principal de la lista. */
-  .save {
-    background: var(--accent);
-    color: var(--accent-fg);
-  }
-
-  .secondary {
-    background: var(--surface-2);
-    color: var(--fg);
-  }
-
   .failed {
     display: grid;
     gap: var(--space-2);
@@ -198,12 +168,6 @@
     color: var(--danger);
     font-size: 13px;
     font-weight: 600;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .btn {
-      transition: none;
-    }
   }
 
   ul {
@@ -222,12 +186,6 @@
     h1,
     h2 {
       font-size: 17px;
-    }
-
-    /* En la columna de escritorio, secundario (spec visual). */
-    .save {
-      background: var(--surface-2);
-      color: var(--fg);
     }
   }
 </style>

@@ -21,7 +21,12 @@
 <section class="note">
   <p>{messages.storageFull}</p>
   <div class="actions">
-    <button class="btn" type="button" onclick={ondismiss} bind:this={button}>
+    <button
+      class="btn secondary"
+      type="button"
+      onclick={ondismiss}
+      bind:this={button}
+    >
       {messages.storageFullOk}
     </button>
   </div>
@@ -40,21 +45,5 @@
   .actions {
     display: flex;
     margin-top: var(--space-1);
-  }
-
-  .btn {
-    min-height: 44px;
-    padding: 11px 20px;
-    border: 0;
-    border-radius: var(--r-pill);
-    background: var(--surface-2);
-    color: var(--fg);
-    font-size: 14.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform var(--dur-press) var(--ease-out);
-  }
-  .btn:active {
-    transform: scale(0.97);
   }
 </style>

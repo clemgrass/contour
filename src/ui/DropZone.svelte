@@ -35,7 +35,8 @@
 </script>
 
 <section class="drop">
-  <span class="drop-ic">
+  <!-- Sin navegador compatible, el ícono no invita a subir (V13). -->
+  <span class="drop-ic" class:off={unsupported}>
     <svg
       width="20"
       height="20"
@@ -105,35 +106,8 @@
     color: var(--link);
   }
 
-  .btn {
-    min-height: 44px;
-    padding: 11px 20px;
-    border: 0;
-    border-radius: var(--r-pill);
-    font-size: 14.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      transform var(--dur-press) var(--ease-out),
-      filter var(--dur-fast) var(--ease-out);
-  }
-
-  .primary {
-    background: var(--accent);
-    color: var(--accent-fg);
-  }
-
-  .primary:hover:enabled {
-    filter: brightness(1.08);
-  }
-
-  .primary:active:enabled {
-    transform: scale(0.97);
-  }
-
-  .primary:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+  .drop-ic.off {
+    color: var(--muted);
   }
 
   .stack {

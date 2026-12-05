@@ -277,36 +277,4 @@
     flex-wrap: wrap;
     gap: var(--space-3);
   }
-
-  .btn {
-    min-height: 44px;
-    padding: 11px 20px;
-    border: 0;
-    border-radius: var(--r-pill);
-    font-size: 14.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition:
-      transform var(--dur-press) var(--ease-out),
-      filter var(--dur-fast) var(--ease-out);
-  }
-
-  .btn:active:enabled {
-    transform: scale(0.97);
-  }
-
-  .primary {
-    background: var(--accent);
-    color: var(--accent-fg);
-  }
-
-  .primary:disabled {
-    opacity: 0.5;
-    cursor: progress;
-  }
-
-  .secondary {
-    background: var(--surface-2);
-    color: var(--fg);
-  }
 </style>

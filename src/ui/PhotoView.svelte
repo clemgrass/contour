@@ -439,8 +439,11 @@
     gap: var(--space-2);
   }
 
+  /* El texto de "Agregar fotos" alineado con la columna: el botón fantasma
+     tiene 20 px de padding, que siguen siendo área táctil (V10). */
   .add {
     justify-self: start;
+    margin-inline-start: -20px;
   }
 
   .waiting {
@@ -489,25 +492,7 @@
 
   .btn {
     justify-self: start;
-    min-height: 44px;
-    padding: 11px 20px;
-    border: 0;
-    border-radius: var(--r-pill);
-    font-size: 14.5px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: transform var(--dur-press) var(--ease-out);
   }
-
-  .btn:active {
-    transform: scale(0.97);
-  }
-
-  .secondary {
-    background: var(--surface-2);
-    color: var(--fg);
-  }
-
   @media (prefers-reduced-motion: reduce) {
     .sweep,
     .steps li.current::before {
