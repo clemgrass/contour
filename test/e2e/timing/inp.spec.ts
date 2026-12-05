@@ -1,16 +1,19 @@
 import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures.ts';
-import { breakdown, worstInteraction, type EventSample } from './inp.ts';
+import { collectTimings, readTimings } from './collect.ts';
+import { breakdown, worstMainThread } from './inp.ts';
 
-// INP ≤ 200 ms también durante un lote (ADR 0011). Se miden las
-// interacciones de la persona con PerformanceObserver mientras el lote
-// avanza.
+// INP ≤ 200 ms también durante un lote (ADR 0011), medido en el hilo
+// principal de la página: del toque al fin del trabajo de su cuadro, con
+// script, estilo y layout, sin el raster ni la composición
+// (docs/specs/2026-12-04-inp-hilo-principal.md). Chromium headless pinta por
+// software y comparte eso con cualquier otro navegador de la máquina; un
+// celular real lo hace con GPU. El INP completo queda en el registro.
 //
 // Corre en el proyecto `timing`, después de los demás y sin otros navegadores
-// en paralelo (playwright.config.ts): con varios Chromium headless pintando
-// por software, la presentación del cuadro sube con la carga de la máquina y
-// no con la app (revisión del push del #78).
+// en paralelo (playwright.config.ts). Para probarlo con carga externa:
+// test/e2e/timing/painter.ts.
 
 const buffer = readFileSync('test/fixtures/photos/photo.png');
 const photos = (...names: string[]) =>
@@ -24,30 +27,8 @@ const row = (page: Page, name: string) =>
 
 test('keeps INP under 200 ms during a batch of 10', async ({ page }) => {
   test.setTimeout(90_000);
+  await collectTimings(page);
   await page.goto('/?fake=slow');
-  await page.evaluate(() => {
-    const samples: EventSample[] = [];
-    Object.assign(window, { samples });
-    new PerformanceObserver((list) => {
-      for (const entry of list.getEntries() as PerformanceEventTiming[]) {
-        const target = entry.target as HTMLElement | null;
-        samples.push({
-          name: entry.name,
-          duration: entry.duration,
-          interactionId: entry.interactionId,
-          startTime: entry.startTime,
-          processingStart: entry.processingStart,
-          processingEnd: entry.processingEnd,
-          target: `${target?.tagName ?? '-'}:${(target?.textContent ?? '').trim().slice(0, 24)}`,
-        });
-      }
-      // `durationThreshold` es de Event Timing y no está en los tipos de TS.
-    }).observe({
-      type: 'event',
-      buffered: true,
-      durationThreshold: 16,
-    } as PerformanceObserverInit);
-  });
   const names = Array.from({ length: 10 }, (_, i) => `${'abcdefghij'[i]}.png`);
   await page
     .locator('main input[type="file"]')
@@ -72,13 +53,11 @@ test('keeps INP under 200 ms during a batch of 10', async ({ page }) => {
     await download;
   }
 
-  const samples = await page.evaluate(
-    () => (window as unknown as { samples: EventSample[] }).samples,
-  );
-  const worst = worstInteraction(samples);
+  const { samples, frames } = await readTimings(page);
+  const worst = worstMainThread(samples, frames);
   // Si falla, dice dónde se fue el tiempo.
   console.log(
-    `Peor interacción durante el lote: ${worst ? breakdown(worst) : 'ninguna sobre 16 ms'}`,
+    `Hilo principal: ${Math.round(worst?.latency ?? 0)} ms · INP completo: ${worst ? breakdown(worst.sample) : 'ninguna interacción sobre 16 ms'}`,
   );
-  expect(worst?.duration ?? 0).toBeLessThanOrEqual(200);
+  expect(worst?.latency ?? 0).toBeLessThanOrEqual(200);
 });

@@ -14,17 +14,6 @@ export interface EventSample {
   target: string;
 }
 
-// El evento más lento de una interacción (clic, toque, tecla). Pasar el
-// puntero no es una interacción (`interactionId` 0) y el INP no lo cuenta.
-export function worstInteraction(samples: EventSample[]): EventSample | null {
-  let worst: EventSample | null = null;
-  for (const sample of samples) {
-    if (sample.interactionId === 0) continue;
-    if (!worst || sample.duration > worst.duration) worst = sample;
-  }
-  return worst;
-}
-
 // Dónde se fue el tiempo: esperando el hilo principal, en el código de la
 // app o hasta pintar el cuadro.
 export function breakdown(sample: EventSample): string {
